@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>পথযাত্রা AI — ফোন পরীক্ষা</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>পথযাত্রা AI — ফোন পরীক্ষা</h1>
+    <p>প্রতিটি বোতাম চাপুন। ফলাফল আসল — কিছুই বানানো নয়।</p>
+    <p id="secure" class="note" role="status"></p>
+  </header>
+
+  <main>
+    <h2>ফলাফল</h2>
+    <ul id="summary" class="summary" aria-live="polite"></ul>
+
+    <section aria-labelledby="h-camera">
+      <h2 id="h-camera">১. পেছনের ক্যামেরা</h2>
+      <button id="btn-camera" class="big">ক্যামেরা পরীক্ষা করুন</button>
+      <video id="video" playsinline muted autoplay aria-label="ক্যামেরার লাইভ ছবি"></video>
+      <p id="out-camera" class="out" role="status"></p>
+    </section>
+
+    <section aria-labelledby="h-speech">
+      <h2 id="h-speech">২. বাংলা কণ্ঠ</h2>
+      <button id="btn-speech" class="big">বাংলা কণ্ঠ পরীক্ষা করুন</button>
+      <p id="out-speech" class="out" role="status"></p>
+      <div id="confirm-speech" class="confirm" hidden>
+        <p>আপনি কি বাংলায় কথা শুনেছেন?</p>
+        <button class="big yes" data-confirm="speech" data-val="yes">হ্যাঁ, শুনেছি</button>
+        <button class="big no" data-confirm="speech" data-val="no">না, শুনিনি</button>
+      </div>
+      <details>
+        <summary>ফোনে থাকা সব কণ্ঠের তালিকা</summary>
+        <ul id="voices" class="voices"></ul>
+      </details>
+    </section>
+
+    <section aria-labelledby="h-vibe">
+      <h2 id="h-vibe">৩. কম্পন (ভাইব্রেশন)</h2>
+      <button id="btn-vib-short" class="big">ছোট কম্পন</button>
+      <button id="btn-vib-long" class="big">লম্বা কম্পন</button>
+      <button id="btn-vib-danger" class="big danger">বিপদ কম্পন</button>
+      <p id="out-vibe" class="out" role="status"></p>
+      <div id="confirm-vibe" class="confirm" hidden>
+        <p>ফোন কি কেঁপেছে?</p>
+        <button class="big yes" data-confirm="vibe" data-val="yes">হ্যাঁ, কেঁপেছে</button>
+        <button class="big no" data-confirm="vibe" data-val="no">না, কাঁপেনি</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-geo">
+      <h2 id="h-geo">৪. অবস্থান (GPS)</h2>
+      <button id="btn-geo" class="big">অবস্থান পরীক্ষা করুন</button>
+      <p id="out-geo" class="out" role="status"></p>
+    </section>
+
+    <section aria-labelledby="h-wake">
+      <h2 id="h-wake">৫. স্ক্রিন চালু রাখা (Wake Lock)</h2>
+      <button id="btn-wake" class="big">Wake Lock পরীক্ষা করুন</button>
+      <p id="out-wake" class="out" role="status"></p>
+    </section>
+
+    <section aria-labelledby="h-motion">
+      <h2 id="h-motion">৬. নড়াচড়া সেন্সর (DeviceMotion)</h2>
+      <button id="btn-motion" class="big">সেন্সর পরীক্ষা করুন (৩ সেকেন্ড)</button>
+      <p id="out-motion" class="out" role="status"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

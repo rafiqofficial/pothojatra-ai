@@ -1,0 +1,60 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 16px;
+  background: #000;
+  color: #fff;
+  font-family: "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 1.5;
+}
+h1 { font-size: 28px; margin: 0 0 8px; color: #ffd400; }
+h2 { font-size: 24px; margin: 24px 0 8px; color: #ffd400; }
+section { border-top: 2px solid #444; padding-bottom: 8px; }
+.note { color: #ccc; }
+.note.bad { color: #ff6b6b; font-weight: bold; }
+
+button.big {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  margin: 8px 0;
+  font-size: 22px;
+  font-weight: bold;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  background: #ffd400;
+  color: #000;
+}
+button.big:focus-visible { outline: 4px solid #00e5ff; outline-offset: 2px; }
+button.danger { background: #ff3b3b; color: #fff; }
+button.yes { background: #2ecc71; }
+button.no { background: #ff6b6b; }
+
+video {
+  width: 100%;
+  max-height: 50vh;
+  background: #222;
+  border-radius: 8px;
+  display: none;
+}
+video.on { display: block; }
+
+.out { white-space: pre-line; }
+.confirm { border: 2px dashed #ffd400; padding: 8px; margin: 8px 0; border-radius: 8px; }
+
+.summary { list-style: none; padding: 0; margin: 0; }
+.summary li {
+  font-size: 22px;
+  padding: 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+  border: 2px solid #fff;
+}
+.summary .pass { background: #0b5d1e; }
+.summary .fail { background: #7a0d0d; }
+.summary .partial { background: #6b5200; }
+.summary .wait { background: #222; }
+
+.voices { font-size: 16px; }
+.voices .bn { color: #2ecc71; font-weight: bold; }
