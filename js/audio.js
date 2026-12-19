@@ -8,11 +8,26 @@ const Sound = (() => {
   let current = null;      // এখন বাজছে এমন AudioBufferSourceNode
   let bnVoice = null;
   let busyUntil = 0;       // বিপ বাজার সময় ব্যস্ত থাকা
+  // আটকে যাওয়া ঠেকাতে: প্রতিটি কথার একটি শেষ সময়সীমা। অডিও থেমে গেলেও
+  // (iPhone-এ ফোন কল, স্ক্রিন লক) এই সময় পার হলে আর "ব্যস্ত" ধরা হয় না।
+  let clipDeadline = 0;
+  let ttsDeadline = 0;
+
+  // অডিও বন্ধ/বাধাপ্রাপ্ত হলে আবার চালু করার চেষ্টা (ভুল হলে চুপচাপ উপেক্ষা)
+  function wake() {
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
+  }
 
   // প্রথম ট্যাপে ডাকতে হবে — ব্রাউজার অডিও খুলে দেয়
   async function unlock() {
-    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === 'suspended') await ctx.resume();
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx.addEventListener('statechange', wake); // iPhone-এ 'interrupted' হলে
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') wake();
+      });
+    }
+    if (ctx.state !== 'running') await ctx.resume();
     // iPhone-এ speechSynthesis খুলতে একটি ফাঁকা কথা
     if ('speechSynthesis' in window) {
       const u = new SpeechSynthesisUtterance(' ');
@@ -48,16 +63,22 @@ const Sound = (() => {
   function stopAll() {
     if (current) { try { current.stop(); } catch (e) {} current = null; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+    clipDeadline = 0;
+    ttsDeadline = 0;
   }
 
   function isBusy() {
-    return !!current || performance.now() < busyUntil ||
-      ('speechSynthesis' in window && speechSynthesis.speaking);
+    const now = performance.now();
+    if (now < busyUntil) return true;
+    if (current && now < clipDeadline) return true;
+    if (current) current = null; // সময় পার — অডিও আটকে ছিল, ছেড়ে দিই
+    return 'speechSynthesis' in window && speechSynthesis.speaking && now < ttsDeadline;
   }
 
   // স্পষ্ট বিপদ সংকেত: ৩টি উঁচু বিপ (~০.৬ সেকেন্ড)
   function beep() {
     if (!ctx) return 0;
+    wake();
     const t0 = ctx.currentTime + 0.02;
     for (let i = 0; i < 3; i++) {
       const osc = ctx.createOscillator();
@@ -81,12 +102,16 @@ const Sound = (() => {
     const u = new SpeechSynthesisUtterance(text);
     if (bnVoice) { u.voice = bnVoice; u.lang = bnVoice.lang; } else { u.lang = 'bn-BD'; }
     u.rate = 1.05;
+    // আনুমানিক কথার সময় + বাড়তি ফাঁক; এর বেশি "speaking" থাকলে আটকে গেছে ধরা হয়
+    ttsDeadline = performance.now() + Math.min(10000, 1500 + 120 * text.length);
     speechSynthesis.speak(u);
   }
 
   function playClip(id) {
     const buf = buffers[id];
     if (buf && ctx) {
+      wake();
+      clipDeadline = performance.now() + buf.duration * 1000 + 500;
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.connect(ctx.destination);
