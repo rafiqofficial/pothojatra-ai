@@ -1,0 +1,66 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; color: #fff; }
+body {
+  font-family: "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
+  font-size: 20px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+#video, #overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+}
+#video { object-fit: cover; background: #000; }
+#overlay { pointer-events: none; }
+
+.screen {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.92);
+}
+h1 { font-size: 34px; color: #ffd400; margin: 0 0 8px; }
+h2 { font-size: 22px; color: #ffd400; margin: 24px 0 4px; }
+.warn { font-weight: bold; color: #fff; border-left: 6px solid #ffd400; padding-left: 10px; }
+.status { color: #ccc; white-space: pre-line; }
+.notbuilt { color: #bbb; font-size: 17px; padding-left: 20px; }
+a { color: #00e5ff; }
+
+button.big {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  margin: 8px 0;
+  font-size: 22px;
+  font-weight: bold;
+  border: 3px solid #fff;
+  border-radius: 14px;
+  background: #ffd400;
+  color: #000;
+}
+button.big:disabled { opacity: 0.5; }
+button.big:focus-visible { outline: 4px solid #00e5ff; outline-offset: 2px; }
+button.start { min-height: 140px; font-size: 36px; margin: 20px 0; }
+button.stop { background: #ff3b3b; color: #fff; }
+button.secondary { background: #222; color: #fff; }
+
+.controls {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.75);
+}
+.lastmsg { margin: 4px 0; font-size: 22px; font-weight: bold; }
+.debug {
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: pre-line;
+  color: #0f0;
+  margin: 4px 0;
+}

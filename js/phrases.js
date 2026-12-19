@@ -1,0 +1,66 @@
+// সব বাংলা বাক্য এক জায়গায়। phrases.md এই তালিকার সাথে মিল রাখতে হবে।
+// প্রতিটি বাক্যের জন্য audio/<file> থাকলে সেটি বাজবে, না থাকলে speechSynthesis বলবে।
+'use strict';
+
+// বস্তুর দল (COCO-SSD ক্লাস → বাংলা নাম)
+const GROUPS = {
+  person:     { bn: 'মানুষ',        vehicle: false },
+  car:        { bn: 'গাড়ি',         vehicle: true },
+  bigvehicle: { bn: 'বাস বা ট্রাক',  vehicle: true },
+  motorcycle: { bn: 'মোটরসাইকেল',  vehicle: true },
+  bicycle:    { bn: 'সাইকেল',       vehicle: true },
+  dog:        { bn: 'কুকুর',        vehicle: false },
+  cow:        { bn: 'গরু',          vehicle: false },
+  animal:     { bn: 'প্রাণী',        vehicle: false },
+  obstacle:   { bn: 'বাধা',         vehicle: false },
+};
+
+// COCO-SSD ক্লাসের নাম → দল। তালিকায় না থাকলে উপেক্ষা করা হয়।
+const CLASS_TO_GROUP = {
+  person: 'person',
+  car: 'car',
+  bus: 'bigvehicle', truck: 'bigvehicle',
+  motorcycle: 'motorcycle',
+  bicycle: 'bicycle',
+  dog: 'dog',
+  cow: 'cow',
+  cat: 'animal', horse: 'animal', sheep: 'animal', elephant: 'animal',
+  bench: 'obstacle', chair: 'obstacle', 'fire hydrant': 'obstacle',
+  'potted plant': 'obstacle', suitcase: 'obstacle', 'parking meter': 'obstacle',
+  'dining table': 'obstacle', couch: 'obstacle',
+};
+
+const ZONES = {
+  near: 'কাছে',
+  mid:  'মাঝারি',
+  far:  'দূরে',
+};
+
+const PHRASES = {};
+
+// বস্তু × দূরত্ব-অঞ্চল (৯ × ৩ = ২৭টি)
+for (const [g, info] of Object.entries(GROUPS)) {
+  const danger = info.vehicle; // কাছে যানবাহন = বিপদ
+  PHRASES[`${g}_near`] = {
+    file: `${g}_near.mp3`,
+    text: danger ? `সামনে কাছে ${info.bn}, থামুন` : `সামনে কাছে ${info.bn}`,
+    danger,
+  };
+  PHRASES[`${g}_mid`] = { file: `${g}_mid.mp3`, text: `সামনে মাঝারি দূরত্বে ${info.bn}`, danger: false };
+  PHRASES[`${g}_far`] = { file: `${g}_far.mp3`, text: `সামনে দূরে ${info.bn}`, danger: false };
+}
+
+// অন্যান্য বাক্য
+Object.assign(PHRASES, {
+  crowd_some:   { file: 'crowd_some.mp3',   text: 'সামনে কয়েকজন মানুষ', danger: false },
+  crowd_many:   { file: 'crowd_many.mp3',   text: 'অনেক ভিড়, থামুন, ধীরে এগোন', danger: false },
+  path_clear:   { file: 'path_clear.mp3',   text: 'সামনের পথ পরিষ্কার', danger: false },
+  app_started:  { file: 'app_started.mp3',  text: 'পথযাত্রা চালু হয়েছে। এটি সাদা ছড়ির বিকল্প নয়।', danger: false },
+  app_stopped:  { file: 'app_stopped.mp3',  text: 'পথযাত্রা বন্ধ হয়েছে', danger: false },
+  loading:      { file: 'loading.mp3',      text: 'অপেক্ষা করুন, প্রস্তুত হচ্ছে', danger: false },
+  camera_error: { file: 'camera_error.mp3', text: 'ক্যামেরা চালু হয়নি', danger: false },
+  model_error:  { file: 'model_error.mp3',  text: 'বস্তু চেনার ব্যবস্থা চালু হয়নি', danger: false },
+  verbosity_low:    { file: 'verbosity_low.mp3',    text: 'কথার মাত্রা: কম', danger: false },
+  verbosity_normal: { file: 'verbosity_normal.mp3', text: 'কথার মাত্রা: স্বাভাবিক', danger: false },
+  verbosity_high:   { file: 'verbosity_high.mp3',   text: 'কথার মাত্রা: বেশি', danger: false },
+});

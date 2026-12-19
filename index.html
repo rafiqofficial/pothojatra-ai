@@ -2,76 +2,51 @@
 <html lang="bn">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <title>পথযাত্রা AI — ফোন পরীক্ষা</title>
-  <link rel="stylesheet" href="style.css">
+  <title>পথযাত্রা AI</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <header>
-    <h1>পথযাত্রা AI — ফোন পরীক্ষা</h1>
-    <p>প্রতিটি বোতাম চাপুন। ফলাফল আসল — কিছুই বানানো নয়।</p>
-    <p id="secure" class="note" role="status"></p>
-  </header>
+  <video id="video" playsinline muted autoplay aria-hidden="true"></video>
+  <canvas id="overlay" aria-hidden="true" hidden></canvas>
 
-  <main>
-    <h2>ফলাফল</h2>
-    <ul id="summary" class="summary" aria-live="polite"></ul>
+  <!-- শুরুর পর্দা -->
+  <section id="start-screen" class="screen">
+    <h1>পথযাত্রা AI</h1>
+    <p class="warn">এটি পরীক্ষামূলক সংস্করণ। সবসময় সাদা ছড়ি ব্যবহার করুন।</p>
+    <button id="btn-start" class="big start" disabled>শুরু করুন</button>
+    <p id="load-status" class="status" role="status">মডেল লোড হচ্ছে…</p>
 
-    <section aria-labelledby="h-camera">
-      <h2 id="h-camera">১. পেছনের ক্যামেরা</h2>
-      <button id="btn-camera" class="big">ক্যামেরা পরীক্ষা করুন</button>
-      <video id="video" playsinline muted autoplay aria-label="ক্যামেরার লাইভ ছবি"></video>
-      <p id="out-camera" class="out" role="status"></p>
-    </section>
+    <h2>এখনো তৈরি হয়নি</h2>
+    <ul class="notbuilt">
+      <li>SOS বোতাম — এখনো তৈরি হয়নি</li>
+      <li>গর্ত, ড্রেন, খোলা ম্যানহোল চেনা — এখনো তৈরি হয়নি (এই মডেল এগুলো চেনে না)</li>
+      <li>সিঁড়ি ও ধাপ চেনা — এখনো তৈরি হয়নি</li>
+      <li>রিকশা আলাদা করে চেনা — এখনো তৈরি হয়নি</li>
+      <li>GPS দিয়ে পথ দেখানো — এখনো তৈরি হয়নি</li>
+      <li>কম আলো সতর্কতা — এখনো তৈরি হয়নি</li>
+    </ul>
+    <p><a href="test.html">ফোন পরীক্ষার পেজ</a></p>
+  </section>
 
-    <section aria-labelledby="h-speech">
-      <h2 id="h-speech">২. বাংলা কণ্ঠ</h2>
-      <button id="btn-speech" class="big">বাংলা কণ্ঠ পরীক্ষা করুন</button>
-      <p id="out-speech" class="out" role="status"></p>
-      <div id="confirm-speech" class="confirm" hidden>
-        <p>আপনি কি বাংলায় কথা শুনেছেন?</p>
-        <button class="big yes" data-confirm="speech" data-val="yes">হ্যাঁ, শুনেছি</button>
-        <button class="big no" data-confirm="speech" data-val="no">না, শুনিনি</button>
-      </div>
-      <details>
-        <summary>ফোনে থাকা সব কণ্ঠের তালিকা</summary>
-        <ul id="voices" class="voices"></ul>
-      </details>
-    </section>
+  <!-- চলমান অবস্থার নিয়ন্ত্রণ -->
+  <section id="run-screen" class="controls" hidden>
+    <p id="last-msg" class="lastmsg">চলছে — নীরব থাকলে বুঝবেন পথে নতুন কিছু নেই।</p>
+    <div id="debug-panel" class="debug" hidden></div>
+    <button id="btn-verbosity" class="big">কথার মাত্রা: স্বাভাবিক</button>
+    <button id="btn-debug" class="big secondary">ডিবাগ দেখান</button>
+    <button id="btn-sos" class="big secondary" disabled>SOS — এখনো তৈরি হয়নি</button>
+    <button id="btn-stop" class="big stop">বন্ধ করুন</button>
+  </section>
 
-    <section aria-labelledby="h-vibe">
-      <h2 id="h-vibe">৩. কম্পন (ভাইব্রেশন)</h2>
-      <button id="btn-vib-short" class="big">ছোট কম্পন</button>
-      <button id="btn-vib-long" class="big">লম্বা কম্পন</button>
-      <button id="btn-vib-danger" class="big danger">বিপদ কম্পন</button>
-      <p id="out-vibe" class="out" role="status"></p>
-      <div id="confirm-vibe" class="confirm" hidden>
-        <p>ফোন কি কেঁপেছে?</p>
-        <button class="big yes" data-confirm="vibe" data-val="yes">হ্যাঁ, কেঁপেছে</button>
-        <button class="big no" data-confirm="vibe" data-val="no">না, কাঁপেনি</button>
-      </div>
-    </section>
-
-    <section aria-labelledby="h-geo">
-      <h2 id="h-geo">৪. অবস্থান (GPS)</h2>
-      <button id="btn-geo" class="big">অবস্থান পরীক্ষা করুন</button>
-      <p id="out-geo" class="out" role="status"></p>
-    </section>
-
-    <section aria-labelledby="h-wake">
-      <h2 id="h-wake">৫. স্ক্রিন চালু রাখা (Wake Lock)</h2>
-      <button id="btn-wake" class="big">Wake Lock পরীক্ষা করুন</button>
-      <p id="out-wake" class="out" role="status"></p>
-    </section>
-
-    <section aria-labelledby="h-motion">
-      <h2 id="h-motion">৬. নড়াচড়া সেন্সর (DeviceMotion)</h2>
-      <button id="btn-motion" class="big">সেন্সর পরীক্ষা করুন (৩ সেকেন্ড)</button>
-      <p id="out-motion" class="out" role="status"></p>
-    </section>
-  </main>
-
-  <script src="app.js"></script>
+  <script src="vendor/tf.min.js"></script>
+  <script src="vendor/coco-ssd.min.js"></script>
+  <script src="js/phrases.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>
