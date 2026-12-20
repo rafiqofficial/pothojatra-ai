@@ -25,9 +25,12 @@ const CLASS_TO_GROUP = {
   dog: 'dog',
   cow: 'cow',
   cat: 'animal', horse: 'animal', sheep: 'animal', elephant: 'animal',
-  bench: 'obstacle', chair: 'obstacle', 'fire hydrant': 'obstacle',
-  'potted plant': 'obstacle', suitcase: 'obstacle', 'parking meter': 'obstacle',
-  'dining table': 'obstacle', couch: 'obstacle',
+  // আসবাব ও বড় জিনিস → "বাধা"
+  bench: 'obstacle', chair: 'obstacle', couch: 'obstacle', bed: 'obstacle',
+  'dining table': 'obstacle', toilet: 'obstacle', tv: 'obstacle',
+  refrigerator: 'obstacle', oven: 'obstacle', microwave: 'obstacle', sink: 'obstacle',
+  'potted plant': 'obstacle', suitcase: 'obstacle',
+  'fire hydrant': 'obstacle', 'parking meter': 'obstacle',
 };
 
 const ZONES = {
@@ -66,7 +69,6 @@ for (const side of ['left', 'right']) {
 Object.assign(PHRASES, {
   crowd_some:   { file: 'crowd_some.mp3',   text: 'সামনে কয়েকজন মানুষ', danger: false },
   crowd_many:   { file: 'crowd_many.mp3',   text: 'অনেক ভিড়, থামুন, ধীরে এগোন', danger: false },
-  path_clear:   { file: 'path_clear.mp3',   text: 'সামনের পথ পরিষ্কার', danger: false },
   app_started:  { file: 'app_started.mp3',  text: 'পথযাত্রা চালু হয়েছে। এটি সাদা ছড়ির বিকল্প নয়।', danger: false },
   app_stopped:  { file: 'app_stopped.mp3',  text: 'পথযাত্রা বন্ধ হয়েছে', danger: false },
   loading:      { file: 'loading.mp3',      text: 'অপেক্ষা করুন, প্রস্তুত হচ্ছে', danger: false },

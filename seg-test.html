@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>পথযাত্রা — দেয়াল/মেঝে চেনার পরীক্ষা</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 12px; background: #000; color: #fff;
+      font-family: "Noto Sans Bengali", system-ui, sans-serif; font-size: 18px; line-height: 1.45; }
+    h1 { font-size: 24px; color: #ffd400; margin: 0 0 6px; }
+    .warn { border-left: 6px solid #ffd400; padding-left: 10px; font-weight: bold; }
+    button { display: block; width: 100%; min-height: 60px; margin: 8px 0; font-size: 20px; font-weight: bold;
+      border: 3px solid #fff; border-radius: 12px; background: #ffd400; color: #000; }
+    button.secondary { background: #222; color: #fff; }
+    button:disabled { opacity: 0.5; }
+    .stage { position: relative; width: 100%; margin: 8px 0; }
+    .stage video { width: 100%; display: block; border-radius: 8px; background: #222; }
+    .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 8px; }
+    /* তিন ভাগ আর "সামনে নিচে" এলাকার দাগ */
+    .guide { position: absolute; top: 50%; bottom: 0; left: 33.33%; right: 33.33%;
+      border: 2px dashed #00e5ff; pointer-events: none; }
+    pre { white-space: pre-wrap; font-size: 14px; background: #111; padding: 8px; border-radius: 8px; color: #0f0; margin: 6px 0; }
+    .legend span { display: inline-block; margin: 2px 6px 2px 0; padding: 2px 6px; border-radius: 4px; color: #000; font-size: 14px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>দেয়াল/মেঝে চেনার পরীক্ষা (DeepLab ADE20K)</h1>
+  <p class="warn">শুধু মাপার জন্য। এই পেজ কোনো কথা বলে না, সতর্ক করে না, মূল অ্যাপে যুক্ত নয়।</p>
+  <p id="status" role="status">মডেল লোড হচ্ছে…</p>
+  <button id="btn-start" disabled>ক্যামেরা চালু করুন</button>
+  <button id="btn-size" class="secondary">ইনপুট সাইজ: 257</button>
+  <button id="btn-overlay" class="secondary">রঙ: দেখান</button>
+
+  <div class="stage">
+    <video id="video" playsinline muted autoplay aria-hidden="true"></video>
+    <canvas id="seg" aria-hidden="true"></canvas>
+    <div class="guide" aria-hidden="true"></div>
+  </div>
+  <p class="legend" aria-hidden="true">
+    <span style="background:#ff4040">দেয়াল</span><span style="background:#ff9f1a">দরজা</span>
+    <span style="background:#3cff3c">মেঝে</span><span style="background:#7fa7ff">রাস্তা</span>
+    <span style="background:#00e5ff">ফুটপাত/পথ</span><span style="background:#ff40ff">সিঁড়ি/ধাপ</span>
+    <span style="background:#ffff40">মানুষ</span><span style="background:#b07cff">ভবন/বেড়া/খুঁটি</span>
+    <span style="background:#999">অন্যান্য</span>
+  </p>
+  <pre id="stats">—</pre>
+  <pre id="classes">—</pre>
+  <p>নীল ডট-দাগের বাক্স = "সামনে নিচে" এলাকা (মাঝের ⅓, নিচের অর্ধেক) — যেখান দিয়ে হাঁটবেন।</p>
+  <p><a href="index.html" style="color:#00e5ff">মূল অ্যাপে ফিরুন</a></p>
+
+  <script src="vendor/tf.min.js"></script>
+  <script src="js/seg-test.js"></script>
+</body>
+</html>

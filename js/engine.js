@@ -9,7 +9,9 @@
 //
 // দিক: বাক্সের মাঝখান ছবির বাম ⅓ / মাঝের ⅓ (সামনে) / ডান ⅓-এ।
 //  - বিপদ শুধু "সামনে" + কাছে + যানবাহন। বাম/ডান শুধু তথ্য, কোনো আদেশ নয়।
-//  - "পথ পরিষ্কার" মানে শুধু সামনের ভাগ খালি।
+//
+// "পথ পরিষ্কার" কখনো বলা হয় না: COCO-SSD দেয়াল, দরজা, গর্ত দেখতে পায় না,
+// তাই "কিছু পাইনি" মানে "কিছু নেই" নয়। কিছু না পেলে অ্যাপ চুপ থাকে।
 'use strict';
 
 const ENGINE_CFG = {
@@ -18,7 +20,6 @@ const ENGINE_CFG = {
   appearFrames: 2,         // এত ফ্রেম পরপর দেখা গেলে "আছে"
   goneFrames: 3,           // এত ফ্রেম পরপর না দেখা গেলে "চলে গেছে"
   zoneFrames: 2,           // অঞ্চল বদল নিশ্চিত হতে
-  clearMs: 2000,           // "পথ পরিষ্কার": এতক্ষণ পথে কিছু না থাকা চাই
   minGapMs: 3000,          // সাধারণ বার্তার মাঝে কমপক্ষে ৩ সেকেন্ড
   repeatMs: 8000,          // একই বাক্য আবার বলার আগে অন্তত এতক্ষণ
   dangerRepeatMs: 4000,    // একই বিপদ-বাক্য আবার বলার আগে
@@ -52,14 +53,13 @@ const ZONE_RANK = { near: 3, mid: 2, far: 1 };
 
 // কথার মাত্রা অনুযায়ী কোন বার্তা বলা যাবে
 //  কম:       শুধু বিপদ + অনেক ভিড়
-//  স্বাভাবিক: + সামনে কাছে/মাঝারি, বাম/ডানে শুধু কাছে, ভিড়, পথ পরিষ্কার
+//  স্বাভাবিক: + সামনে কাছে/মাঝারি, বাম/ডানে শুধু কাছে, ভিড়
 //  বেশি:      + সামনে দূরে, বাম/ডানে মাঝারি
 function allowedByVerbosity(level, kind, zone, danger, dir = 'center') {
   if (danger) return true;
   if (kind === 'crowd_many') return true;
   if (level === 'low') return false;
   if (kind === 'crowd_some') return true;
-  if (kind === 'clear') return true;          // স্বাভাবিক ও বেশি
   if (dir !== 'center') {
     if (zone === 'far') return false;         // বাম/ডানে দূরে কখনো নয়
     if (zone === 'mid') return level === 'high';
@@ -88,8 +88,6 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       tracks: {},                // দল → ট্র্যাক
       lastSpeakAt: -Infinity,
       lastSaidAt: {},            // বাক্য → শেষ কখন বলা
-      lastRawSeenAt: -Infinity,  // সামনের ভাগে শেষ কখন কিছু (কাঁচা) দেখা গেছে
-      obstacleAnnounced: false,  // পরিষ্কার হওয়ার পর সামনের কোনো বাধার কথা বলা হয়েছে কি
       crowdRaw: 'none', crowdSeen: 0, crowdMiss: 0, crowd: 'none',
       crowdAnnounced: 'none', lastCrowdAt: -Infinity,
       decision: '-',
@@ -159,7 +157,6 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     const o = observe(dets);
     updateCrowd(o.crowdRaw);
     if (st.crowd !== 'none') for (const k of Object.keys(o.best)) if (k.startsWith('person|')) delete o.best[k]; // ভিড় হলে আলাদা মানুষ বলা হয় না
-    if (Object.keys(o.best).some((k) => k.endsWith('|center')) || st.crowd !== 'none') st.lastRawSeenAt = now;
     updateTracks(o.best);
 
     const canNormal = () => now - st.lastSpeakAt >= cfg.minGapMs && !hooks.isBusy();
@@ -189,7 +186,6 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         speak(dz.id, now, true); spoke = dz.id; decision = 'বিপদ: ' + dz.id;
       } else decision = 'বিপদ (একটু আগেই বলা হয়েছে)';
       dz.t.announced = dz.t.zone;
-      st.obstacleAnnounced = true;
     }
 
     // ২) ভিড়
@@ -200,7 +196,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         st.crowdAnnounced = st.crowd;
       } else if (canNormal()) {
         speak(id, now, false); spoke = id; decision = 'ভিড়: ' + id;
-        st.crowdAnnounced = st.crowd; st.lastCrowdAt = now; st.obstacleAnnounced = true;
+        st.crowdAnnounced = st.crowd; st.lastCrowdAt = now;
       } else decision = 'ভিড় — অপেক্ষায় (৩ সেকেন্ড/কথা চলছে)';
     }
     if (st.crowd === 'none') st.crowdAnnounced = 'none';
@@ -214,20 +210,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         if (canNormal()) {
           speak(p.id, now, false); spoke = p.id; decision = 'বস্তু: ' + p.id;
           p.t.announced = p.t.zone;
-          if (p.dir === 'center') st.obstacleAnnounced = true;
         } else decision = 'অপেক্ষায়: ' + p.id + ' (৩ সেকেন্ড/কথা চলছে)';
         break; // একবারে একটি
-      }
-    }
-
-    // ৪) পথ পরিষ্কার: আগে বাধার কথা বলা হয়েছিল, আর এখন ২ সেকেন্ড পথে কিছু নেই
-    const anyPresent = Object.entries(st.tracks).some(([k, t]) => t.present && k.endsWith('|center')) || st.crowd !== 'none';
-    if (!spoke && !anyPresent && st.obstacleAnnounced && now - st.lastRawSeenAt >= cfg.clearMs) {
-      if (!allowedByVerbosity(st.verbosity, 'clear')) {
-        st.obstacleAnnounced = false;
-      } else if (canNormal()) {
-        speak('path_clear', now, false); spoke = 'path_clear'; decision = 'পথ পরিষ্কার';
-        st.obstacleAnnounced = false;
       }
     }
 
