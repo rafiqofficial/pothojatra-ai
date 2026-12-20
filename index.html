@@ -20,15 +20,21 @@
     <p class="warn">এটি পরীক্ষামূলক সংস্করণ। সবসময় সাদা ছড়ি ব্যবহার করুন।</p>
     <button id="btn-start" class="big start" disabled>শুরু করুন</button>
     <p id="load-status" class="status" role="status">মডেল লোড হচ্ছে…</p>
+    <button id="btn-sos-start" class="big sos">SOS — সাহায্য চান</button>
 
     <h2>সেটিংস</h2>
     <button id="btn-verbosity" class="big">কথার মাত্রা: স্বাভাবিক</button>
     <button id="btn-stats" class="big secondary">debug লেখা: চালু</button>
     <button id="btn-input" class="big secondary">ইনপুট সাইজ: বড় (640)</button>
 
+    <h2>জরুরি যোগাযোগ (SOS)</h2>
+    <label for="sos-number" class="field-label">বিশ্বস্ত একজনের মোবাইল নম্বর (এটি ৯৯৯ নয়)</label>
+    <input id="sos-number" class="field" type="tel" inputmode="tel" autocomplete="tel" placeholder="যেমন 01712345678">
+    <button id="btn-sos-save" class="big secondary">নম্বর সংরক্ষণ করুন</button>
+    <p id="sos-save-status" class="status" role="status"></p>
+
     <h2>এখনো তৈরি হয়নি</h2>
     <ul class="notbuilt">
-      <li>SOS বোতাম — এখনো তৈরি হয়নি</li>
       <li>গর্ত, ড্রেন, খোলা ম্যানহোল চেনা — এখনো তৈরি হয়নি (এই মডেল এগুলো চেনে না)</li>
       <li>সিঁড়ি ও ধাপ চেনা — এখনো তৈরি হয়নি</li>
       <li>রিকশা আলাদা করে চেনা — এখনো তৈরি হয়নি</li>
@@ -46,8 +52,20 @@
     <p id="last-msg" class="lastmsg">চলছে — পর্দায় ট্যাপ করলে এখনকার অবস্থা শুনবেন। কিছু না পেলে মাঝে মাঝে টিক শব্দ হবে।</p>
     <button id="btn-verbosity-run" class="big">কথার মাত্রা: স্বাভাবিক</button>
     <button id="btn-debug" class="big secondary">বাক্স দেখান</button>
-    <button id="btn-sos" class="big secondary" disabled>SOS — এখনো তৈরি হয়নি</button>
+    <button id="btn-sos" class="big sos">SOS — সাহায্য চান</button>
     <button id="btn-stop" class="big stop">বন্ধ করুন</button>
+  </section>
+
+  <!-- SOS পর্দা -->
+  <section id="sos-screen" class="screen sos-screen" role="dialog" aria-modal="true" aria-labelledby="sos-title" hidden>
+    <h1 id="sos-title">SOS</h1>
+    <p class="warn big-warn">এটি ৯৯৯ নয়। এটি শুধু আপনার জরুরি যোগাযোগকে মেসেজ বা ফোন করে।</p>
+    <p id="sos-contact" class="status"></p>
+    <p id="sos-location" class="status" role="status">লোকেশন খোঁজা হচ্ছে…</p>
+    <button id="btn-sos-sms" class="big sos">মেসেজ লিখে দিন (পরে Send চাপবেন)</button>
+    <button id="btn-sos-call" class="big sos">ফোন করুন</button>
+    <button id="btn-sos-close" class="big secondary">বাতিল — ফিরে যান</button>
+    <p class="status">মেসেজ বা ফোন অ্যাপ খুলবে। নিজে Send বা কল বোতাম না চাপলে কিছু যাবে না।</p>
   </section>
 
   <script src="vendor/tf.min.js"></script>
@@ -56,5 +74,6 @@
   <script src="js/engine.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/sos.js"></script>
 </body>
 </html>

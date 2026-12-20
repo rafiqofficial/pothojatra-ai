@@ -12,6 +12,7 @@ const VERB_BN = { low: 'কম', normal: 'স্বাভাবিক', high: '�
 const INPUT_BN = { large: 'বড় (640)', small: 'ছোট (320)' };
 const SMALL_WIDTH = 320;
 
+let sosOpen = false; // SOS পর্দা খোলা থাকলে সাধারণ কথা/টিক চুপ, বিপদ চলবে
 let model = null;
 let modelError = null;
 let running = false;
@@ -38,12 +39,13 @@ const sctx = smallCanvas.getContext('2d');
 
 const engine = createEngine({
   say: (id, opts) => {
+    if (sosOpen && !(opts && opts.danger)) return;
     Sound.say(id, opts);
     perf.lastLatency = performance.now() - perf.frameStart;
     $('last-msg').textContent = (opts && opts.danger ? '⚠️ ' : '') + PHRASES[id].text;
   },
   isBusy: () => Sound.isBusy(),
-  tick: () => Sound.tick(),
+  tick: () => { if (!sosOpen) Sound.tick(); },
 });
 
 function applySettings() {

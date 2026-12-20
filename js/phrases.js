@@ -73,6 +73,11 @@ Object.assign(PHRASES, {
   obstacle_gone: { file: 'obstacle_gone.mp3', text: 'বাধা সরে গেছে', danger: false },
   // পর্দায় ট্যাপ করলে, কিছু দেখা না গেলে
   status_none:  { file: 'status_none.mp3',  text: 'সামনে কোনো বস্তু দেখা যাচ্ছে না, লাঠি দিয়ে দেখে এগোন', danger: false },
+  // SOS
+  sos_open:          { file: 'sos_open.mp3',          text: 'এটি ৯৯৯ নয়। জরুরি যোগাযোগকে মেসেজ পাঠাতে বড় লাল বোতাম চাপুন, তারপর নিজে Send চাপুন।', danger: false },
+  sos_no_number:     { file: 'sos_no_number.mp3',     text: 'জরুরি নম্বর সেট করা নেই। মেসেজ খুললে নিজে নম্বর বেছে নিতে হবে।', danger: false },
+  sos_location_ok:   { file: 'sos_location_ok.mp3',   text: 'লোকেশন পাওয়া গেছে, মেসেজে যোগ হবে', danger: false },
+  sos_location_fail: { file: 'sos_location_fail.mp3', text: 'লোকেশন পাওয়া যায়নি, মেসেজে লোকেশন থাকবে না', danger: false },
   app_started:  { file: 'app_started.mp3',  text: 'পথযাত্রা চালু হয়েছে। এটি সাদা ছড়ির বিকল্প নয়।', danger: false },
   app_stopped:  { file: 'app_stopped.mp3',  text: 'পথযাত্রা বন্ধ হয়েছে', danger: false },
   loading:      { file: 'loading.mp3',      text: 'অপেক্ষা করুন, প্রস্তুত হচ্ছে', danger: false },
