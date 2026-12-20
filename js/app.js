@@ -142,20 +142,69 @@ $('btn-stop').addEventListener('click', () => {
   $('run-screen').hidden = true;
   $('top-bar').hidden = true;
   $('btn-status').hidden = true;
+  clearHold();
   $('start-screen').hidden = false;
   $('btn-start').disabled = false;
   applySettings();
 });
 
-// ---------- পর্দায় ট্যাপ: এখনকার অবস্থা ----------
-$('btn-status').addEventListener('click', () => {
+// ---------- পর্দায় ট্যাপ: এখনকার অবস্থা | ৩ সেকেন্ড চেপে ধরা: SOS ----------
+// ছোট ট্যাপ (< ০.৬ সেকেন্ড) = অবস্থা শোনা। ০.৬–৩ সেকেন্ডের মাঝে ছেড়ে দিলে কিছুই হয় না,
+// তাই দুটো গুলিয়ে যায় না। ধরে রাখার সময় ১ ও ২ সেকেন্ডে ছোট বিপ + কম্পন, ৩ সেকেন্ডে SOS।
+const TAP_MAX_MS = 600;
+const HOLD_SOS_MS = 3000;
+const hold = { start: 0, timers: [], fired: false, pointerAt: 0 };
+function clearHold() {
+  hold.timers.forEach(clearTimeout);
+  hold.timers = [];
+  $('btn-status').classList.remove('holding');
+}
+const statusBtn = $('btn-status');
+statusBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+statusBtn.addEventListener('pointerdown', (e) => {
+  if (!running) return;
+  clearHold();
+  hold.start = performance.now();
+  hold.fired = false;
+  statusBtn.classList.add('holding');
+  [1, 2].forEach((lvl) => hold.timers.push(setTimeout(() => {
+    Sound.cue(lvl);
+    if ('vibrate' in navigator) navigator.vibrate(60);
+  }, lvl * 1000)));
+  hold.timers.push(setTimeout(() => {
+    hold.fired = true;
+    clearHold();
+    Sound.stopAll();
+    Sound.cue(3);
+    if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+    $('last-msg').textContent = '🆘 SOS — মেসেজ তৈরি হচ্ছে';
+    setTimeout(() => openSos(null), 400); // বিপ শেষ হলে
+  }, HOLD_SOS_MS));
+});
+const endHold = (e) => {
+  if (!hold.timers.length && !hold.fired) return;
+  const dur = performance.now() - hold.start;
+  clearHold();
+  hold.pointerAt = performance.now();
+  if (!hold.fired && e.type === 'pointerup' && dur < TAP_MAX_MS) speakStatus();
+};
+statusBtn.addEventListener('pointerup', endHold);
+statusBtn.addEventListener('pointercancel', endHold);
+statusBtn.addEventListener('pointerleave', endHold);
+// কীবোর্ড বা স্ক্রিন রিডারের "ক্লিক" (পয়েন্টার ছাড়া) — পয়েন্টার আগেই সামলালে বাদ
+statusBtn.addEventListener('click', () => {
+  if (performance.now() - hold.pointerAt < 800) return;
+  speakStatus();
+});
+
+function speakStatus() {
   if (!running) return;
   const id = engine.describe();
   Sound.stopAll();
   Sound.say(id);
   engine.noteSpoken(performance.now());
   $('last-msg').textContent = '👆 ' + PHRASES[id].text;
-});
+}
 
 // ---------- সেটিংস ----------
 function cycleVerbosity() {
@@ -264,7 +313,8 @@ function showStats(res, n) {
     `দেখছি: ${res.present.join(', ') || '-'} | মানুষ ${res.people} | ভিড় ${res.crowd} (${n} বাক্স)\n` +
     `সিদ্ধান্ত: ${res.decision}\n` +
     `বাজল: ${lp ? `${lp.id} (${lp.how}) ${ago}` : '-'}` +
-    (perf.lastLatency != null ? ` | ছবি→শব্দ ${Math.round(perf.lastLatency)}ms` : '');
+    (perf.lastLatency != null ? ` | ছবি→শব্দ ${Math.round(perf.lastLatency)}ms` : '') +
+    (typeof Safety !== 'undefined' && Safety.debug() ? '\n' + Safety.debug() : '');
 }
 
 // ---------- বাক্স আঁকা (শুধু আসল সনাক্তকরণ) ----------

@@ -139,7 +139,15 @@ function getLocation(waitMs) {
   });
 }
 // অ্যাপ শুরু হলে একবার লোকেশন নিয়ে রাখা (অনুমতিও শান্ত সময়ে চাওয়া হয়), যাতে SOS দ্রুত হয়
-$('btn-start').addEventListener('click', () => { if (loadContacts().length) getLocation(15000); });
+// ক্যামেরা চালু হওয়ার পরেই — একসাথে দুটো অনুমতি চাইলে ক্যামেরার অনুমতি আটকে যেতে পারে
+$('btn-start').addEventListener('click', () => {
+  if (!loadContacts().length) return;
+  const t0 = Date.now();
+  const wait = setInterval(() => {
+    if (running) { clearInterval(wait); setTimeout(() => getLocation(15000), 2000); }
+    else if (Date.now() - t0 > 60000) clearInterval(wait);
+  }, 300);
+});
 
 // ---------- মেসেজ ও লিংক ----------
 function sosMessage(loc) {
@@ -162,13 +170,17 @@ async function waitQuiet(maxMs) {
   while (Sound.isBusy() && performance.now() - t0 < maxMs) await new Promise((r) => setTimeout(r, 120));
 }
 
-async function openSos(ev) {
+// opts.autoOpen=false: মেসেজ অ্যাপ নিজে খোলে না, শুধু তৈরি থাকে (অ্যালার্মের সময়, যাতে অ্যালার্ম না থামে)
+// opts.alarm=true: নিরাপত্তা চেকের অ্যালার্ম — "অ্যালার্ম বন্ধ" বোতাম দেখায়, নিজে কথা বলে না
+async function openSos(ev, opts = {}) {
+  const autoOpen = opts.autoOpen !== false;
   const token = ++sosToken;
-  sosOpener = ev && ev.currentTarget;
+  sosOpener = (ev && ev.currentTarget) || document.activeElement;
   try { await Sound.unlock(); } catch (e) { /* শব্দ না খুললেও পর্দা চলবে */ }
   sosOpen = true;
   Sound.stopAll();
   $('sos-screen').hidden = false;
+  $('btn-alarm-stop').hidden = !opts.alarm;
 
   const contacts = loadContacts();
   // প্রত্যেকের জন্য সত্যিকারের ফোন-লিংক (iPhone Safari-তে সবচেয়ে নির্ভরযোগ্য)
@@ -189,7 +201,7 @@ async function openSos(ev) {
     $('sos-state').textContent = 'জরুরি নম্বর সেট করা নেই। কাউকে দিয়ে সেটিংসে নম্বর যোগ করান।';
     $('sos-location').textContent = '';
     $('btn-sos-close').focus();
-    Sound.say('sos_no_contact');
+    if (!opts.alarm) Sound.say('sos_no_contact');
     return;
   }
 
@@ -197,7 +209,7 @@ async function openSos(ev) {
   $('sos-state').textContent = `${first.name}-এর জন্য মেসেজ তৈরি হচ্ছে…`;
   $('sos-location').textContent = 'লোকেশন খোঁজা হচ্ছে…';
   sms.hidden = true;
-  Sound.say('sos_ready');
+  if (!opts.alarm) Sound.say('sos_ready');
 
   // লোকেশন আর ভয়েস একসাথে; দুটো শেষ হলে মেসেজ খোলা
   const loc = await getLocation(LOC_WAIT_MS);
@@ -210,6 +222,12 @@ async function openSos(ev) {
   sms.textContent = `মেসেজ আবার খুলুন: ${first.name}`;
   sms.setAttribute('aria-label', `${first.name}-এর জন্য মেসেজ আবার খুলুন`);
   sms.hidden = false;
+  if (!autoOpen) {
+    $('sos-state').textContent = `মেসেজ তৈরি — ${first.name}। পাঠাতে লাল "মেসেজ খুলুন" চাপুন, তারপর Send।`;
+    sms.textContent = `মেসেজ খুলুন: ${first.name}`;
+    sms.setAttribute('aria-label', `${first.name}-এর জন্য মেসেজ খুলুন`);
+    return;
+  }
   await waitQuiet(6000);
   if (token !== sosToken || !sosOpen) return;
   $('sos-state').textContent = `মেসেজ তৈরি — ${first.name}। পাঠাতে নিচের ডানে Send চাপুন। না খুললে লাল "মেসেজ আবার খুলুন" চাপুন।`;
@@ -218,6 +236,7 @@ async function openSos(ev) {
 }
 
 function closeSos() {
+  if (typeof Safety !== 'undefined') Safety.acknowledge(true);
   sosToken++;
   sosOpen = false;
   $('sos-screen').hidden = true;

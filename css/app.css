@@ -95,6 +95,10 @@ a { color: #00e5ff; }
   border: 0;
   background: transparent;
 }
+.tap-area { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.tap-area.holding { background: rgba(208, 0, 0, 0.25); }
+.tips { font-size: 17px; padding-left: 20px; }
+.tips li { margin: 6px 0; }
 .tap-area:focus-visible { outline: 4px solid #00e5ff; outline-offset: -4px; }
 
 /* উপরে-নিচে পাতলা আধা-স্বচ্ছ পট্টি — মাঝখানে ক্যামেরা পরিষ্কার */

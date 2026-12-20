@@ -25,6 +25,9 @@
     <button id="btn-verbosity" class="big" aria-label="কথার মাত্রা: স্বাভাবিক">কথার মাত্রা: স্বাভাবিক</button>
     <button id="btn-stats" class="big secondary" aria-label="ডিবাগ লেখা: চালু">debug লেখা: চালু</button>
     <button id="btn-input" class="big secondary" aria-label="ইনপুট সাইজ: বড়">ইনপুট সাইজ: বড় (640)</button>
+    <button id="btn-safety" class="big secondary" aria-label="নিরাপত্তা চেক: বন্ধ">নিরাপত্তা চেক: বন্ধ</button>
+    <p class="status">নিরাপত্তা চেক চালু থাকলে: ফোন ২ মিনিট একদম স্থির থাকলে অ্যাপ জিজ্ঞেস করবে "আপনি কি ঠিক আছেন?"। ৩০ সেকেন্ডে ট্যাপ না পেলে জোরে অ্যালার্ম বাজবে আর SOS মেসেজ তৈরি থাকবে। নিজে থেকে কিছু পাঠাবে না।</p>
+    <p id="safety-status" class="status" role="status"></p>
 
     <h2 id="contacts-title">জরুরি যোগাযোগ (SOS) — সর্বোচ্চ ৩ জন</h2>
     <p class="status">সাহায্যকারী একবার সেট করে দিন। নম্বর শুধু এই ফোনে থাকে, কোথাও পাঠানো হয় না। প্রথম জনের কাছে SOS মেসেজ যায়। এটি ৯৯৯ নয়।</p>
@@ -40,6 +43,16 @@
     </div>
     <p id="contact-status" class="status" role="status"></p>
 
+    <h2 id="tips-title">জরুরি সাহায্যের টিপস (ফোনের নিজের সুবিধা)</h2>
+    <button id="btn-tips" class="big secondary" aria-label="জরুরি টিপস শুনুন">টিপস শুনুন 🔊</button>
+    <ul class="tips" aria-labelledby="tips-title">
+      <li><b>iPhone — Emergency SOS:</b> পাশের বোতাম দ্রুত ৫ বার চাপুন (অথবা পাশের বোতাম আর যেকোনো ভলিউম বোতাম একসাথে চেপে ধরুন)। এটি সত্যিই ৯৯৯-এ ফোন করে। আগে চালু রাখুন: Settings → Emergency SOS → "Call with 5 Button Presses"। Health অ্যাপের Medical ID-তে জরুরি যোগাযোগ রাখলে তাঁরাও লোকেশনসহ মেসেজ পান।</li>
+      <li><b>iPhone — Siri:</b> ইংরেজিতে বলুন: "Hey Siri, text Ma, I need help" অথবা "Hey Siri, call Ma"। চালু রাখুন: Settings → Siri → "Listen for Hey Siri"।</li>
+      <li><b>Android — Emergency SOS:</b> Settings → Safety &amp; emergency → Emergency SOS চালু করুন, তারপর পাওয়ার বোতাম দ্রুত ৫ বার চাপুন। ফোনভেদে নাম বা চাপের সংখ্যা আলাদা হতে পারে (Samsung-এ "Send SOS messages")।</li>
+      <li><b>Android — Google Assistant:</b> "Hey Google, call Ma" অথবা "Hey Google, send a message to Ma"। ইংরেজিতে বললে সবচেয়ে নিশ্চিতভাবে কাজ করে।</li>
+      <li>পথযাত্রার নিজের SOS ৯৯৯ নয় — শুধু আপনার জরুরি যোগাযোগকে মেসেজ/ফোন খোলে।</li>
+    </ul>
+
     <h2>এখনো তৈরি হয়নি</h2>
     <ul class="notbuilt">
       <li>গর্ত, ড্রেন, খোলা ম্যানহোল চেনা — এখনো তৈরি হয়নি (এই মডেল এগুলো চেনে না)</li>
@@ -53,7 +66,8 @@
   </section>
 
   <!-- চলার সময় পর্দার যেকোনো জায়গায় ট্যাপ = এখনকার অবস্থা শোনা (VoiceOver/TalkBack-এ: দুবার ট্যাপ) -->
-  <button id="btn-status" class="tap-area" hidden aria-label="এখনকার অবস্থা শুনুন"></button>
+  <!-- ৩ সেকেন্ড চেপে ধরলে SOS (VoiceOver-এ: দুবার ট্যাপ করে ধরে রাখুন) -->
+  <button id="btn-status" class="tap-area" hidden aria-label="এখনকার অবস্থা শুনুন। জরুরি হলে ৩ সেকেন্ড চেপে ধরুন, এসওএস মেসেজ তৈরি হবে"></button>
 
   <!-- উপরের পাতলা পট্টি: শেষ বার্তা + debug লুকানোর ছোট বোতাম -->
   <div id="top-bar" class="bar top-bar" hidden>
@@ -76,6 +90,7 @@
     <p class="warn big-warn">এটি ৯৯৯ নয়। এটি শুধু আপনার জরুরি যোগাযোগকে মেসেজ বা ফোন করে।</p>
     <p id="sos-state" class="status sos-state" role="status"></p>
     <p id="sos-location" class="status"></p>
+    <button id="btn-alarm-stop" class="big" hidden aria-label="আমি ঠিক আছি, অ্যালার্ম বন্ধ করুন">আমি ঠিক আছি — অ্যালার্ম বন্ধ</button>
     <a id="sos-sms" class="big sos" href="#" hidden>মেসেজ খুলুন</a>
     <div id="sos-calls"></div>
     <button id="btn-sos-close" class="big secondary" aria-label="বাতিল, ফিরে যান">বাতিল — ফিরে যান</button>
@@ -89,5 +104,6 @@
   <script src="js/audio.js"></script>
   <script src="js/app.js"></script>
   <script src="js/sos.js"></script>
+  <script src="js/safety.js"></script>
 </body>
 </html>

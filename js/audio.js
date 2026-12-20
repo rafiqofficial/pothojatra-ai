@@ -131,6 +131,46 @@ const Sound = (() => {
     osc.stop(t0 + 0.05);
   }
 
+  // ৩ সেকেন্ড চেপে ধরার সময় ধাপে ধাপে উঁচু হওয়া ছোট বিপ (level 1, 2, 3)
+  function cue(level) {
+    if (!ctx) return;
+    wake();
+    const t0 = ctx.currentTime + 0.01;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 500 + 300 * level;
+    const len = level >= 3 ? 0.35 : 0.09;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.01);
+    g.gain.setValueAtTime(0.5, t0 + len - 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + len + 0.02);
+  }
+
+  // জোরে অ্যালার্ম (উঁচু-নিচু সাইরেন)। ফোনের মিডিয়া ভলিউম যত, তত জোরে বাজে।
+  function siren(ms = 1200) {
+    if (!ctx) return 0;
+    wake();
+    const t0 = ctx.currentTime + 0.02;
+    const len = ms / 1000;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    for (let t = 0, i = 0; t < len; t += 0.3, i++) osc.frequency.setValueAtTime(i % 2 ? 1500 : 950, t0 + t);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.9, t0 + 0.02);
+    g.gain.setValueAtTime(0.9, t0 + len - 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + len + 0.02);
+    busyUntil = performance.now() + ms;
+    return ms;
+  }
+
   function speakTTS(text) {
     if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(text);
@@ -175,7 +215,7 @@ const Sound = (() => {
   }
 
   return {
-    unlock, prefetch, preload, say, stopAll, isBusy, tick,
+    unlock, prefetch, preload, say, stopAll, isBusy, tick, cue, siren,
     lastPlay: () => lastPlay,
     hasClip: (id) => !!buffers[id],
     voiceInfo: () => (bnVoice ? `${bnVoice.name} (${bnVoice.lang})` : 'কোনো বাংলা কণ্ঠ পাওয়া যায়নি'),

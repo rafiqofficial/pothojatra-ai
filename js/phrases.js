@@ -76,6 +76,11 @@ Object.assign(PHRASES, {
   // SOS
   sos_ready:      { file: 'sos_ready.mp3',      text: 'বার্তা তৈরি, পাঠাতে নিচের ডানে Send চাপুন। এটি ৯৯৯ নয়।', danger: false },
   sos_no_contact: { file: 'sos_no_contact.mp3', text: 'জরুরি নম্বর সেট করা নেই, কাউকে দিয়ে সেটিংসে নম্বর যোগ করান', danger: false },
+  // নিরাপত্তা চেক ও টিপস
+  safety_ask:   { file: 'safety_ask.mp3',   text: 'আপনি কি ঠিক আছেন? ঠিক থাকলে স্ক্রিনে ট্যাপ করুন', danger: false },
+  help_needed:  { file: 'help_needed.mp3',  text: 'সাহায্য দরকার', danger: false },
+  safety_ok:    { file: 'safety_ok.mp3',    text: 'ঠিক আছে, অ্যাপ আবার চলছে', danger: false },
+  tips_emergency: { file: 'tips_emergency.mp3', text: 'জরুরি সাহায্যের টিপস। আইফোনে: পাশের বোতাম দ্রুত পাঁচবার চাপলে ইমার্জেন্সি এসওএস, এটি ৯৯৯-এ ফোন করে। আগে সেটিংসে ইমার্জেন্সি এসওএস-এ কল উইথ ফাইভ বাটন প্রেসেস চালু রাখুন। সিরিকে ইংরেজিতে বলুন: হেই সিরি, টেক্সট মা, আই নিড হেল্প। অ্যান্ড্রয়েডে: সেটিংসে সেফটি অ্যান্ড ইমার্জেন্সি থেকে ইমার্জেন্সি এসওএস চালু রাখুন, তারপর পাওয়ার বোতাম দ্রুত পাঁচবার চাপুন। গুগল অ্যাসিস্ট্যান্টকে বলুন: হেই গুগল, কল মা, অথবা হেই গুগল, সেন্ড আ মেসেজ টু মা। এই অ্যাপের এসওএস ৯৯৯ নয়।', danger: false },
   app_started:  { file: 'app_started.mp3',  text: 'পথযাত্রা চালু হয়েছে। এটি সাদা ছড়ির বিকল্প নয়।', danger: false },
   app_stopped:  { file: 'app_stopped.mp3',  text: 'পথযাত্রা বন্ধ হয়েছে', danger: false },
   loading:      { file: 'loading.mp3',      text: 'অপেক্ষা করুন, প্রস্তুত হচ্ছে', danger: false },
