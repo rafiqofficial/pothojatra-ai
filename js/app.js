@@ -1,4 +1,4 @@
-// পথযাত্রা AI — প্রোটোটাইপ v1: ক্যামেরা → COCO-SSD → সিদ্ধান্ত ইঞ্জিন → অডিও
+// পথযাত্রা AI — প্রোটোটাইপ: ক্যামেরা → COCO-SSD → সিদ্ধান্ত ইঞ্জিন → অডিও
 'use strict';
 
 const $ = (id) => document.getElementById(id);
@@ -8,39 +8,66 @@ const octx = overlay.getContext('2d');
 
 const VERB_ORDER = ['low', 'normal', 'high'];
 const VERB_BN = { low: 'কম', normal: 'স্বাভাবিক', high: 'বেশি' };
+// ইনপুট সাইজ: মডেলে কত বড় ছবি দেওয়া হবে (প্রস্থ, পিক্সেল)
+const INPUT_BN = { large: 'বড় (640)', small: 'ছোট (320)' };
+const SMALL_WIDTH = 320;
 
 let model = null;
 let modelError = null;
 let running = false;
-let debugOn = false;
+let boxesOn = false;
 let wakeLock = null;
-let verbosity = localStorage.getItem('verbosity') || 'normal';
-if (!VERB_ORDER.includes(verbosity)) verbosity = 'normal';
 let clipInfo = { found: 0, total: Object.keys(PHRASES).length };
-let fps = 0;
+
+// সেটিংস (ফোনে মনে থাকে)
+let verbosity = localStorage.getItem('verbosity');
+if (!VERB_ORDER.includes(verbosity)) verbosity = 'normal';
+let statsOn = localStorage.getItem('statsOn') !== 'off'; // শুরুতে চালু
+let inputSize = localStorage.getItem('inputSize') === 'small' ? 'small' : 'large';
+
+// ---------- মাপজোখ ----------
+const perf = {
+  frameTimes: [],   // শেষ ১ সেকেন্ডের detection শেষের সময়
+  detectMs: [],     // শেষ ৩০টি detection-এ কত ms লেগেছে
+  frameStart: 0,    // এখনকার ফ্রেমের ছবি নেওয়ার সময়
+  lastLatency: null,// ছবি নেওয়া থেকে শব্দ শুরু (ms)
+  srcW: 0, srcH: 0,
+};
+const smallCanvas = document.createElement('canvas');
+const sctx = smallCanvas.getContext('2d');
 
 const engine = createEngine({
   say: (id, opts) => {
     Sound.say(id, opts);
+    perf.lastLatency = performance.now() - perf.frameStart;
     $('last-msg').textContent = (opts && opts.danger ? '⚠️ ' : '') + PHRASES[id].text;
   },
   isBusy: () => Sound.isBusy(),
 });
-engine.setVerbosity(verbosity);
-$('btn-verbosity').textContent = 'কথার মাত্রা: ' + VERB_BN[verbosity];
+
+function applySettings() {
+  engine.setVerbosity(verbosity);
+  $('btn-verbosity').textContent = $('btn-verbosity-run').textContent = 'কথার মাত্রা: ' + VERB_BN[verbosity];
+  $('btn-stats').textContent = 'debug লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ');
+  $('btn-input').textContent = 'ইনপুট সাইজ: ' + INPUT_BN[inputSize];
+  $('stats').hidden = !(statsOn && running);
+}
+applySettings();
 
 // ---------- অফলাইনের জন্য service worker ----------
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW নিবন্ধন হয়নি', e));
 }
 
+// পেজ খোলার সাথে সাথেই ক্লিপ নামানো শুরু (শুরু চাপার পর অপেক্ষা কমাতে)
+Sound.prefetch();
+
 // ---------- মডেল লোড (রিপোর ভেতর থেকে, কোনো CDN নয়) ----------
 (async function loadModel() {
   try {
     await tf.ready();
     model = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: 'models/coco-ssd/model.json' });
-    // প্রথম অনুমান ধীর হয় — একবার ফাঁকা ছবিতে চালিয়ে গরম করে রাখি
-    const warm = tf.zeros([300, 300, 3], 'int32');
+    const warm = tf.zeros([300, 300, 3], 'int32'); // প্রথম অনুমান ধীর — আগেই একবার চালাই
     await model.detect(warm);
     warm.dispose();
     $('load-status').textContent = `মডেল প্রস্তুত ✅ (ব্যাকএন্ড: ${tf.getBackend()})`;
@@ -54,7 +81,6 @@ if ('serviceWorker' in navigator) {
 // ---------- শুরু ----------
 $('btn-start').addEventListener('click', async () => {
   $('btn-start').disabled = true;
-  // প্রথম ট্যাপে অডিও খোলা (ব্রাউজারের নিয়ম)
   try { await Sound.unlock(); } catch (e) { console.warn(e); }
   clipInfo = await Sound.preload();
 
@@ -82,8 +108,11 @@ $('btn-start').addEventListener('click', async () => {
   $('start-screen').hidden = true;
   $('run-screen').hidden = false;
   engine.reset();
+  engine.setVerbosity(verbosity);
+  perf.frameTimes = []; perf.detectMs = []; perf.lastLatency = null;
   Sound.say('app_started');
   running = true;
+  applySettings();
   loop();
 });
 
@@ -100,25 +129,34 @@ $('btn-stop').addEventListener('click', () => {
   $('run-screen').hidden = true;
   $('start-screen').hidden = false;
   $('btn-start').disabled = false;
+  applySettings();
 });
 
-// ---------- কথার মাত্রা ----------
-$('btn-verbosity').addEventListener('click', () => {
+// ---------- সেটিংস ----------
+function cycleVerbosity() {
   verbosity = VERB_ORDER[(VERB_ORDER.indexOf(verbosity) + 1) % VERB_ORDER.length];
   localStorage.setItem('verbosity', verbosity);
-  engine.setVerbosity(verbosity);
-  $('btn-verbosity').textContent = 'কথার মাত্রা: ' + VERB_BN[verbosity];
+  applySettings();
   Sound.stopAll();
   Sound.say('verbosity_' + verbosity);
+}
+$('btn-verbosity').addEventListener('click', cycleVerbosity);
+$('btn-verbosity-run').addEventListener('click', cycleVerbosity);
+$('btn-stats').addEventListener('click', () => {
+  statsOn = !statsOn;
+  localStorage.setItem('statsOn', statsOn ? 'on' : 'off');
+  applySettings();
 });
-
-// ---------- ডিবাগ ----------
+$('btn-input').addEventListener('click', () => {
+  inputSize = inputSize === 'large' ? 'small' : 'large';
+  localStorage.setItem('inputSize', inputSize);
+  applySettings();
+});
 $('btn-debug').addEventListener('click', () => {
-  debugOn = !debugOn;
-  overlay.hidden = !debugOn;
-  $('debug-panel').hidden = !debugOn;
-  $('btn-debug').textContent = debugOn ? 'ডিবাগ লুকান' : 'ডিবাগ দেখান';
-  if (!debugOn) octx.clearRect(0, 0, overlay.width, overlay.height);
+  boxesOn = !boxesOn;
+  overlay.hidden = !boxesOn;
+  $('btn-debug').textContent = boxesOn ? 'বাক্স লুকান' : 'বাক্স দেখান';
+  if (!boxesOn) octx.clearRect(0, 0, overlay.width, overlay.height);
 });
 
 // ---------- Wake Lock ----------
@@ -130,40 +168,76 @@ document.addEventListener('visibilitychange', () => {
   if (running && document.visibilityState === 'visible') requestWakeLock();
 });
 
+// মডেলে দেওয়ার ছবি: বড় = সরাসরি ক্যামেরা; ছোট = ৩২০ পিক্সেল চওড়া করে আঁকা
+function modelInput() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (inputSize === 'small' && vw > SMALL_WIDTH) {
+    const w = SMALL_WIDTH, h = Math.round(vh * SMALL_WIDTH / vw);
+    if (smallCanvas.width !== w || smallCanvas.height !== h) { smallCanvas.width = w; smallCanvas.height = h; }
+    sctx.drawImage(video, 0, 0, w, h);
+    return { src: smallCanvas, w, h };
+  }
+  return { src: video, w: vw, h: vh };
+}
+
 // ---------- মূল লুপ ----------
 async function loop() {
-  let last = performance.now();
+  let lastStatsAt = 0;
   while (running) {
     if (document.visibilityState !== 'visible' || video.readyState < 2) {
       await new Promise((r) => setTimeout(r, 200));
       continue;
     }
+    perf.frameStart = performance.now();
+    const input = modelInput();
     let preds = [];
     try {
-      preds = await model.detect(video, 20, 0.5);
+      preds = await model.detect(input.src, 20, 0.5);
     } catch (e) {
       console.warn('detect error', e);
       await new Promise((r) => setTimeout(r, 300));
       continue;
     }
     if (!running) break;
-    const vw = video.videoWidth, vh = video.videoHeight;
+    const now = performance.now();
+    perf.detectMs.push(now - perf.frameStart);
+    if (perf.detectMs.length > 30) perf.detectMs.shift();
+    perf.frameTimes.push(now);
+    while (perf.frameTimes.length && now - perf.frameTimes[0] > 1000) perf.frameTimes.shift();
+    perf.srcW = input.w; perf.srcH = input.h;
+
     const dets = preds.map((p) => ({
       cls: p.class,
       score: p.score,
-      box: { x1: p.bbox[0] / vw, y1: p.bbox[1] / vh, x2: (p.bbox[0] + p.bbox[2]) / vw, y2: (p.bbox[1] + p.bbox[3]) / vh },
+      box: { x1: p.bbox[0] / input.w, y1: p.bbox[1] / input.h,
+             x2: (p.bbox[0] + p.bbox[2]) / input.w, y2: (p.bbox[1] + p.bbox[3]) / input.h },
     }));
-    const now = performance.now();
     const res = engine.update(dets, now);
-    fps = fps * 0.8 + (1000 / Math.max(1, now - last)) * 0.2;
-    last = now;
-    if (debugOn) drawDebug(dets, res);
+    if (boxesOn) drawBoxes(dets);
+    if (statsOn && now - lastStatsAt > 250) { showStats(res, dets.length); lastStatsAt = now; }
+    // ব্রাউজারকে ছবি আঁকার সুযোগ দিয়ে পরের ফ্রেম
     await new Promise((r) => requestAnimationFrame(r));
   }
 }
 
-// ---------- ডিবাগ আঁকা (শুধু আসল সনাক্তকরণ) ----------
-function drawDebug(dets, res) {
+// ---------- কোণের debug লেখা (শুধু আসল মাপ) ----------
+function showStats(res, n) {
+  const d = perf.detectMs;
+  const avg = d.reduce((a, b) => a + b, 0) / (d.length || 1);
+  const max = Math.max(0, ...d);
+  const lp = Sound.lastPlay();
+  const ago = lp ? ((performance.now() - lp.at) / 1000).toFixed(1) + 's আগে' : '';
+  $('stats').textContent =
+    `FPS ${perf.frameTimes.length} | detect গড় ${Math.round(avg)}ms, সর্বোচ্চ ${Math.round(max)}ms\n` +
+    `ইনপুট ${perf.srcW}×${perf.srcH} | ${tf.getBackend()} | ক্লিপ ${clipInfo.found}/${clipInfo.total}\n` +
+    `দেখছি: ${res.present.join(', ') || '-'} | মানুষ ${res.people} | ভিড় ${res.crowd} (${n} বাক্স)\n` +
+    `সিদ্ধান্ত: ${res.decision}\n` +
+    `বাজল: ${lp ? `${lp.id} (${lp.how}) ${ago}` : '-'}` +
+    (perf.lastLatency != null ? ` | ছবি→শব্দ ${Math.round(perf.lastLatency)}ms` : '');
+}
+
+// ---------- বাক্স আঁকা (শুধু আসল সনাক্তকরণ) ----------
+function drawBoxes(dets) {
   const W = overlay.clientWidth, H = overlay.clientHeight, dpr = window.devicePixelRatio || 1;
   if (overlay.width !== W * dpr || overlay.height !== H * dpr) { overlay.width = W * dpr; overlay.height = H * dpr; }
   octx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -174,7 +248,6 @@ function drawDebug(dets, res) {
   const dw = vw * sc, dh = vh * sc, ox = (W - dw) / 2, oy = (H - dh) / 2;
   const X = (x) => ox + x * dw, Y = (y) => oy + y * dh;
 
-  // হাঁটার পথ
   octx.strokeStyle = 'rgba(0,229,255,0.8)';
   octx.lineWidth = 2;
   octx.setLineDash([10, 8]);
@@ -198,11 +271,4 @@ function drawDebug(dets, res) {
     octx.fillStyle = '#fff';
     octx.fillText(label, X(d.box.x1) + 4, Y(d.box.y1) - 5);
   }
-
-  $('debug-panel').textContent =
-    `গতি: ${fps.toFixed(1)} ফ্রেম/সেকেন্ড | ব্যাকএন্ড: ${tf.getBackend()}\n` +
-    `সনাক্ত: ${dets.length} | মানুষ: ${res.people} | ভিড়: ${res.crowd}\n` +
-    `স্থির অবস্থা: ${res.stableKey || '-'}\n` +
-    `রেকর্ড করা ক্লিপ: ${clipInfo.found}/${clipInfo.total} (বাকিগুলো যন্ত্রের কণ্ঠে)\n` +
-    `কণ্ঠ: ${Sound.voiceInfo()}`;
 }

@@ -44,23 +44,39 @@ const Sound = (() => {
     bnVoice = bn.find((v) => /bn[-_]BD/i.test(v.lang)) || bn.find((v) => /bn[-_]IN/i.test(v.lang)) || bn[0] || null;
   }
 
-  // সব ক্লিপ লোড করার চেষ্টা। আসল সংখ্যা ফেরত দেয় (কতগুলো পাওয়া গেছে)।
+  // ধাপ ১ (পেজ খোলার সাথে সাথে): সব ক্লিপ নামিয়ে রাখা — অডিও খোলার অনুমতি লাগে না।
+  let fetched = null;
+  function prefetch() {
+    if (!fetched) {
+      fetched = Promise.all(Object.keys(PHRASES).map(async (id) => {
+        try {
+          const res = await fetch('audio/' + PHRASES[id].file);
+          return [id, res.ok ? await res.arrayBuffer() : null];
+        } catch (e) { return [id, null]; }
+      }));
+    }
+    return fetched;
+  }
+
+  // ধাপ ২ (শুরু চাপার পর): নামানো ক্লিপগুলো ডিকোড করে বাজানোর জন্য তৈরি রাখা।
+  // আসল সংখ্যা ফেরত দেয় (কতগুলো পাওয়া গেছে)।
   async function preload() {
     const ids = Object.keys(PHRASES);
-    await Promise.all(ids.map(async (id) => {
-      try {
-        const res = await fetch('audio/' + PHRASES[id].file);
-        if (!res.ok) { buffers[id] = null; return; }
-        const data = await res.arrayBuffer();
-        buffers[id] = await ctx.decodeAudioData(data);
-      } catch (e) {
-        buffers[id] = null;
-      }
+    const raw = await prefetch();
+    await Promise.all(raw.map(async ([id, data]) => {
+      if (buffers[id] !== undefined) return;        // আগেই তৈরি
+      if (!data) { buffers[id] = null; return; }
+      try { buffers[id] = await ctx.decodeAudioData(data.slice(0)); } catch (e) { buffers[id] = null; }
     }));
     return { found: ids.filter((id) => buffers[id]).length, total: ids.length };
   }
 
+  let dangerTimer = null;
+  let lastPlay = null;     // ডিবাগের জন্য: শেষ কোন বাক্য, কীভাবে বাজল
+
   function stopAll() {
+    if (dangerTimer) { clearTimeout(dangerTimer); dangerTimer = null; }
+    busyUntil = 0;
     if (current) { try { current.stop(); } catch (e) {} current = null; }
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     clipDeadline = 0;
@@ -75,17 +91,17 @@ const Sound = (() => {
     return 'speechSynthesis' in window && speechSynthesis.speaking && now < ttsDeadline;
   }
 
-  // স্পষ্ট বিপদ সংকেত: ৩টি উঁচু বিপ (~০.৬ সেকেন্ড)
+  // স্পষ্ট বিপদ সংকেত: ২টি উঁচু বিপ (~০.৩ সেকেন্ড), যাতে বিপদের কথা দেরিতে না আসে
   function beep() {
     if (!ctx) return 0;
     wake();
     const t0 = ctx.currentTime + 0.02;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'square';
       osc.frequency.value = 1000;
-      const s = t0 + i * 0.2;
+      const s = t0 + i * 0.15;
       g.gain.setValueAtTime(0.0001, s);
       g.gain.exponentialRampToValueAtTime(0.6, s + 0.01);
       g.gain.setValueAtTime(0.6, s + 0.12);
@@ -94,7 +110,7 @@ const Sound = (() => {
       osc.start(s);
       osc.stop(s + 0.15);
     }
-    return 650; // মিলিসেকেন্ড
+    return 300; // মিলিসেকেন্ড
   }
 
   function speakTTS(text) {
@@ -118,9 +134,11 @@ const Sound = (() => {
       src.onended = () => { if (current === src) current = null; };
       current = src;
       src.start();
+      lastPlay = { id, how: 'ক্লিপ', at: performance.now() };
       return 'clip';
     }
     speakTTS(PHRASES[id].text);
+    lastPlay = { id, how: 'যন্ত্রের কণ্ঠ', at: performance.now() };
     return 'tts';
   }
 
@@ -132,14 +150,15 @@ const Sound = (() => {
       if ('vibrate' in navigator) navigator.vibrate([300, 100, 300, 100, 600]);
       const ms = beep();
       busyUntil = performance.now() + ms;
-      setTimeout(() => playClip(id), ms);
+      dangerTimer = setTimeout(() => { dangerTimer = null; playClip(id); }, ms);
       return;
     }
     playClip(id);
   }
 
   return {
-    unlock, preload, say, stopAll, isBusy,
+    unlock, prefetch, preload, say, stopAll, isBusy,
+    lastPlay: () => lastPlay,
     hasClip: (id) => !!buffers[id],
     voiceInfo: () => (bnVoice ? `${bnVoice.name} (${bnVoice.lang})` : 'কোনো বাংলা কণ্ঠ পাওয়া যায়নি'),
   };
