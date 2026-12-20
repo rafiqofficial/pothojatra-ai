@@ -252,19 +252,22 @@ function drawBoxes(dets) {
   octx.lineWidth = 2;
   octx.setLineDash([10, 8]);
   octx.beginPath();
-  octx.moveTo(X(ENGINE_CFG.corridorLeft), 0); octx.lineTo(X(ENGINE_CFG.corridorLeft), H);
-  octx.moveTo(X(ENGINE_CFG.corridorRight), 0); octx.lineTo(X(ENGINE_CFG.corridorRight), H);
+  // বাম | সামনে | ডান — তিন ভাগের দাগ
+  octx.moveTo(X(ENGINE_CFG.leftEdge), 0); octx.lineTo(X(ENGINE_CFG.leftEdge), H);
+  octx.moveTo(X(ENGINE_CFG.rightEdge), 0); octx.lineTo(X(ENGINE_CFG.rightEdge), H);
   octx.stroke();
   octx.setLineDash([]);
 
   octx.font = 'bold 16px sans-serif';
   for (const d of dets) {
-    const corr = inCorridor(d.box);
+    const dir = dirOf(d.box);
     const zone = zoneOf(d.box);
-    octx.strokeStyle = corr ? (zone === 'near' ? '#ff3b3b' : '#ffd400') : '#888';
+    const known = !!CLASS_TO_GROUP[d.cls];
+    // সামনে: কাছে লাল, অন্য হলুদ | বাম/ডান: নীল | অজানা ক্লাস (উপেক্ষিত): ধূসর
+    octx.strokeStyle = !known ? '#888' : dir === 'center' ? (zone === 'near' ? '#ff3b3b' : '#ffd400') : '#00b0ff';
     octx.lineWidth = 3;
     octx.strokeRect(X(d.box.x1), Y(d.box.y1), (d.box.x2 - d.box.x1) * dw, (d.box.y2 - d.box.y1) * dh);
-    const label = `${d.cls} ${Math.round(d.score * 100)}% ${ZONES[zone]}${corr ? '' : ' (পথের বাইরে)'}`;
+    const label = `${d.cls} ${Math.round(d.score * 100)}% ${DIRECTIONS[dir]} ${ZONES[zone]}${known ? '' : ' (উপেক্ষিত)'}`;
     const tw = octx.measureText(label).width;
     octx.fillStyle = 'rgba(0,0,0,0.7)';
     octx.fillRect(X(d.box.x1), Y(d.box.y1) - 20, tw + 8, 20);

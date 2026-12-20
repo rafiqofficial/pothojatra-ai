@@ -50,6 +50,18 @@ for (const [g, info] of Object.entries(GROUPS)) {
   PHRASES[`${g}_far`] = { file: `${g}_far.mp3`, text: `সামনে দূরে ${info.bn}`, danger: false };
 }
 
+// দিক: ছবির বাম ⅓, সামনে (মাঝের ⅓), ডান ⅓ — বস্তুর বাক্সের মাঝখান দিয়ে ঠিক হয়।
+// "সামনে"-র বাক্য উপরেরগুলোই (আগের ফাইল নাম বদলায়নি)।
+// বাম/ডান শুধু তথ্য: কখনো বিপদ নয়, "থামুন" নেই, কোনো আদেশ নেই।
+// বাম/ডানে "দূরে" বলা হয় না (হাঁটার জন্য দরকারি নয়), তাই সেই বাক্য নেই।
+const DIRECTIONS = { center: 'সামনে', left: 'বামে', right: 'ডানে' };
+for (const side of ['left', 'right']) {
+  for (const [g, info] of Object.entries(GROUPS)) {
+    PHRASES[`${g}_${side}_near`] = { file: `${g}_${side}_near.mp3`, text: `${DIRECTIONS[side]} কাছে ${info.bn}`, danger: false };
+    PHRASES[`${g}_${side}_mid`] = { file: `${g}_${side}_mid.mp3`, text: `${DIRECTIONS[side]} মাঝারি দূরত্বে ${info.bn}`, danger: false };
+  }
+}
+
 // অন্যান্য বাক্য
 Object.assign(PHRASES, {
   crowd_some:   { file: 'crowd_some.mp3',   text: 'সামনে কয়েকজন মানুষ', danger: false },
