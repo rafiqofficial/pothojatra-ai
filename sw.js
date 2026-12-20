@@ -1,5 +1,5 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি ও মডেল ফোনে জমা থাকে।
-const CACHE = 'pothojatra-v3'; // সংখ্যা বাড়ালে ফোন পুরনো জমা ফাইল (মডেল, অডিও) ফেলে নতুন নেয়
+const CACHE = 'pothojatra-v4'; // সংখ্যা বাড়ালে ফোন পুরনো জমা ফাইল (মডেল, অডিও) ফেলে নতুন নেয়
 const CORE = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg',
   'js/phrases.js', 'js/engine.js', 'js/audio.js', 'js/app.js', 'js/sos.js',

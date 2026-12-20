@@ -48,11 +48,19 @@ const engine = createEngine({
   tick: () => { if (!sosOpen) Sound.tick(); },
 });
 
+// বোতামের লেখা আর VoiceOver/TalkBack-এর বাংলা নাম একসাথে বদলানো
+function label(id, text, aria) {
+  $(id).textContent = text;
+  $(id).setAttribute('aria-label', aria || text);
+}
+
 function applySettings() {
   engine.setVerbosity(verbosity);
-  $('btn-verbosity').textContent = $('btn-verbosity-run').textContent = 'কথার মাত্রা: ' + VERB_BN[verbosity];
-  $('btn-stats').textContent = 'debug লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ');
-  $('btn-input').textContent = 'ইনপুট সাইজ: ' + INPUT_BN[inputSize];
+  label('btn-verbosity', 'কথার মাত্রা: ' + VERB_BN[verbosity]);
+  label('btn-verbosity-run', 'মাত্রা: ' + VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
+  label('btn-stats', 'debug লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'), 'ডিবাগ লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'));
+  label('btn-stats-run', statsOn ? 'debug ✕' : 'debug', statsOn ? 'ডিবাগ লেখা লুকান' : 'ডিবাগ লেখা দেখান');
+  label('btn-input', 'ইনপুট সাইজ: ' + INPUT_BN[inputSize], 'ইনপুট সাইজ: ' + (inputSize === 'small' ? 'ছোট' : 'বড়'));
   $('stats').hidden = !(statsOn && running);
 }
 applySettings();
@@ -110,6 +118,7 @@ $('btn-start').addEventListener('click', async () => {
   await requestWakeLock();
   $('start-screen').hidden = true;
   $('run-screen').hidden = false;
+  $('top-bar').hidden = false;
   $('btn-status').hidden = false;
   engine.reset();
   engine.setVerbosity(verbosity);
@@ -131,6 +140,7 @@ $('btn-stop').addEventListener('click', () => {
   Sound.say('app_stopped');
   octx.clearRect(0, 0, overlay.width, overlay.height);
   $('run-screen').hidden = true;
+  $('top-bar').hidden = true;
   $('btn-status').hidden = true;
   $('start-screen').hidden = false;
   $('btn-start').disabled = false;
@@ -157,6 +167,12 @@ function cycleVerbosity() {
 }
 $('btn-verbosity').addEventListener('click', cycleVerbosity);
 $('btn-verbosity-run').addEventListener('click', cycleVerbosity);
+function toggleStats() {
+  statsOn = !statsOn;
+  localStorage.setItem('statsOn', statsOn ? 'on' : 'off');
+  applySettings();
+}
+$('btn-stats-run').addEventListener('click', toggleStats);
 $('btn-stats').addEventListener('click', () => {
   statsOn = !statsOn;
   localStorage.setItem('statsOn', statsOn ? 'on' : 'off');
@@ -170,7 +186,7 @@ $('btn-input').addEventListener('click', () => {
 $('btn-debug').addEventListener('click', () => {
   boxesOn = !boxesOn;
   overlay.hidden = !boxesOn;
-  $('btn-debug').textContent = boxesOn ? 'বাক্স লুকান' : 'বাক্স দেখান';
+  label('btn-debug', boxesOn ? 'বাক্স ✕' : 'বাক্স', boxesOn ? 'ডিবাগ বাক্স লুকান' : 'ডিবাগ বাক্স দেখান');
   if (!boxesOn) octx.clearRect(0, 0, overlay.width, overlay.height);
 });
 

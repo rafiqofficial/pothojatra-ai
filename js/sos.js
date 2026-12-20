@@ -1,110 +1,230 @@
-// SOS: বিশ্বস্ত একজনকে মেসেজ (লোকেশনসহ) বা ফোন।
-// নিয়ম (CLAUDE.md): বড় বোতাম; মেসেজ/ফোন অ্যাপ আগে থেকে ভরা অবস্থায় খোলে, কিন্তু
-// Send/কল ব্যবহারকারী নিজে চাপেন; স্পষ্ট বলা হয় এটি ৯৯৯ নয়। লোকেশন সত্যি না পেলে সেটাই লেখা হয়।
+// SOS: ১–৩ জন বিশ্বস্ত মানুষ (নাম + নম্বর), শুধু এই ফোনে (localStorage), কোথাও পাঠানো হয় না।
+// SOS চাপলে: লোকেশন খোঁজা + ভয়েস, তারপর প্রথম জনের কাছে মেসেজ অ্যাপ নিজে খোলে —
+// বার্তা আর লোকেশন লেখা থাকে, ব্যবহারকারী শুধু Send চাপেন।
+// নিয়ম (CLAUDE.md): Send/কল ব্যবহারকারী নিজে চাপেন; স্পষ্ট বলা হয় এটি ৯৯৯ নয়;
+// লোকেশন সত্যি না পেলে সেটাই লেখা হয় (কখনো বানানো লোকেশন নয়)।
 'use strict';
 
-const SOS_KEY = 'sosNumber';
-let sosLoc = null;            // { lat, lng } — শুধু আসল GPS ফল
-let sosLocState = 'idle';     // idle | searching | ok | fail
-let sosOpener = null;         // কোন বোতাম থেকে খোলা হয়েছিল (বন্ধের পর সেখানে ফোকাস)
+const CONTACTS_KEY = 'sosContacts';
+const MAX_CONTACTS = 3;
+const LOC_WAIT_MS = 5000;       // SOS-এ লোকেশনের জন্য সর্বোচ্চ অপেক্ষা
+const LOC_MAX_AGE_MS = 120000;  // এর চেয়ে নতুন পুরনো লোকেশন থাকলে সাথে সাথে ব্যবহার
+
+// পরীক্ষার সময় বদলানো যায় এমন একটি জায়গা (আসল ব্যবহারে লিংক খোলে)
+const SOS = { openUrl: (url) => { window.location.href = url; } };
 
 const cleanNumber = (s) => (s || '').replace(/[^\d+]/g, '');
 const validNumber = (n) => /^\+?\d{6,15}$/.test(n);
-const sosNumber = () => localStorage.getItem(SOS_KEY) || '';
 const isApple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-// ---------- সেটিংস: নম্বর রাখা ----------
-$('sos-number').value = sosNumber();
-$('btn-sos-save').addEventListener('click', () => {
-  const n = cleanNumber($('sos-number').value);
-  if (n === '') {
-    localStorage.removeItem(SOS_KEY);
-    $('sos-save-status').textContent = 'নম্বর মুছে ফেলা হয়েছে।';
-    return;
-  }
-  if (!validNumber(n)) {
-    $('sos-save-status').textContent = 'নম্বরটি ঠিক নয়। শুধু অঙ্ক দিন, যেমন 01712345678।';
-    return;
-  }
-  localStorage.setItem(SOS_KEY, n);
-  $('sos-number').value = n;
-  $('sos-save-status').textContent = `সংরক্ষিত ✅ ${n}`;
-});
+// ---------- সংরক্ষণ ----------
+function loadContacts() {
+  try {
+    const list = JSON.parse(localStorage.getItem(CONTACTS_KEY) || '[]');
+    if (Array.isArray(list)) return list.filter((c) => c && validNumber(c.number)).slice(0, MAX_CONTACTS);
+  } catch (e) { /* ভাঙা তথ্য — খালি ধরি */ }
+  return [];
+}
+function saveContacts(list) { localStorage.setItem(CONTACTS_KEY, JSON.stringify(list.slice(0, MAX_CONTACTS))); }
+// আগের সংস্করণের একটি নম্বর থাকলে নতুন তালিকায় আনা
+(function migrate() {
+  const old = localStorage.getItem('sosNumber');
+  if (old && loadContacts().length === 0 && validNumber(old)) saveContacts([{ name: 'জরুরি যোগাযোগ', number: old }]);
+  localStorage.removeItem('sosNumber');
+})();
 
-// কথা চলতে থাকলে শেষ হওয়া পর্যন্ত অপেক্ষা করে বলা (একটির ওপর আরেকটি না বাজে)
-async function sayWhenFree(id, maxWaitMs = 8000) {
-  const t0 = performance.now();
-  while (Sound.isBusy() && performance.now() - t0 < maxWaitMs) await new Promise((r) => setTimeout(r, 150));
-  if (sosOpen) Sound.say(id);
+// ---------- সেটিংস: যোগ / বদল / মুছে ফেলা ----------
+let editIndex = -1;
+
+function renderContacts() {
+  const list = loadContacts();
+  const ol = $('contact-list');
+  ol.innerHTML = '';
+  list.forEach((c, i) => {
+    const li = document.createElement('li');
+    const who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = `${i + 1}. ${c.name} — ${c.number}${i === 0 ? ' (SOS মেসেজ যায়)' : ''}`;
+    li.appendChild(who);
+    const row = document.createElement('div');
+    row.className = 'row';
+    const mk = (text, aria, fn) => {
+      const b = document.createElement('button');
+      b.className = 'big small secondary';
+      b.textContent = text;
+      b.setAttribute('aria-label', aria);
+      b.addEventListener('click', fn);
+      row.appendChild(b);
+    };
+    mk('বদলান', `${c.name}-এর নম্বর বদলান`, () => startEdit(i));
+    mk('মুছুন', `${c.name}-এর নম্বর মুছে ফেলুন`, () => removeContact(i));
+    if (i > 0) mk('প্রথমে আনুন', `${c.name}-কে প্রথমে আনুন, SOS মেসেজ তাঁর কাছে যাবে`, () => makeFirst(i));
+    li.appendChild(row);
+    ol.appendChild(li);
+  });
+  const full = list.length >= MAX_CONTACTS && editIndex < 0;
+  $('contact-form').hidden = full;
+  $('contact-full').hidden = !full;
+  const btnText = editIndex >= 0 ? 'বদল সংরক্ষণ করুন' : 'নম্বর যোগ করুন';
+  $('btn-contact-save').textContent = btnText;
+  $('btn-contact-save').setAttribute('aria-label', btnText);
+  $('btn-contact-cancel').hidden = editIndex < 0;
 }
 
-// ---------- SOS খোলা ----------
+function startEdit(i) {
+  const c = loadContacts()[i];
+  editIndex = i;
+  $('contact-name').value = c.name;
+  $('contact-number').value = c.number;
+  $('contact-status').textContent = `${c.name}-এর তথ্য বদলাচ্ছেন।`;
+  renderContacts();
+  $('contact-name').focus();
+}
+function cancelEdit() {
+  editIndex = -1;
+  $('contact-name').value = '';
+  $('contact-number').value = '';
+  $('contact-status').textContent = '';
+  renderContacts();
+}
+function removeContact(i) {
+  const list = loadContacts();
+  const [gone] = list.splice(i, 1);
+  saveContacts(list);
+  if (editIndex === i) editIndex = -1;
+  $('contact-status').textContent = `${gone.name}-এর নম্বর মুছে ফেলা হয়েছে।`;
+  renderContacts();
+}
+function makeFirst(i) {
+  const list = loadContacts();
+  const [c] = list.splice(i, 1);
+  list.unshift(c);
+  saveContacts(list);
+  $('contact-status').textContent = `${c.name} এখন প্রথমে — SOS মেসেজ তাঁর কাছে যাবে।`;
+  renderContacts();
+}
+$('btn-contact-save').addEventListener('click', () => {
+  const name = $('contact-name').value.trim();
+  const number = cleanNumber($('contact-number').value);
+  if (!name) { $('contact-status').textContent = 'নাম লিখুন (যেমন: মা)।'; $('contact-name').focus(); return; }
+  if (!validNumber(number)) { $('contact-status').textContent = 'নম্বরটি ঠিক নয়। শুধু অঙ্ক দিন, যেমন 01712345678।'; $('contact-number').focus(); return; }
+  const list = loadContacts();
+  if (editIndex >= 0) list[editIndex] = { name, number };
+  else if (list.length < MAX_CONTACTS) list.push({ name, number });
+  saveContacts(list);
+  $('contact-status').textContent = `সংরক্ষিত ✅ ${name} — ${number}`;
+  editIndex = -1;
+  $('contact-name').value = '';
+  $('contact-number').value = '';
+  renderContacts();
+});
+$('btn-contact-cancel').addEventListener('click', cancelEdit);
+renderContacts();
+
+// ---------- লোকেশন (শুধু আসল GPS) ----------
+let lastFix = null; // { lat, lng, at }
+function getLocation(waitMs) {
+  return new Promise((resolve) => {
+    if (lastFix && Date.now() - lastFix.at < LOC_MAX_AGE_MS) return resolve({ ok: true, fix: lastFix });
+    if (!('geolocation' in navigator)) return resolve({ ok: false, why: 'এই ফোনে লোকেশন সুবিধা নেই' });
+    let done = false;
+    const finish = (r) => { if (!done) { done = true; resolve(r); } };
+    setTimeout(() => finish({ ok: false, why: 'সময় শেষ' }), waitMs);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { lastFix = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() }; finish({ ok: true, fix: lastFix }); },
+      (e) => finish({ ok: false, why: { 1: 'অনুমতি দেওয়া হয়নি', 2: 'GPS সংকেত নেই', 3: 'সময় শেষ' }[e.code] || '' }),
+      { enableHighAccuracy: true, timeout: waitMs, maximumAge: LOC_MAX_AGE_MS }
+    );
+  });
+}
+// অ্যাপ শুরু হলে একবার লোকেশন নিয়ে রাখা (অনুমতিও শান্ত সময়ে চাওয়া হয়), যাতে SOS দ্রুত হয়
+$('btn-start').addEventListener('click', () => { if (loadContacts().length) getLocation(15000); });
+
+// ---------- মেসেজ ও লিংক ----------
+function sosMessage(loc) {
+  let body = 'জরুরি: আমার সাহায্য দরকার।';
+  body += loc.ok
+    ? ` আমার অবস্থান: https://maps.google.com/?q=${loc.fix.lat.toFixed(6)},${loc.fix.lng.toFixed(6)}`
+    : ' (লোকেশন পাওয়া যায়নি)';
+  return body + ' — পথযাত্রা অ্যাপ থেকে';
+}
+// iPhone: sms:নম্বর&body=…   Android: sms:নম্বর?body=…
+const smsHref = (number, body) => `sms:${number}${isApple() ? '&' : '?'}body=${encodeURIComponent(body)}`;
+const telHref = (number) => 'tel:' + number;
+
+// ---------- SOS ----------
+let sosOpener = null;
+let sosToken = 0;
+
+async function waitQuiet(maxMs) {
+  const t0 = performance.now();
+  while (Sound.isBusy() && performance.now() - t0 < maxMs) await new Promise((r) => setTimeout(r, 120));
+}
+
 async function openSos(ev) {
+  const token = ++sosToken;
   sosOpener = ev && ev.currentTarget;
   try { await Sound.unlock(); } catch (e) { /* শব্দ না খুললেও পর্দা চলবে */ }
   sosOpen = true;
-  $('sos-screen').hidden = false;
-  const n = sosNumber();
-  $('sos-contact').textContent = n ? `জরুরি যোগাযোগ: ${n}` : 'জরুরি নম্বর সেট করা নেই — মেসেজ খুললে নিজে নম্বর বেছে নিতে হবে।';
-  $('btn-sos-call').hidden = !n;
-  $('btn-sos-sms').focus();
-
   Sound.stopAll();
-  Sound.say('sos_open');
-  if (!n) sayWhenFree('sos_no_number');
-  locate();
-}
+  $('sos-screen').hidden = false;
 
-function locate() {
-  if (!('geolocation' in navigator)) { setLoc('fail', 'এই ফোনে লোকেশন সুবিধা নেই।'); return; }
-  sosLocState = 'searching';
-  $('sos-location').textContent = 'লোকেশন খোঁজা হচ্ছে…';
-  navigator.geolocation.getCurrentPosition(
-    (p) => {
-      sosLoc = { lat: p.coords.latitude, lng: p.coords.longitude };
-      setLoc('ok', 'লোকেশন পাওয়া গেছে ✅ — মেসেজে ম্যাপ লিংক যাবে।');
-    },
-    (e) => {
-      const why = { 1: 'অনুমতি দেওয়া হয়নি', 2: 'GPS সংকেত নেই', 3: 'সময় শেষ' }[e.code] || '';
-      setLoc('fail', `লোকেশন পাওয়া যায়নি (${why}) — মেসেজে লোকেশন থাকবে না।`);
-    },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
-  );
-}
-function setLoc(state, text) {
-  sosLocState = state;
-  $('sos-location').textContent = text;
-  if (sosOpen) sayWhenFree(state === 'ok' ? 'sos_location_ok' : 'sos_location_fail');
-}
+  const contacts = loadContacts();
+  // প্রত্যেকের জন্য সত্যিকারের ফোন-লিংক (iPhone Safari-তে সবচেয়ে নির্ভরযোগ্য)
+  const calls = $('sos-calls');
+  calls.innerHTML = '';
+  contacts.forEach((c) => {
+    const a = document.createElement('a');
+    a.className = 'big sos';
+    a.href = telHref(c.number);
+    a.textContent = `ফোন করুন: ${c.name}`;
+    a.setAttribute('aria-label', `${c.name}-কে ফোন করুন`);
+    calls.appendChild(a);
+  });
 
-// ---------- মেসেজ ----------
-function sosMessage() {
-  let body = 'জরুরি: আমার সাহায্য দরকার।';
-  if (sosLocState === 'ok' && sosLoc) {
-    body += ` আমার অবস্থান: https://maps.google.com/?q=${sosLoc.lat.toFixed(6)},${sosLoc.lng.toFixed(6)}`;
-  } else if (sosLocState === 'searching') {
-    body += ' (লোকেশন এখনো পাওয়া যায়নি)';
-  } else {
-    body += ' (লোকেশন পাওয়া যায়নি)';
+  const sms = $('sos-sms');
+  if (!contacts.length) {
+    sms.hidden = true;
+    $('sos-state').textContent = 'জরুরি নম্বর সেট করা নেই। কাউকে দিয়ে সেটিংসে নম্বর যোগ করান।';
+    $('sos-location').textContent = '';
+    $('btn-sos-close').focus();
+    Sound.say('sos_no_contact');
+    return;
   }
-  return body + ' — পথযাত্রা অ্যাপ থেকে';
-}
-function smsHref() {
-  // iPhone: sms:নম্বর&body=…  Android: sms:নম্বর?body=…
-  return `sms:${sosNumber()}${isApple() ? '&' : '?'}body=${encodeURIComponent(sosMessage())}`;
+
+  const first = contacts[0];
+  $('sos-state').textContent = `${first.name}-এর জন্য মেসেজ তৈরি হচ্ছে…`;
+  $('sos-location').textContent = 'লোকেশন খোঁজা হচ্ছে…';
+  sms.hidden = true;
+  Sound.say('sos_ready');
+
+  // লোকেশন আর ভয়েস একসাথে; দুটো শেষ হলে মেসেজ খোলা
+  const loc = await getLocation(LOC_WAIT_MS);
+  if (token !== sosToken || !sosOpen) return; // এর মধ্যে বাতিল হয়েছে
+  $('sos-location').textContent = loc.ok
+    ? 'লোকেশন পাওয়া গেছে ✅ — মেসেজে ম্যাপ লিংক আছে।'
+    : `লোকেশন পাওয়া যায়নি (${loc.why}) — মেসেজে লোকেশন নেই।`;
+  const href = smsHref(first.number, sosMessage(loc));
+  sms.href = href;
+  sms.textContent = `মেসেজ আবার খুলুন: ${first.name}`;
+  sms.setAttribute('aria-label', `${first.name}-এর জন্য মেসেজ আবার খুলুন`);
+  sms.hidden = false;
+  await waitQuiet(6000);
+  if (token !== sosToken || !sosOpen) return;
+  $('sos-state').textContent = `মেসেজ তৈরি — ${first.name}। পাঠাতে নিচের ডানে Send চাপুন। না খুললে লাল "মেসেজ আবার খুলুন" চাপুন।`;
+  sms.focus();
+  SOS.openUrl(href);
 }
 
-$('btn-sos-sms').addEventListener('click', () => { window.location.href = smsHref(); });
-$('btn-sos-call').addEventListener('click', () => {
-  const n = sosNumber();
-  if (n) window.location.href = 'tel:' + n;
-});
-$('btn-sos-close').addEventListener('click', () => {
+function closeSos() {
+  sosToken++;
   sosOpen = false;
   $('sos-screen').hidden = true;
   Sound.stopAll();
   if (sosOpener) sosOpener.focus();
-});
+}
+
+$('btn-sos-close').addEventListener('click', closeSos);
 $('btn-sos').addEventListener('click', openSos);
 $('btn-sos-start').addEventListener('click', openSos);
