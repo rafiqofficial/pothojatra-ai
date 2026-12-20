@@ -43,6 +43,7 @@ const engine = createEngine({
     $('last-msg').textContent = (opts && opts.danger ? '⚠️ ' : '') + PHRASES[id].text;
   },
   isBusy: () => Sound.isBusy(),
+  tick: () => Sound.tick(),
 });
 
 function applySettings() {
@@ -107,6 +108,7 @@ $('btn-start').addEventListener('click', async () => {
   await requestWakeLock();
   $('start-screen').hidden = true;
   $('run-screen').hidden = false;
+  $('btn-status').hidden = false;
   engine.reset();
   engine.setVerbosity(verbosity);
   perf.frameTimes = []; perf.detectMs = []; perf.lastLatency = null;
@@ -127,9 +129,20 @@ $('btn-stop').addEventListener('click', () => {
   Sound.say('app_stopped');
   octx.clearRect(0, 0, overlay.width, overlay.height);
   $('run-screen').hidden = true;
+  $('btn-status').hidden = true;
   $('start-screen').hidden = false;
   $('btn-start').disabled = false;
   applySettings();
+});
+
+// ---------- পর্দায় ট্যাপ: এখনকার অবস্থা ----------
+$('btn-status').addEventListener('click', () => {
+  if (!running) return;
+  const id = engine.describe();
+  Sound.stopAll();
+  Sound.say(id);
+  engine.noteSpoken(performance.now());
+  $('last-msg').textContent = '👆 ' + PHRASES[id].text;
 });
 
 // ---------- সেটিংস ----------

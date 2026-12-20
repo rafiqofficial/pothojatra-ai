@@ -69,6 +69,10 @@ for (const side of ['left', 'right']) {
 Object.assign(PHRASES, {
   crowd_some:   { file: 'crowd_some.mp3',   text: 'সামনে কয়েকজন মানুষ', danger: false },
   crowd_many:   { file: 'crowd_many.mp3',   text: 'অনেক ভিড়, থামুন, ধীরে এগোন', danger: false },
+  // আগে বলা বস্তু সব চলে গেলে (২ সেকেন্ড পরে) একবার। "পথ পরিষ্কার" নয়।
+  obstacle_gone: { file: 'obstacle_gone.mp3', text: 'বাধা সরে গেছে', danger: false },
+  // পর্দায় ট্যাপ করলে, কিছু দেখা না গেলে
+  status_none:  { file: 'status_none.mp3',  text: 'সামনে কোনো বস্তু দেখা যাচ্ছে না, লাঠি দিয়ে দেখে এগোন', danger: false },
   app_started:  { file: 'app_started.mp3',  text: 'পথযাত্রা চালু হয়েছে। এটি সাদা ছড়ির বিকল্প নয়।', danger: false },
   app_stopped:  { file: 'app_stopped.mp3',  text: 'পথযাত্রা বন্ধ হয়েছে', danger: false },
   loading:      { file: 'loading.mp3',      text: 'অপেক্ষা করুন, প্রস্তুত হচ্ছে', danger: false },

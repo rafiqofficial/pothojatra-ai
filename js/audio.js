@@ -113,6 +113,24 @@ const Sound = (() => {
     return 300; // মিলিসেকেন্ড
   }
 
+  // "অ্যাপ চলছে" বোঝানোর নরম টিক: ছোট (৪০ms), কোমল সাইন-তরঙ্গ, কম জোরে। কথা নয়।
+  function tick() {
+    if (!ctx) return;
+    wake();
+    const t0 = ctx.currentTime + 0.01;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1400, t0);
+    osc.frequency.exponentialRampToValueAtTime(900, t0 + 0.04);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.05);
+  }
+
   function speakTTS(text) {
     if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(text);
@@ -157,7 +175,7 @@ const Sound = (() => {
   }
 
   return {
-    unlock, prefetch, preload, say, stopAll, isBusy,
+    unlock, prefetch, preload, say, stopAll, isBusy, tick,
     lastPlay: () => lastPlay,
     hasClip: (id) => !!buffers[id],
     voiceInfo: () => (bnVoice ? `${bnVoice.name} (${bnVoice.lang})` : 'কোনো বাংলা কণ্ঠ পাওয়া যায়নি'),

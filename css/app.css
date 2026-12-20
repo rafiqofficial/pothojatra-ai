@@ -49,7 +49,21 @@ button.start { min-height: 140px; font-size: 36px; margin: 20px 0; }
 button.stop { background: #ff3b3b; color: #fff; }
 button.secondary { background: #222; color: #fff; }
 
+.tap-area {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.tap-area:focus-visible { outline: 4px solid #00e5ff; outline-offset: -4px; }
+
 .controls {
+  z-index: 2;
   position: fixed;
   left: 0; right: 0; bottom: 0;
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));

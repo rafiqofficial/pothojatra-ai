@@ -38,9 +38,12 @@
     <p><a href="test.html">ফোন পরীক্ষার পেজ</a> · <a href="seg-test.html">দেয়াল/মেঝে চেনার পরীক্ষা</a></p>
   </section>
 
+  <!-- চলার সময় পর্দার যেকোনো জায়গায় ট্যাপ = এখনকার অবস্থা শোনা (TalkBack-এ: দুবার ট্যাপ) -->
+  <button id="btn-status" class="tap-area" hidden aria-label="এখনকার অবস্থা শুনুন"></button>
+
   <!-- চলমান অবস্থার নিয়ন্ত্রণ -->
   <section id="run-screen" class="controls" hidden>
-    <p id="last-msg" class="lastmsg">চলছে — নীরব থাকলে বুঝবেন পথে নতুন কিছু নেই।</p>
+    <p id="last-msg" class="lastmsg">চলছে — পর্দায় ট্যাপ করলে এখনকার অবস্থা শুনবেন। কিছু না পেলে মাঝে মাঝে টিক শব্দ হবে।</p>
     <button id="btn-verbosity-run" class="big">কথার মাত্রা: স্বাভাবিক</button>
     <button id="btn-debug" class="big secondary">বাক্স দেখান</button>
     <button id="btn-sos" class="big secondary" disabled>SOS — এখনো তৈরি হয়নি</button>
