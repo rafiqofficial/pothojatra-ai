@@ -47,6 +47,12 @@
     </div>
     <p id="contact-status" class="status" role="status"></p>
 
+    <h2>ভুল সতর্কতার লগ</h2>
+    <p class="status">চলার সময় "ভুল ছিল" চাপলে শেষ কথা, তখন দেখা বস্তু আর জোন এই ফোনেই লেখা থাকে (কোথাও পাঠানো হয় না)। পরে ফাইল হিসেবে নিয়ে মডেল ঠিক করতে কাজে লাগবে।</p>
+    <p id="wrong-count" class="status" role="status"></p>
+    <button id="btn-wrong-export" class="big secondary" aria-label="ভুল সতর্কতার লগ ফাইল হিসেবে নিন">লগ এক্সপোর্ট (ফাইল)</button>
+    <button id="btn-wrong-clear" class="big secondary" aria-label="ভুল সতর্কতার লগ মুছে ফেলুন">লগ মুছুন</button>
+
     <h2 id="tips-title">জরুরি সাহায্যের টিপস (ফোনের নিজের সুবিধা)</h2>
     <button id="btn-tips" class="big secondary" aria-label="জরুরি টিপস শুনুন">টিপস শুনুন 🔊</button>
     <ul class="tips" aria-labelledby="tips-title">
@@ -84,6 +90,7 @@
   <nav id="run-screen" class="bar bottom-bar" hidden aria-label="নিয়ন্ত্রণ">
     <button id="btn-sos" class="slim sos" aria-label="এসওএস — জরুরি যোগাযোগকে মেসেজ তৈরি করুন">SOS</button>
     <button id="btn-verbosity-run" class="slim" aria-label="কথার মাত্রা: স্বাভাবিক">মাত্রা: স্বাভাবিক</button>
+    <button id="btn-wrong" class="slim secondary" aria-label="ভুল ছিল — শেষ সতর্কতাটা ভুল, লিখে রাখুন">ভুল ছিল</button>
     <button id="btn-debug" class="slim secondary" aria-label="ডিবাগ বাক্স দেখান">বাক্স</button>
     <button id="btn-stop" class="slim stop" aria-label="বন্ধ করুন">বন্ধ</button>
   </nav>
@@ -120,5 +127,6 @@
   <script src="js/sos.js"></script>
   <script src="js/safety.js"></script>
   <script src="js/practice.js"></script>
+  <script src="js/feedback.js"></script>
 </body>
 </html>

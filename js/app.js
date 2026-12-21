@@ -42,10 +42,14 @@ const perf = {
 const smallCanvas = document.createElement('canvas');
 const sctx = smallCanvas.getContext('2d');
 
+// "ভুল ছিল" লগের জন্য: শেষ কথা আর তখনকার দেখা বস্তু (আসল ফল)
+let lastSpoken = null;   // { id, at, present, decision }
+let lastResult = null;   // ইঞ্জিনের শেষ ফল
 const engine = createEngine({
   say: (id, opts) => {
     if (sosOpen && !(opts && opts.danger)) return;
     Sound.say(id, opts);
+    lastSpoken = { id, at: Date.now(), present: lastResult ? lastResult.present.slice() : [] };
     perf.lastLatency = performance.now() - perf.frameStart;
     $('last-msg').textContent = (opts && opts.danger ? '⚠️ ' : '') + PHRASES[id].text;
   },
@@ -308,6 +312,15 @@ async function loop() {
              x2: (p.bbox[0] + p.bbox[2]) / input.w, y2: (p.bbox[1] + p.bbox[3]) / input.h },
     }));
     const res = engine.update(dets, now);
+    lastResult = res;
+    if (lastSpoken && res.spoke === lastSpoken.id && !lastSpoken.decision) {
+      lastSpoken.present = res.present.slice();
+      lastSpoken.decision = res.decision;
+      lastSpoken.raw = dets.filter((d) => CLASS_TO_GROUP[d.cls]).map((d) => ({
+        cls: d.cls, score: +d.score.toFixed(2), zone: zoneOf(d.box), dir: dirOf(d.box),
+        box: [d.box.x1, d.box.y1, d.box.x2, d.box.y2].map((v) => +v.toFixed(3)),
+      }));
+    }
     if (boxesOn) drawBoxes(dets);
     if (statsOn && now - lastStatsAt > 250) { showStats(res, dets.length); lastStatsAt = now; }
     // ব্রাউজারকে ছবি আঁকার সুযোগ দিয়ে পরের ফ্রেম

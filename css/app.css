@@ -178,3 +178,4 @@ a { color: #00e5ff; }
   z-index: 3;
 }
 #practice-screen { z-index: 8; }
+#btn-wrong-export:disabled, #btn-wrong-clear:disabled { opacity: 0.5; }
