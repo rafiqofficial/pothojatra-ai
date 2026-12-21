@@ -59,15 +59,16 @@ const engine = createEngine({
 });
 
 // বোতামের লেখা আর VoiceOver/TalkBack-এর বাংলা নাম একসাথে বদলানো
+// বোতামের ভেতরে .lbl থাকলে (আইকনসহ গোল বোতাম) শুধু সেটুকু বদলায়
 function label(id, text, aria) {
-  $(id).textContent = text;
+  ($(id).querySelector('.lbl') || $(id)).textContent = text;
   $(id).setAttribute('aria-label', aria || text);
 }
 
 function applySettings() {
   engine.setVerbosity(verbosity);
   label('btn-verbosity', 'কথার মাত্রা: ' + VERB_BN[verbosity]);
-  label('btn-verbosity-run', 'মাত্রা: ' + VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
+  label('btn-verbosity-run', VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
   label('btn-stats', 'debug লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'), 'ডিবাগ লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'));
   label('btn-stats-run', statsOn ? 'debug ✕' : 'debug', statsOn ? 'ডিবাগ লেখা লুকান' : 'ডিবাগ লেখা দেখান');
   label('btn-volume', 'ভলিউম: ' + VOL_BN[vol]);
