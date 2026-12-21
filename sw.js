@@ -3,7 +3,7 @@ const CACHE = 'pothojatra-v7'; // সংখ্যা বাড়ালে ফ�
 const CORE = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'js/phrases.js', 'js/thresholds.js', 'js/engine.js', 'js/audio.js', 'js/app.js', 'js/sos.js', 'js/safety.js', 'js/practice.js', 'js/feedback.js',
+  'js/phrases.js', 'js/thresholds.js', 'js/learn.js', 'js/engine.js', 'js/audio.js', 'js/app.js', 'js/sos.js', 'js/safety.js', 'js/practice.js', 'js/feedback.js',
   'vendor/tf.min.js', 'vendor/coco-ssd.min.js',
   'models/coco-ssd/model.json',
   'models/coco-ssd/group1-shard1of5', 'models/coco-ssd/group1-shard2of5',

@@ -30,10 +30,13 @@
       verbosity, inputSize,
       userAgent: navigator.userAgent,
     };
+    const learned = Learn.noteWrong(s, s ? null : lastAllDets);
+    entry.learned = learned;
     const a = load(); a.push(entry); save(a);
     Sound.stopAll();
     Sound.say('feedback_saved');
-    $('last-msg').textContent = s ? `📝 লেখা হলো: "${entry.text}" ভুল ছিল` : '📝 লেখা হলো (এখনো কোনো কথা বলা হয়নি)';
+    $('last-msg').textContent = !s ? '📝 লেখা হলো (এখনো কোনো কথা বলা হয়নি)'
+      : `📝 "${entry.text}" ভুল ছিল` + (learned && learned.raised ? ` — ${COCO_BN[learned.cls] || learned.cls}-এর সীমা এখন ${Math.round(learned.threshold * 100)}%` : '');
     render();
   });
 
@@ -55,5 +58,26 @@
     render();
   });
 
+  function renderLearn() {
+    const list = Learn.summary();
+    const ul = $('learn-list');
+    ul.innerHTML = '';
+    if (!list.length) { const li = document.createElement('li'); li.textContent = 'এখনো কিছু শেখা হয়নি।'; ul.appendChild(li); }
+    list.forEach((x) => {
+      const li = document.createElement('li');
+      li.textContent = `${COCO_BN[x.cls] || x.cls}: ${x.wrong} বার ভুল — সীমা ${Math.round(x.base * 100)}% → ${Math.round(x.threshold * 100)}%`;
+      ul.appendChild(li);
+    });
+    $('btn-learn-reset').disabled = !list.length;
+  }
+  $('btn-learn-reset').addEventListener('click', () => {
+    if (!confirm('শেখা সব সীমা আগের মতো করবেন?')) return;
+    Learn.reset();
+    renderLearn();
+  });
+  $('btn-wrong').addEventListener('click', renderLearn);
+  $('btn-stop').addEventListener('click', renderLearn);
+
   render();
+  renderLearn();
 })();

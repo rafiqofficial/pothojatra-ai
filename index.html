@@ -59,6 +59,11 @@
     <button id="btn-wrong-export" class="big secondary" aria-label="ভুল সতর্কতার লগ ফাইল হিসেবে নিন">লগ এক্সপোর্ট (ফাইল)</button>
     <button id="btn-wrong-clear" class="big secondary" aria-label="ভুল সতর্কতার লগ মুছে ফেলুন">লগ মুছুন</button>
 
+    <h2>ভুল থেকে শেখা (শুধু এই ফোনে)</h2>
+    <p class="status">কোনো বস্তুতে বারবার "ভুল ছিল" চাপলে (প্রতি ২ বারে) সেই বস্তুর নিশ্চয়তার সীমা একটু বাড়ে, তাই মডেল কম নিশ্চিত হলে আর বলে না। <b>এটা মডেল ট্রেনিং নয়</b> — মডেল একটুও বদলায় না, অ্যাপ আরও "চেনে" না। নিরাপত্তার জন্য গাড়ি, মোটরসাইকেল, সাইকেল, বাস/ট্রাক আর মানুষের সীমা খুব সামান্যই বাড়ে। বেশি বাড়লে সত্যিকারের বস্তুও বাদ পড়তে পারে — তখন রিসেট করুন।</p>
+    <ul id="learn-list" class="tips"></ul>
+    <button id="btn-learn-reset" class="big secondary" aria-label="শেখা রিসেট করুন, সব সীমা আগের মতো">শেখা রিসেট</button>
+
     <h2 id="tips-title">জরুরি সাহায্যের টিপস (ফোনের নিজের সুবিধা)</h2>
     <button id="btn-tips" class="big secondary" aria-label="জরুরি টিপস শুনুন">টিপস শুনুন 🔊</button>
     <ul class="tips" aria-labelledby="tips-title">
@@ -137,6 +142,7 @@
   <script src="vendor/coco-ssd.min.js"></script>
   <script src="js/phrases.js"></script>
   <script src="js/thresholds.js"></script>
+  <script src="js/learn.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/app.js"></script>
