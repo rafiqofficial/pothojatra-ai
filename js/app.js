@@ -25,6 +25,11 @@ let verbosity = localStorage.getItem('verbosity');
 if (!VERB_ORDER.includes(verbosity)) verbosity = 'normal';
 let statsOn = localStorage.getItem('statsOn') !== 'off'; // শুরুতে চালু
 let inputSize = localStorage.getItem('inputSize') === 'small' ? 'small' : 'large';
+const VOL_ORDER = ['full', 'mid', 'low'];
+const VOL_BN = { full: 'পূর্ণ', mid: 'মাঝারি', low: 'কম' };
+const VOL_GAIN = { full: 1, mid: 0.65, low: 0.35 };
+let vol = localStorage.getItem('volume');
+if (!VOL_ORDER.includes(vol)) vol = 'full';
 
 // ---------- মাপজোখ ----------
 const perf = {
@@ -60,6 +65,8 @@ function applySettings() {
   label('btn-verbosity-run', 'মাত্রা: ' + VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
   label('btn-stats', 'debug লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'), 'ডিবাগ লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'));
   label('btn-stats-run', statsOn ? 'debug ✕' : 'debug', statsOn ? 'ডিবাগ লেখা লুকান' : 'ডিবাগ লেখা দেখান');
+  label('btn-volume', 'ভলিউম: ' + VOL_BN[vol]);
+  Sound.setVolume(VOL_GAIN[vol]);
   label('btn-input', 'ইনপুট সাইজ: ' + INPUT_BN[inputSize], 'ইনপুট সাইজ: ' + (inputSize === 'small' ? 'ছোট' : 'বড়'));
   $('stats').hidden = !(statsOn && running);
 }
@@ -215,6 +222,14 @@ function cycleVerbosity() {
   Sound.say('verbosity_' + verbosity);
 }
 $('btn-verbosity').addEventListener('click', cycleVerbosity);
+$('btn-volume').addEventListener('click', async () => {
+  vol = VOL_ORDER[(VOL_ORDER.indexOf(vol) + 1) % VOL_ORDER.length];
+  localStorage.setItem('volume', vol);
+  applySettings();
+  try { await Sound.unlock(); } catch (e) { /* শব্দ না খুললেও সেটিং থাকবে */ }
+  Sound.stopAll();
+  Sound.say('volume_sample');
+});
 $('btn-verbosity-run').addEventListener('click', cycleVerbosity);
 function toggleStats() {
   statsOn = !statsOn;

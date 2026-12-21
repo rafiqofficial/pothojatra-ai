@@ -12,6 +12,10 @@ const Sound = (() => {
   // (iPhone-এ ফোন কল, স্ক্রিন লক) এই সময় পার হলে আর "ব্যস্ত" ধরা হয় না।
   let clipDeadline = 0;
   let ttsDeadline = 0;
+  // ভলিউম (সেটিংস): কথা, টিক আর ছোট বিপ এর মধ্য দিয়ে যায়।
+  // বিপদের বিপ আর অ্যালার্ম সাইরেন সবসময় পুরো জোরে (ভলিউম সেটিং মানে না)।
+  let out = null;
+  let volume = 1;
 
   // অডিও বন্ধ/বাধাপ্রাপ্ত হলে আবার চালু করার চেষ্টা (ভুল হলে চুপচাপ উপেক্ষা)
   function wake() {
@@ -23,6 +27,9 @@ const Sound = (() => {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       ctx.addEventListener('statechange', wake); // iPhone-এ 'interrupted' হলে
+      out = ctx.createGain();
+      out.gain.value = volume;
+      out.connect(ctx.destination);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') wake();
       });
@@ -126,7 +133,7 @@ const Sound = (() => {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04);
-    osc.connect(g).connect(ctx.destination);
+    osc.connect(g).connect(out);
     osc.start(t0);
     osc.stop(t0 + 0.05);
   }
@@ -145,7 +152,7 @@ const Sound = (() => {
     g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.01);
     g.gain.setValueAtTime(0.5, t0 + len - 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
-    osc.connect(g).connect(ctx.destination);
+    osc.connect(g).connect(out);
     osc.start(t0);
     osc.stop(t0 + len + 0.02);
   }
@@ -176,6 +183,7 @@ const Sound = (() => {
     const u = new SpeechSynthesisUtterance(text);
     if (bnVoice) { u.voice = bnVoice; u.lang = bnVoice.lang; } else { u.lang = 'bn-BD'; }
     u.rate = 1.05;
+    u.volume = volume;
     // আনুমানিক কথার সময় + বাড়তি ফাঁক; এর বেশি "speaking" থাকলে আটকে গেছে ধরা হয়
     ttsDeadline = performance.now() + Math.min(10000, 1500 + 120 * text.length);
     speechSynthesis.speak(u);
@@ -188,7 +196,7 @@ const Sound = (() => {
       clipDeadline = performance.now() + buf.duration * 1000 + 500;
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(ctx.destination);
+      src.connect(out);
       src.onended = () => { if (current === src) current = null; };
       current = src;
       src.start();
@@ -224,6 +232,7 @@ const Sound = (() => {
 
   return {
     unlock, prefetch, preload, say, stopAll, isBusy, tick, cue, siren,
+    setVolume(v) { volume = v; if (out) out.gain.value = v; },
     lastPlay: () => lastPlay,
     hasClip: (id) => !!buffers[id],
     voiceInfo: () => (bnVoice ? `${bnVoice.name} (${bnVoice.lang})` : 'কোনো বাংলা কণ্ঠ পাওয়া যায়নি'),
