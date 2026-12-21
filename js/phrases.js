@@ -67,6 +67,8 @@ for (const side of ['left', 'right']) {
 
 // অন্যান্য বাক্য
 Object.assign(PHRASES, {
+  // সামনে কাছে বাধা (আসবাব/বড় জিনিস) — সাধারণ কথা থামিয়ে বলা হয়
+  blocked_ahead: { file: 'blocked_ahead.mp3', text: 'সামনে বাধা, থামুন', danger: false },
   crowd_some:   { file: 'crowd_some.mp3',   text: 'সামনে কয়েকজন মানুষ', danger: false },
   crowd_many:   { file: 'crowd_many.mp3',   text: 'অনেক ভিড়, থামুন, ধীরে এগোন', danger: false },
   // আগে বলা বস্তু সব চলে গেলে (২ সেকেন্ড পরে) একবার। "পথ পরিষ্কার" নয়।

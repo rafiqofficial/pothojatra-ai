@@ -201,8 +201,16 @@ const Sound = (() => {
   }
 
   // id বলা। danger=true হলে আগের সব থামিয়ে বিপ + কম্পন, তারপর কথা।
-  function say(id, { danger = false } = {}) {
+  function say(id, { danger = false, urgent = false } = {}) {
     if (!PHRASES[id]) return;
+    if (urgent && !danger) {
+      // জরুরি কিন্তু বিপদ নয় (সামনে বাধা): চলমান কথা থামিয়ে সাথে সাথে, ছোট কম্পন
+      if (dangerTimer) return; // বিপদের বিপ চলছে — সেটা আগে
+      stopAll();
+      if ('vibrate' in navigator) navigator.vibrate(200);
+      playClip(id);
+      return;
+    }
     if (danger) {
       stopAll();
       if ('vibrate' in navigator) navigator.vibrate([300, 100, 300, 100, 600]);

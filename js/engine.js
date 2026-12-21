@@ -12,11 +12,14 @@
 //  - মূল বস্তু বদলায় যখন সেটি চলে যায়, বা অন্য বস্তু পরপর focusFrames ফ্রেম বেশি জরুরি থাকে।
 //    বিপদ (সামনে + কাছে + যানবাহন) সাথে সাথে মূল বস্তু হয়।
 //  - মূল বস্তু নিয়ে আবার বলা হয় শুধু যখন সেটি আরও কাছে আসে বা তার দিক বদলায়।
-//  - বাম/ডান শুধু তথ্য, কোনো আদেশ নয়।
+//  - বাম/ডান শুধু তথ্য, কোনো আদেশ নয় ("বামে/ডানে চাপুন" বলা হয় না — মডেল গর্ত/দেয়াল দেখে না,
+//    তাই কোন দিক নিরাপদ তা জানে না)।
+//  - সামনে কাছে কোনো বাধা (আসবাব/বড় জিনিস, ফ্রেমের বড় অংশ ঢাকলেও) → "সামনে বাধা, থামুন":
+//    চলমান সাধারণ কথা থামিয়ে সাথে সাথে বলা হয় (বিপ নয় — বিপ শুধু যানবাহনের জন্য)।
 //
 // নীরবতা: "পথ পরিষ্কার" কখনো বলা হয় না (COCO-SSD দেয়াল/দরজা/গর্ত দেখে না)।
 //  - আগে বলা বস্তু সব চলে গেলে ২ সেকেন্ড পরে একবার "বাধা সরে গেছে"।
-//  - কিছু না পেলে প্রতি ৪ সেকেন্ডে একটি নরম "টিক" (কথা নয়) — অ্যাপ চলছে বোঝাতে।
+//  - কিছু না পেলে প্রতি ১৫ সেকেন্ডে একটি নরম "টিক" (কথা নয়) — অ্যাপ চলছে বোঝাতে।
 'use strict';
 
 const ENGINE_CFG = {
@@ -37,14 +40,17 @@ const ENGINE_CFG = {
   crowdSome: 3,
   crowdMany: 6,
   goneMs: 2000,            // "বাধা সরে গেছে": এতক্ষণ কিছু না থাকা চাই
-  tickMs: 4000,            // কিছু না থাকলে এত পরপর টিক
+  tickMs: 15000,           // কিছু না থাকলে এত পরপর টিক
+  blockedRepeatMs: 6000,   // "সামনে বাধা, থামুন" আবার বলার আগে
+  nearArea: 0.35,          // বাক্স ফ্রেমের এতটা ঢাকলে "কাছে"
 };
 
 // দূরত্ব-অঞ্চল: বাক্সের উচ্চতা ও নিচের প্রান্ত (০–১) থেকে আনুমানিক। মাঠে মান ঠিক করতে হবে।
 function zoneOf(box) {
   const h = box.y2 - box.y1;
   const bottom = box.y2;
-  if (h >= 0.5 || (bottom >= 0.9 && h >= 0.25)) return 'near';
+  const area = (box.x2 - box.x1) * h;
+  if (h >= 0.5 || (bottom >= 0.9 && h >= 0.25) || area >= ENGINE_CFG.nearArea) return 'near';
   if (h >= 0.25 || bottom >= 0.75) return 'mid';
   return 'far';
 }
@@ -80,7 +86,7 @@ const ZONE_RANK = { near: 3, mid: 2, far: 1 };
 //  বেশি:      + সামনে দূরে, বাম/ডানে মাঝারি
 function allowedByVerbosity(level, kind, zone, danger, dir = 'center') {
   if (danger) return true;
-  if (kind === 'crowd_many') return true;
+  if (kind === 'crowd_many' || kind === 'blocked') return true;
   if (level === 'low') return false;
   if (kind === 'crowd_some' || kind === 'gone') return true;
   if (dir !== 'center') {
@@ -206,6 +212,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
 
   // ---------- মূল বস্তু বাছাই ----------
   const isDanger = (t) => t.dir === 'center' && GROUPS[t.group].vehicle && t.zone === 'near';
+  const isBlocked = (t) => t.dir === 'center' && t.group === 'obstacle' && t.zone === 'near';
+  const idFor = (t) => (isBlocked(t) ? 'blocked_ahead' : phraseId(t.group, t.dir, t.zone));
   function ranked() {
     return st.tracks
       .filter((t) => t.present && !(st.crowd !== 'none' && t.group === 'person'))
@@ -227,8 +235,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     return cur;
   }
 
-  function speak(id, now, danger) {
-    hooks.say(id, { danger });
+  function speak(id, now, danger, urgent = false) {
+    hooks.say(id, { danger, urgent });
     st.lastSpeakAt = now;
     st.lastSoundAt = now;
     st.lastSaidAt[id] = now;
@@ -251,7 +259,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     if (focus) {
       const a = focus.announced;
       if (!a || ZONE_RANK[focus.zone] > ZONE_RANK[a.zone] || focus.dir !== a.dir) {
-        want = { id: phraseId(focus.group, focus.dir, focus.zone), danger: isDanger(focus) };
+        want = { id: idFor(focus), danger: isDanger(focus), blocked: isBlocked(focus) };
       } else if (ZONE_RANK[focus.zone] < ZONE_RANK[a.zone]) {
         a.zone = focus.zone; // দূরে সরে গেছে — চুপচাপ মনে রাখি
       }
@@ -263,6 +271,16 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         speak(want.id, now, true); spoke = want.id; decision = 'বিপদ: ' + want.id;
         st.announcedSince = true;
       } else decision = 'বিপদ (একটু আগেই বলা হয়েছে)';
+      focus.announced = { zone: focus.zone, dir: focus.dir };
+      want = null;
+    }
+
+    // ১খ) সামনে বাধা, থামুন: সাধারণ কথা থামিয়ে সাথে সাথে (৩ সেকেন্ডের নিয়ম বাদে, বিপদের পরে)
+    if (want && want.blocked) {
+      if (now - (st.lastSaidAt[want.id] ?? -Infinity) >= cfg.blockedRepeatMs) {
+        speak(want.id, now, false, true); spoke = want.id; decision = 'থামুন: সামনে বাধা';
+        st.announcedSince = true;
+      } else decision = 'সামনে বাধা (একটু আগেই বলা হয়েছে)';
       focus.announced = { zone: focus.zone, dir: focus.dir };
       want = null;
     }
@@ -304,7 +322,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         st.announcedSince = false;
       }
     }
-    // ৫) টিক: কিছু নেই, "সরে গেছে" বলা বাকি নেই, আর ৪ সেকেন্ড কোনো শব্দ হয়নি
+    // ৫) টিক: কিছু নেই, "সরে গেছে" বলা বাকি নেই, আর ১৫ সেকেন্ড কোনো শব্দ হয়নি
     let ticked = false;
     if (!spoke && nothing && !st.announcedSince && now - st.lastSoundAt >= cfg.tickMs && !hooks.isBusy()) {
       hooks.tick(); st.lastSoundAt = now; ticked = true;
@@ -320,7 +338,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     if (st.crowd === 'many') return 'crowd_many';
     if (st.crowd === 'some') return 'crowd_some';
     for (const t of ranked()) {
-      const id = phraseId(t.group, t.dir, t.zone);
+      const id = idFor(t);
       if (PHRASES[id]) return id;
     }
     return 'status_none';
