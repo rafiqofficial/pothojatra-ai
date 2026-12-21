@@ -1,7 +1,8 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি ও মডেল ফোনে জমা থাকে।
-const CACHE = 'pothojatra-v5'; // সংখ্যা বাড়ালে ফোন পুরনো জমা ফাইল (মডেল, অডিও) ফেলে নতুন নেয়
+const CACHE = 'pothojatra-v6'; // সংখ্যা বাড়ালে ফোন পুরনো জমা ফাইল (মডেল, অডিও) ফেলে নতুন নেয়
 const CORE = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg',
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'js/phrases.js', 'js/engine.js', 'js/audio.js', 'js/app.js', 'js/sos.js', 'js/safety.js', 'js/practice.js', 'js/feedback.js',
   'vendor/tf.min.js', 'vendor/coco-ssd.min.js',
   'models/coco-ssd/model.json',

@@ -79,6 +79,28 @@ applySettings();
 // ---------- অফলাইনের জন্য service worker ----------
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW নিবন্ধন হয়নি', e));
+  // অফলাইন প্রস্তুতি: ফোনে আসলে কী জমা আছে তা দেখে বলা (অনুমান নয়)
+  const checkOffline = async () => {
+    if (!('caches' in window)) return;
+    const need = ['models/coco-ssd/model.json', 'models/coco-ssd/group1-shard5of5', 'vendor/tf.min.js', 'index.html'];
+    const ok = (await Promise.all(need.map((u) => caches.match(u, { ignoreSearch: true })))).every(Boolean);
+    const clips = Object.values(PHRASES).map((p) => 'audio/' + p.file);
+    const cached = (await Promise.all(clips.map((u) => caches.match(u)))).filter(Boolean).length;
+    $('offline-status').textContent = ok
+      ? `অফলাইন প্রস্তুত ✅ — মডেল ও অ্যাপ ফোনে জমা আছে, রেকর্ড করা ক্লিপ ${cached}টি জমা।`
+      : 'অফলাইন এখনো প্রস্তুত নয় — ইন্টারনেটে পুরো লোড হতে দিন, তারপর পেজ আবার খুলুন।';
+  };
+  // প্রথমবার খোলার সময় পেজ তখনো service worker-এর অধীনে থাকে না, তাই ক্লিপগুলো জমা হয় না।
+  // service worker দায়িত্ব নিলে ক্লিপগুলো আবার চাওয়া হয় (ব্রাউজারের জমা থেকে, ইন্টারনেট খরচ নেই),
+  // যাতে সেগুলো অফলাইনের জন্য জমা হয়। না-থাকা ক্লিপ (404) জমা হয় না।
+  const cacheClips = () => Promise.all(Object.values(PHRASES).map((p) => fetch('audio/' + p.file).catch(() => null)));
+  const whenControlled = () => (navigator.serviceWorker.controller ? Promise.resolve()
+    : new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })));
+  navigator.serviceWorker.ready
+    .then(whenControlled)
+    .then(cacheClips)
+    .then(() => setTimeout(checkOffline, 1500))
+    .catch(() => {});
 }
 
 // পেজ খোলার সাথে সাথেই ক্লিপ নামানো শুরু (শুরু চাপার পর অপেক্ষা কমাতে)
