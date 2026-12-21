@@ -1,0 +1,67 @@
+// প্র্যাকটিস মোড: ক্যামেরা ছাড়া অ্যাপের সব শব্দ ও কথা শুনে চেনা।
+// এখানে কিছু সনাক্ত হয় না — শুধু শোনার জন্য।
+'use strict';
+
+(() => {
+  // প্রথমে সতর্ক শব্দগুলো (কথা ছাড়া), তারপর বাক্যগুলো দলে ভাগ করে
+  const SOUNDS = [
+    { label: 'বিপদের বিপ (কাছে যানবাহন)', play: () => Sound.say('car_near', { danger: true }) },
+    { label: '"সামনে বাধা, থামুন" (চলমান কথা থামিয়ে)', play: () => Sound.say('blocked_ahead', { urgent: true }) },
+    { label: 'অ্যাপ চলছে — নরম টিক (প্রতি ১৫ সেকেন্ডে)', play: () => Sound.tick() },
+    { label: 'SOS-এর জন্য চেপে ধরা: ১ সে, ২ সে, ৩ সে-এর বিপ', play: () => { Sound.cue(1); setTimeout(() => Sound.cue(2), 700); setTimeout(() => Sound.cue(3), 1400); } },
+    { label: 'নিরাপত্তা চেকের জোরে অ্যালার্ম (সাইরেন)', play: () => { const ms = Sound.siren(1500); setTimeout(() => Sound.say('help_needed'), ms + 100); } },
+  ];
+  const sections = [
+    ['সামনে (মাঝের অংশ)', (id) => /^(person|car|bigvehicle|motorcycle|bicycle|dog|cow|animal|obstacle)_(near|mid|far)$/.test(id) || id === 'blocked_ahead'],
+    ['বামে / ডানে', (id) => /_(left|right)_/.test(id)],
+    ['ভিড় ও অবস্থা', (id) => /^(crowd_|obstacle_gone|status_none)/.test(id)],
+    ['SOS ও নিরাপত্তা', (id) => /^(sos_|safety_|help_needed|tips_)/.test(id)],
+    ['অ্যাপের অন্যান্য কথা', () => true],
+  ];
+
+  function button(text, aria, onClick) {
+    const b = document.createElement('button');
+    b.className = 'big secondary small';
+    b.textContent = text;
+    b.setAttribute('aria-label', aria);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function build() {
+    const box = $('practice-list');
+    box.innerHTML = '';
+    const h = (t) => { const e = document.createElement('h2'); e.textContent = t; box.appendChild(e); };
+    h('সতর্ক শব্দ');
+    SOUNDS.forEach((s) => box.appendChild(button('🔊 ' + s.label, s.label + ' শুনুন', () => { Sound.stopAll(); s.play(); })));
+    const used = new Set();
+    for (const [title, test] of sections) {
+      const ids = Object.keys(PHRASES).filter((id) => !used.has(id) && test(id));
+      if (!ids.length) continue;
+      h(title);
+      ids.forEach((id) => {
+        used.add(id);
+        const p = PHRASES[id];
+        const how = Sound.hasClip(id) ? '' : ' (যন্ত্রের কণ্ঠ)';
+        box.appendChild(button((p.danger ? '⚠️ ' : '') + p.text + how, p.text, () => { Sound.stopAll(); Sound.say(id, { danger: p.danger }); }));
+      });
+    }
+  }
+
+  let opener = null;
+  $('btn-practice').addEventListener('click', async (ev) => {
+    opener = ev.currentTarget;
+    try { await Sound.unlock(); await Sound.preload(); } catch (e) { /* ক্লিপ না পেলে যন্ত্রের কণ্ঠ */ }
+    build();
+    $('practice-screen').hidden = false;
+    $('practice-title').setAttribute('tabindex', '-1');
+    $('practice-title').focus();
+  });
+  const close = () => {
+    Sound.stopAll();
+    $('practice-screen').hidden = true;
+    if (opener) opener.focus();
+  };
+  $('btn-practice-close').addEventListener('click', close);
+  $('btn-practice-close2').addEventListener('click', close);
+})();

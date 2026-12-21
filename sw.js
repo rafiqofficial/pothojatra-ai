@@ -2,7 +2,7 @@
 const CACHE = 'pothojatra-v5'; // সংখ্যা বাড়ালে ফোন পুরনো জমা ফাইল (মডেল, অডিও) ফেলে নতুন নেয়
 const CORE = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg',
-  'js/phrases.js', 'js/engine.js', 'js/audio.js', 'js/app.js', 'js/sos.js', 'js/safety.js',
+  'js/phrases.js', 'js/engine.js', 'js/audio.js', 'js/app.js', 'js/sos.js', 'js/safety.js', 'js/practice.js',
   'vendor/tf.min.js', 'vendor/coco-ssd.min.js',
   'models/coco-ssd/model.json',
   'models/coco-ssd/group1-shard1of5', 'models/coco-ssd/group1-shard2of5',

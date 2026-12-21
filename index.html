@@ -19,6 +19,7 @@
     <p class="warn">এটি পরীক্ষামূলক সংস্করণ। সবসময় সাদা ছড়ি ব্যবহার করুন।</p>
     <button id="btn-start" class="big start" disabled aria-label="শুরু করুন — ক্যামেরা চালু করে পথ দেখা শুরু হবে">শুরু করুন</button>
     <p id="load-status" class="status" role="status">মডেল লোড হচ্ছে…</p>
+    <button id="btn-practice" class="big secondary" aria-label="প্র্যাকটিস: ক্যামেরা ছাড়া সব কথা আর অ্যালার্ম শুনে চিনুন">প্র্যাকটিস: সব শব্দ শুনুন 🔊</button>
     <button id="btn-sos-start" class="big sos" aria-label="এসওএস — জরুরি যোগাযোগকে মেসেজ তৈরি করুন">SOS — সাহায্য চান</button>
 
     <h2>সেটিংস</h2>
@@ -87,6 +88,15 @@
     <button id="btn-stop" class="slim stop" aria-label="বন্ধ করুন">বন্ধ</button>
   </nav>
 
+  <!-- প্র্যাকটিস পর্দা: ক্যামেরা ছাড়া সব শব্দ শোনা -->
+  <section id="practice-screen" class="screen" role="dialog" aria-modal="true" aria-labelledby="practice-title" hidden>
+    <h1 id="practice-title">প্র্যাকটিস</h1>
+    <p class="status">যেকোনো বোতাম চাপলে সেই শব্দ বা কথা শুনবেন। ক্যামেরা চলে না, কিছু সনাক্ত হয় না।</p>
+    <button id="btn-practice-close" class="big secondary" aria-label="প্র্যাকটিস বন্ধ, ফিরে যান">ফিরে যান</button>
+    <div id="practice-list"></div>
+    <button id="btn-practice-close2" class="big secondary" aria-label="প্র্যাকটিস বন্ধ, ফিরে যান">ফিরে যান</button>
+  </section>
+
   <!-- SOS পর্দা -->
   <section id="sos-screen" class="screen sos-screen" role="dialog" aria-modal="true" aria-labelledby="sos-title" hidden>
     <h1 id="sos-title">SOS</h1>
@@ -109,5 +119,6 @@
   <script src="js/app.js"></script>
   <script src="js/sos.js"></script>
   <script src="js/safety.js"></script>
+  <script src="js/practice.js"></script>
 </body>
 </html>

@@ -177,3 +177,4 @@ a { color: #00e5ff; }
   pointer-events: none;
   z-index: 3;
 }
+#practice-screen { z-index: 8; }
