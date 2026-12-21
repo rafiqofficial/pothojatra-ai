@@ -177,6 +177,7 @@ $('btn-stop').addEventListener('click', () => {
   $('top-bar').hidden = true;
   $('btn-status').hidden = true;
   clearHold();
+  if (singleTapTimer) { clearTimeout(singleTapTimer); singleTapTimer = null; }
   $('start-screen').hidden = false;
   $('btn-start').disabled = false;
   applySettings();
@@ -215,12 +216,21 @@ statusBtn.addEventListener('pointerdown', (e) => {
     setTimeout(() => openSos(null), 400); // বিপ শেষ হলে
   }, HOLD_SOS_MS));
 });
+// এক ট্যাপ = অবস্থা, দুই দ্রুত ট্যাপ = "এটা কী?"। দুই ট্যাপ চিনতে এক ট্যাপের পর DOUBLE_MS অপেক্ষা।
+const DOUBLE_MS = 300;
+let singleTapTimer = null;
 const endHold = (e) => {
   if (!hold.timers.length && !hold.fired) return;
   const dur = performance.now() - hold.start;
   clearHold();
   hold.pointerAt = performance.now();
-  if (!hold.fired && e.type === 'pointerup' && dur < TAP_MAX_MS) speakStatus();
+  if (hold.fired || e.type !== 'pointerup' || dur >= TAP_MAX_MS) return;
+  if (singleTapTimer) {
+    clearTimeout(singleTapTimer); singleTapTimer = null;
+    whatIsThis();
+  } else {
+    singleTapTimer = setTimeout(() => { singleTapTimer = null; speakStatus(); }, DOUBLE_MS);
+  }
 };
 statusBtn.addEventListener('pointerup', endHold);
 statusBtn.addEventListener('pointercancel', endHold);
@@ -230,6 +240,28 @@ statusBtn.addEventListener('click', () => {
   if (performance.now() - hold.pointerAt < 800) return;
   speakStatus();
 });
+
+// ---------- "এটা কী?": ক্যামেরার মাঝখানের সবচেয়ে বড় বস্তুর নাম (অফলাইন, COCO-SSD) ----------
+// মাঝখানের অংশ (প্রস্থ ও উচ্চতার মাঝের ৩০%) ছুঁয়েছে এমন বস্তুর মধ্যে সবচেয়ে বড়টি।
+// কিছু না পেলে "চিনতে পারছি না"। শেষ ফ্রেমের আসল ফল থেকে — অনুমান বানানো হয় না।
+const WHAT_MIN_SCORE = 0.4;
+function pickCenterObject(dets) {
+  const C = { x1: 0.35, y1: 0.35, x2: 0.65, y2: 0.65 };
+  const touches = (b) => b.x1 < C.x2 && b.x2 > C.x1 && b.y1 < C.y2 && b.y2 > C.y1;
+  return dets
+    .filter((d) => COCO_BN[d.cls] && d.score >= Math.max(WHAT_MIN_SCORE, Thresholds.of(d.cls) - 0.1) && touches(d.box))
+    .sort((a, b) => (b.box.x2 - b.box.x1) * (b.box.y2 - b.box.y1) - (a.box.x2 - a.box.x1) * (a.box.y2 - a.box.y1))[0] || null;
+}
+function whatIsThis() {
+  if (!running) return;
+  const d = pickCenterObject(lastAllDets);
+  const id = d ? whatId(d.cls) : 'what_unknown';
+  Sound.stopAll();
+  Sound.say(id);
+  engine.noteSpoken(performance.now());
+  $('last-msg').textContent = '❓ ' + PHRASES[id].text + (d ? ` (${Math.round(d.score * 100)}%)` : '');
+}
+$('btn-what').addEventListener('click', whatIsThis);
 
 function speakStatus() {
   if (!running) return;

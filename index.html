@@ -91,7 +91,7 @@
 
   <!-- চলার সময় পর্দার যেকোনো জায়গায় ট্যাপ = এখনকার অবস্থা শোনা (VoiceOver/TalkBack-এ: দুবার ট্যাপ) -->
   <!-- ৩ সেকেন্ড চেপে ধরলে SOS (VoiceOver-এ: দুবার ট্যাপ করে ধরে রাখুন) -->
-  <button id="btn-status" class="tap-area" hidden aria-label="এখনকার অবস্থা শুনুন। জরুরি হলে ৩ সেকেন্ড চেপে ধরুন, এসওএস মেসেজ তৈরি হবে"></button>
+  <button id="btn-status" class="tap-area" hidden aria-label="এখনকার অবস্থা শুনুন। জরুরি হলে ৩ সেকেন্ড চেপে ধরুন, এসওএস মেসেজ তৈরি হবে। দুবার দ্রুত ট্যাপ করলে মাঝখানের বস্তুর নাম"></button>
 
   <!-- উপরের পাতলা পট্টি: শেষ বার্তা + debug লুকানোর ছোট বোতাম -->
   <div id="top-bar" class="bar top-bar" hidden>
@@ -103,6 +103,7 @@
   <!-- নিচের পাতলা পট্টি: চলার সময়ের বোতাম -->
   <nav id="run-screen" class="bar bottom-bar" hidden aria-label="নিয়ন্ত্রণ">
     <button id="btn-sos" class="slim sos" aria-label="এসওএস — জরুরি যোগাযোগকে মেসেজ তৈরি করুন">SOS</button>
+    <button id="btn-what" class="slim" aria-label="এটা কী? ক্যামেরার মাঝখানের বস্তুর নাম শুনুন">এটা কী?</button>
     <button id="btn-verbosity-run" class="slim" aria-label="কথার মাত্রা: স্বাভাবিক">মাত্রা: স্বাভাবিক</button>
     <button id="btn-wrong" class="slim secondary" aria-label="ভুল ছিল — শেষ সতর্কতাটা ভুল, লিখে রাখুন">ভুল ছিল</button>
     <button id="btn-debug" class="slim secondary" aria-label="ডিবাগ বাক্স দেখান">বাক্স</button>

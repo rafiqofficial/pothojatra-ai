@@ -15,6 +15,7 @@
     ['সামনে (মাঝের অংশ)', (id) => /^(person|car|bigvehicle|motorcycle|bicycle|dog|cow|animal|obstacle)_(near|mid|far)$/.test(id) || id === 'blocked_ahead'],
     ['বামে / ডানে', (id) => /_(left|right)_/.test(id)],
     ['ভিড় ও অবস্থা', (id) => /^(crowd_|obstacle_gone|status_none)/.test(id)],
+    ['এটা কী? (বস্তুর নাম)', (id) => id.startsWith('what_')],
     ['SOS ও নিরাপত্তা', (id) => /^(sos_|safety_|help_needed|tips_)/.test(id)],
     ['অ্যাপের অন্যান্য কথা', () => true],
   ];

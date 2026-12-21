@@ -65,8 +65,33 @@ for (const side of ['left', 'right']) {
   }
 }
 
+// "এটা কী?": COCO-SSD-এর ৮০টি বস্তুর বাংলা নাম। মডেলের অনুমান, তাই "মনে হচ্ছে …"।
+const COCO_BN = {
+  person: 'মানুষ', bicycle: 'সাইকেল', car: 'গাড়ি', motorcycle: 'মোটরসাইকেল', airplane: 'বিমান',
+  bus: 'বাস', train: 'ট্রেন', truck: 'ট্রাক', boat: 'নৌকা', 'traffic light': 'ট্রাফিক বাতি',
+  'fire hydrant': 'পানির কল (হাইড্রেন্ট)', 'stop sign': 'থামার চিহ্ন', 'parking meter': 'পার্কিং মিটার',
+  bench: 'বেঞ্চ', bird: 'পাখি', cat: 'বিড়াল', dog: 'কুকুর', horse: 'ঘোড়া', sheep: 'ভেড়া', cow: 'গরু',
+  elephant: 'হাতি', bear: 'ভালুক', zebra: 'জেব্রা', giraffe: 'জিরাফ', backpack: 'ব্যাকপ্যাক',
+  umbrella: 'ছাতা', handbag: 'হ্যান্ডব্যাগ', tie: 'টাই', suitcase: 'সুটকেস', frisbee: 'ফ্রিসবি',
+  skis: 'স্কি', snowboard: 'স্নোবোর্ড', 'sports ball': 'বল', kite: 'ঘুড়ি', 'baseball bat': 'ব্যাট',
+  'baseball glove': 'দস্তানা', skateboard: 'স্কেটবোর্ড', surfboard: 'সার্ফবোর্ড', 'tennis racket': 'র‍্যাকেট',
+  bottle: 'বোতল', 'wine glass': 'গ্লাস', cup: 'কাপ', fork: 'কাঁটাচামচ', knife: 'ছুরি', spoon: 'চামচ',
+  bowl: 'বাটি', banana: 'কলা', apple: 'আপেল', sandwich: 'স্যান্ডউইচ', orange: 'কমলা',
+  broccoli: 'ব্রকলি', carrot: 'গাজর', 'hot dog': 'হট ডগ', pizza: 'পিৎজা', donut: 'ডোনাট', cake: 'কেক',
+  chair: 'চেয়ার', couch: 'সোফা', 'potted plant': 'টবের গাছ', bed: 'খাট', 'dining table': 'টেবিল',
+  toilet: 'টয়লেট', tv: 'টিভি', laptop: 'ল্যাপটপ', mouse: 'মাউস', remote: 'রিমোট', keyboard: 'কিবোর্ড',
+  'cell phone': 'মোবাইল ফোন', microwave: 'মাইক্রোওয়েভ', oven: 'ওভেন', toaster: 'টোস্টার',
+  sink: 'বেসিন', refrigerator: 'ফ্রিজ', book: 'বই', clock: 'ঘড়ি', vase: 'ফুলদানি', scissors: 'কাঁচি',
+  'teddy bear': 'পুতুল', 'hair drier': 'হেয়ার ড্রায়ার', toothbrush: 'টুথব্রাশ',
+};
+const whatId = (cls) => 'what_' + cls.replace(/ /g, '_');
+for (const [cls, bn] of Object.entries(COCO_BN)) {
+  PHRASES[whatId(cls)] = { file: whatId(cls) + '.mp3', text: `মনে হচ্ছে ${bn}`, danger: false };
+}
+
 // অন্যান্য বাক্য
 Object.assign(PHRASES, {
+  what_unknown: { file: 'what_unknown.mp3', text: 'চিনতে পারছি না', danger: false },
   // সামনে কাছে বাধা (আসবাব/বড় জিনিস) — সাধারণ কথা থামিয়ে বলা হয়
   blocked_ahead: { file: 'blocked_ahead.mp3', text: 'সামনে বাধা, থামুন', danger: false },
   // বাম আর ডান দুই পাশে বাধা, সামনে কাছে কিছু নেই — তথ্য, আদেশ নয়
