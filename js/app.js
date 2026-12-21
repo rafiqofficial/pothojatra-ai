@@ -45,6 +45,7 @@ const sctx = smallCanvas.getContext('2d');
 // "ভুল ছিল" লগের জন্য: শেষ কথা আর তখনকার দেখা বস্তু (আসল ফল)
 let lastSpoken = null;   // { id, at, present, decision }
 let lastResult = null;   // ইঞ্জিনের শেষ ফল
+let lastAllDets = [];    // শেষ ফ্রেমের সব সনাক্তকরণ (সীমার আগে) — "এটা কী?" ও debug-এর জন্য
 const engine = createEngine({
   say: (id, opts) => {
     if (sosOpen && !(opts && opts.danger)) return;
@@ -313,7 +314,7 @@ async function loop() {
     const input = modelInput();
     let preds = [];
     try {
-      preds = await model.detect(input.src, 20, 0.5);
+      preds = await model.detect(input.src, 20, Thresholds.MODEL_MIN);
     } catch (e) {
       console.warn('detect error', e);
       await new Promise((r) => setTimeout(r, 300));
@@ -327,12 +328,16 @@ async function loop() {
     while (perf.frameTimes.length && now - perf.frameTimes[0] > 1000) perf.frameTimes.shift();
     perf.srcW = input.w; perf.srcH = input.h;
 
-    const dets = preds.map((p) => ({
+    const allDets = preds.map((p) => ({
       cls: p.class,
       score: p.score,
       box: { x1: p.bbox[0] / input.w, y1: p.bbox[1] / input.h,
              x2: (p.bbox[0] + p.bbox[2]) / input.w, y2: (p.bbox[1] + p.bbox[3]) / input.h },
     }));
+    lastAllDets = allDets;
+    // বস্তুভেদে নিশ্চয়তার সীমা (মূল + ফোনে শেখা বাড়তি অংশ)
+    const dets = allDets.filter((d) => d.score >= Thresholds.of(d.cls));
+    perf.belowThresh = allDets.filter((d) => CLASS_TO_GROUP[d.cls] && d.score < Thresholds.of(d.cls));
     const res = engine.update(dets, now);
     lastResult = res;
     if (lastSpoken && res.spoke === lastSpoken.id && !lastSpoken.decision) {
@@ -343,7 +348,7 @@ async function loop() {
         box: [d.box.x1, d.box.y1, d.box.x2, d.box.y2].map((v) => +v.toFixed(3)),
       }));
     }
-    if (boxesOn) drawBoxes(dets);
+    if (boxesOn) drawBoxes(allDets);
     if (statsOn && now - lastStatsAt > 250) { showStats(res, dets.length); lastStatsAt = now; }
     // ব্রাউজারকে ছবি আঁকার সুযোগ দিয়ে পরের ফ্রেম
     await new Promise((r) => requestAnimationFrame(r));
@@ -362,6 +367,8 @@ function showStats(res, n) {
     `ইনপুট ${perf.srcW}×${perf.srcH} | ${tf.getBackend()} | ক্লিপ ${clipInfo.found}/${clipInfo.total}\n` +
     `দেখছি: ${res.present.join(', ') || '-'} | মানুষ ${res.people} | ভিড় ${res.crowd} (${n} বাক্স)\n` +
     `সিদ্ধান্ত: ${res.decision}\n` +
+    (perf.belowThresh && perf.belowThresh.length
+      ? `বাদ (কম নিশ্চিত): ${perf.belowThresh.map((d) => `${d.cls} ${d.score.toFixed(2)}<${Thresholds.of(d.cls).toFixed(2)}`).join(', ')}\n` : '') +
     `বাজল: ${lp ? `${lp.id} (${lp.how}) ${ago}` : '-'}` +
     (perf.lastLatency != null ? ` | ছবি→শব্দ ${Math.round(perf.lastLatency)}ms` : '') +
     (typeof Safety !== 'undefined' && Safety.debug() ? '\n' + Safety.debug() : '');
@@ -394,11 +401,12 @@ function drawBoxes(dets) {
     const dir = dirOf(d.box);
     const zone = zoneOf(d.box);
     const known = !!CLASS_TO_GROUP[d.cls];
-    // সামনে: কাছে লাল, অন্য হলুদ | বাম/ডান: নীল | অজানা ক্লাস (উপেক্ষিত): ধূসর
-    octx.strokeStyle = !known ? '#888' : dir === 'center' ? (zone === 'near' ? '#ff3b3b' : '#ffd400') : '#00b0ff';
+    const low = d.score < Thresholds.of(d.cls);
+    // সামনে: কাছে লাল, অন্য হলুদ | বাম/ডান: নীল | অজানা ক্লাস বা কম নিশ্চিত (উপেক্ষিত): ধূসর
+    octx.strokeStyle = !known || low ? '#888' : dir === 'center' ? (zone === 'near' ? '#ff3b3b' : '#ffd400') : '#00b0ff';
     octx.lineWidth = 3;
     octx.strokeRect(X(d.box.x1), Y(d.box.y1), (d.box.x2 - d.box.x1) * dw, (d.box.y2 - d.box.y1) * dh);
-    const label = `${d.cls} ${Math.round(d.score * 100)}% ${DIRECTIONS[dir]} ${ZONES[zone]}${known ? '' : ' (উপেক্ষিত)'}`;
+    const label = `${d.cls} ${Math.round(d.score * 100)}% ${DIRECTIONS[dir]} ${ZONES[zone]}${!known ? ' (উপেক্ষিত)' : low ? ' (কম নিশ্চিত)' : ''}`;
     const tw = octx.measureText(label).width;
     octx.fillStyle = 'rgba(0,0,0,0.7)';
     octx.fillRect(X(d.box.x1), Y(d.box.y1) - 20, tw + 8, 20);

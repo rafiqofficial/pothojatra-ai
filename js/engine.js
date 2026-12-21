@@ -5,13 +5,18 @@
 // ট্র্যাকিং: প্রতিটি বস্তুকে ফ্রেম থেকে ফ্রেমে আলাদা করে অনুসরণ করা হয় (বাক্সের মিল দিয়ে)।
 //  - পরপর appearFrames ফ্রেমে দেখা গেলে "আছে"; পরপর goneFrames ফ্রেমে না দেখা গেলে "চলে গেছে"।
 //  - অঞ্চল (কাছে/মাঝারি/দূরে) বদলাতে পরপর zoneFrames ফ্রেম লাগে।
-//  - দিক (বাম/সামনে/ডান): সীমানায় dirMargin-এর overlap (hysteresis), আর বদল মানা হয়
-//    শুধু পরপর dirFrames ফ্রেমে নতুন দিক দেখলে।
+//  - দিক (বাম/সামনে/ডান): বস্তুর বেশিরভাগ মাঝের ভাগে থাকলে, অথবা বস্তু মাঝের ভাগের
+//    অর্ধেকের বেশি ঢাকলে "সামনে" (চওড়া খাট বাম দিকে থাকলেও মাঝখান ঢাকলে সামনে)। না হলে
+//    বস্তুর মাঝখান কোন দিকে তা দিয়ে বাম/ডান। সীমানায় overlap (hysteresis), আর বদল মানা হয়
+//    পরপর dirFrames ফ্রেমে, অথবা অন্তত ২ ফ্রেম dirMinMs ধরে নতুন দিক দেখলে (ধীর ফোনেও দেরি < ১ সে)।
 //
 // কথা: একবারে শুধু একটি "মূল বস্তু" (সবচেয়ে কাছের, সমান হলে সামনেরটা)।
 //  - মূল বস্তু বদলায় যখন সেটি চলে যায়, বা অন্য বস্তু পরপর focusFrames ফ্রেম বেশি জরুরি থাকে।
 //    বিপদ (সামনে + কাছে + যানবাহন) সাথে সাথে মূল বস্তু হয়।
 //  - মূল বস্তু নিয়ে আবার বলা হয় শুধু যখন সেটি আরও কাছে আসে বা তার দিক বদলায়।
+//  - মূল বস্তু নিয়ে বলার কিছু না থাকলে আর secondaryQuietMs চুপ থাকলে, এখনো না-বলা
+//    পরের বস্তুটি (কাছে/মাঝারি) বলা হয় — যাতে পাশের খাট-চেয়ার বাদ না পড়ে।
+//  - বাম আর ডান দুই পাশেই বাধা (কাছে/মাঝারি), সামনে কাছে কিছু নেই → "দুই পাশে বাধা, ধীরে চলুন"।
 //  - বাম/ডান শুধু তথ্য, কোনো আদেশ নয় ("বামে/ডানে চাপুন" বলা হয় না — মডেল গর্ত/দেয়াল দেখে না,
 //    তাই কোন দিক নিরাপদ তা জানে না)।
 //  - সামনে কাছে কোনো বাধা (আসবাব/বড় জিনিস, ফ্রেমের বড় অংশ ঢাকলেও) → "সামনে বাধা, থামুন":
@@ -25,7 +30,11 @@
 const ENGINE_CFG = {
   leftEdge: 1 / 3,         // এর বামে = বাম
   rightEdge: 2 / 3,        // এর ডানে = ডান; মাঝখানে = সামনে
-  dirMargin: 0.05,         // সীমানার দুপাশে overlap: দিক বদলাতে সীমানা পেরিয়ে এতটা যেতে হবে
+  dirMargin: 0.05,         // বাম↔ডান বদলাতে মাঝরেখা পেরিয়ে এতটা যেতে হবে
+  corridor: 0.5,           // বস্তুর এতটা মাঝের ভাগে, বা মাঝের ভাগের এতটা ঢাকলে = সামনে
+  corridorMargin: 0.12,    // সামনে↔পাশ বদলাতে corridor-এর দুপাশে এই overlap
+  dirMinMs: 300,           // ২ ফ্রেম এতক্ষণ ধরে নতুন দিক দেখালেও বদল মানা হয়
+  secondaryQuietMs: 5000,  // এতক্ষণ চুপ থাকলে পরের না-বলা বস্তু বলা হয়
   appearFrames: 2,
   goneFrames: 3,
   zoneFrames: 2,
@@ -55,23 +64,36 @@ function zoneOf(box) {
   return 'far';
 }
 
-// বাক্সের মাঝখান কোন ভাগে: 'left' | 'center' | 'right' (overlap ছাড়া, প্রথমবারের জন্য)
-function dirOf(box, cfg = ENGINE_CFG) {
-  const cx = (box.x1 + box.x2) / 2;
-  if (cx < cfg.leftEdge) return 'left';
-  if (cx > cfg.rightEdge) return 'right';
-  return 'center';
+// বস্তু হাঁটার পথ (মাঝের ভাগ) কতটা জুড়ে আছে: ০–১
+//  = সর্বোচ্চ(বস্তুর কত অংশ মাঝের ভাগে, মাঝের ভাগের কত অংশ বস্তু ঢেকেছে)
+function corridorShare(box, cfg = ENGINE_CFG) {
+  const L = cfg.leftEdge, R = cfg.rightEdge;
+  const ov = Math.max(0, Math.min(box.x2, R) - Math.max(box.x1, L));
+  const w = Math.max(1e-6, box.x2 - box.x1);
+  return Math.max(ov / w, ov / (R - L));
 }
 
-// overlap সহ দিক: এখনকার দিক থেকে বের হতে সীমানা পেরিয়ে dirMargin যেতে হয়
+// প্রথমবারের দিক (overlap ছাড়া): 'left' | 'center' | 'right'
+function dirOf(box, cfg = ENGINE_CFG) {
+  if (corridorShare(box, cfg) >= cfg.corridor) return 'center';
+  return (box.x1 + box.x2) / 2 < 0.5 ? 'left' : 'right';
+}
+
+// overlap সহ দিক: এখনকার দিক থেকে বের হতে সীমানা পেরিয়ে একটু বেশি যেতে হয়
 function dirWithHysteresis(box, current, cfg = ENGINE_CFG) {
+  const share = corridorShare(box, cfg);
   const cx = (box.x1 + box.x2) / 2;
-  const m = cfg.dirMargin;
-  if (current === 'left') return cx > cfg.leftEdge + m ? (cx > cfg.rightEdge + m ? 'right' : 'center') : 'left';
-  if (current === 'right') return cx < cfg.rightEdge - m ? (cx < cfg.leftEdge - m ? 'left' : 'center') : 'right';
-  if (cx < cfg.leftEdge - m) return 'left';
-  if (cx > cfg.rightEdge + m) return 'right';
-  return 'center';
+  const m = cfg.corridorMargin;
+  if (current === 'center') {
+    if (share >= cfg.corridor - m) return 'center';
+    return cx < 0.5 ? 'left' : 'right';
+  }
+  if (current === 'left' || current === 'right') {
+    if (share >= cfg.corridor + m) return 'center';
+    if (current === 'left') return cx > 0.5 + cfg.dirMargin ? 'right' : 'left';
+    return cx < 0.5 - cfg.dirMargin ? 'left' : 'right';
+  }
+  return dirOf(box, cfg);
 }
 
 function phraseId(group, dir, zone) {
@@ -82,18 +104,14 @@ const ZONE_RANK = { near: 3, mid: 2, far: 1 };
 
 // কথার মাত্রা অনুযায়ী কোন বার্তা বলা যাবে
 //  কম:       শুধু বিপদ + অনেক ভিড় (+ টিক)
-//  স্বাভাবিক: + সামনে কাছে/মাঝারি, বাম/ডানে শুধু কাছে, ভিড়, বাধা সরে গেছে
-//  বেশি:      + সামনে দূরে, বাম/ডানে মাঝারি
+//  স্বাভাবিক: + সামনে কাছে/মাঝারি, বাম/ডানে কাছে/মাঝারি, দুই পাশে বাধা, ভিড়, বাধা সরে গেছে
+//  বেশি:      + সামনে দূরে
 function allowedByVerbosity(level, kind, zone, danger, dir = 'center') {
   if (danger) return true;
   if (kind === 'crowd_many' || kind === 'blocked') return true;
   if (level === 'low') return false;
-  if (kind === 'crowd_some' || kind === 'gone') return true;
-  if (dir !== 'center') {
-    if (zone === 'far') return false;         // বাম/ডানে দূরে কখনো নয়
-    if (zone === 'mid') return level === 'high';
-    return true;
-  }
+  if (kind === 'crowd_some' || kind === 'gone' || kind === 'sides') return true;
+  if (dir !== 'center') return zone !== 'far'; // বাম/ডানে দূরে কখনো নয় (বাক্যও নেই)
   if (zone === 'far') return level === 'high';
   return true;
 }
@@ -132,13 +150,14 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       announcedSince: false,    // শেষ "সরে গেছে"-র পর কোনো বস্তুর কথা বলা হয়েছে কি
       crowdRaw: 'none', crowdSeen: 0, crowdMiss: 0, crowd: 'none',
       crowdAnnounced: 'none', lastCrowdAt: -Infinity,
+      sidesBoth: false, sidesBothSince: 0, sidesAnnounced: false,
       decision: '-',
     };
   }
   st = freshState();
 
   // ---------- ট্র্যাকিং ----------
-  function track(dets) {
+  function track(dets, now) {
     const obs = [];
     for (const d of dets) {
       const group = CLASS_TO_GROUP[d.cls];
@@ -157,21 +176,21 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     for (const p of pairs) {
       if (usedO.has(p.oi) || usedT.has(p.ti)) continue;
       usedO.add(p.oi); usedT.add(p.ti);
-      updateTrack(st.tracks[p.ti], obs[p.oi].box);
+      updateTrack(st.tracks[p.ti], obs[p.oi].box, now);
     }
     st.tracks.forEach((t, ti) => { if (!usedT.has(ti)) missTrack(t); });
     obs.forEach((o, oi) => {
       if (usedO.has(oi)) return;
       const t = { id: nextId++, group: o.group, box: o.box, seen: 0, miss: 0, present: false,
-        zone: null, zoneCand: null, zoneCount: 0, dir: null, dirCand: null, dirCount: 0, announced: null };
-      updateTrack(t, o.box);
+        zone: null, zoneCand: null, zoneCount: 0, dir: null, dirCand: null, dirCount: 0, dirCandAt: 0, announced: null };
+      updateTrack(t, o.box, now);
       st.tracks.push(t);
     });
     st.tracks = st.tracks.filter((t) => !t.dead);
     return obs.length;
   }
 
-  function updateTrack(t, box) {
+  function updateTrack(t, box, now) {
     t.box = box; t.seen++; t.miss = 0;
     const rawZone = zoneOf(box);
     if (!t.present) {
@@ -183,11 +202,13 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       if (rawZone === t.zoneCand) t.zoneCount++; else { t.zoneCand = rawZone; t.zoneCount = 1; }
       if (t.zoneCount >= cfg.zoneFrames) { t.zone = rawZone; t.zoneCand = null; t.zoneCount = 0; }
     } else { t.zoneCand = null; t.zoneCount = 0; }
-    // দিক (overlap + পরপর ৩ ফ্রেম)
+    // দিক (overlap + পরপর ৩ ফ্রেম, অথবা ২ ফ্রেম ≥ dirMinMs)
     const rawDir = dirWithHysteresis(box, t.dir, cfg);
     if (rawDir !== t.dir) {
-      if (rawDir === t.dirCand) t.dirCount++; else { t.dirCand = rawDir; t.dirCount = 1; }
-      if (t.dirCount >= cfg.dirFrames) { t.dir = rawDir; t.dirCand = null; t.dirCount = 0; }
+      if (rawDir === t.dirCand) t.dirCount++; else { t.dirCand = rawDir; t.dirCount = 1; t.dirCandAt = now; }
+      if (t.dirCount >= cfg.dirFrames || (t.dirCount >= 2 && now - t.dirCandAt >= cfg.dirMinMs)) {
+        t.dir = rawDir; t.dirCand = null; t.dirCount = 0;
+      }
     } else { t.dirCand = null; t.dirCount = 0; }
   }
 
@@ -245,7 +266,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
   function update(dets, now) {
     if (st.lastSoundAt === null) st.lastSoundAt = now;
     const people = updateCrowd(dets);
-    const nObs = track(dets);
+    const nObs = track(dets, now);
     if (nObs > 0) st.lastSeenAt = now;
     const list = ranked();
     const focus = chooseFocus(list);
@@ -298,6 +319,22 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     }
     if (st.crowd === 'none') st.crowdAnnounced = 'none';
 
+    // ২খ) দুই পাশে বাধা (সামনে কাছে কিছু নেই): দুই পাশে কাছে/মাঝারি বস্তু
+    const sideNear = (d) => list.some((t) => t.dir === d && t.zone !== 'far');
+    const both = sideNear('left') && sideNear('right') &&
+      !list.some((t) => t.dir === 'center' && t.zone === 'near');
+    if (both !== st.sidesBoth) { st.sidesBoth = both; if (!both) st.sidesAnnounced = false; }
+    if (!spoke && both && !st.sidesAnnounced) {
+      if (!allowedByVerbosity(st.verbosity, 'sides')) st.sidesAnnounced = true;
+      else if (canNormal()) {
+        speak('sides_both', now, false); spoke = 'sides_both'; decision = 'দুই পাশে বাধা';
+        st.sidesAnnounced = true; st.announcedSince = true;
+        // দুই পাশের বস্তুগুলো আলাদা করে আবার বলার দরকার নেই
+        list.forEach((t) => { if (t.dir !== 'center' && t.zone !== 'far') t.announced = { zone: t.zone, dir: t.dir }; });
+        want = null;
+      } else decision = 'দুই পাশে বাধা — অপেক্ষায়';
+    }
+
     // ৩) মূল বস্তু (সাধারণ)
     if (!spoke && want) {
       const silent = !PHRASES[want.id] ||
@@ -310,6 +347,20 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         focus.announced = { zone: focus.zone, dir: focus.dir };
         st.announcedSince = true;
       } else decision = 'অপেক্ষায়: ' + want.id;
+    }
+
+    // ৩খ) মূল বস্তু নিয়ে বলার কিছু নেই, অনেকক্ষণ চুপ → পরের না-বলা বস্তু (কাছে/মাঝারি)
+    if (!spoke && !want && now - st.lastSpeakAt >= cfg.secondaryQuietMs && !hooks.isBusy()) {
+      const next = list.find((t) => !t.announced && t.zone !== 'far' && !isDanger(t));
+      if (next) {
+        const id = idFor(next);
+        if (PHRASES[id] && allowedByVerbosity(st.verbosity, 'object', next.zone, false, next.dir) &&
+            now - (st.lastSaidAt[id] ?? -Infinity) >= cfg.repeatMs) {
+          speak(id, now, false, id === 'blocked_ahead'); spoke = id; decision = 'পরের বস্তু: ' + id;
+          st.announcedSince = true;
+        }
+        next.announced = { zone: next.zone, dir: next.dir };
+      }
     }
 
     // ৪) কিছু নেই
@@ -353,4 +404,4 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { createEngine, zoneOf, dirOf, dirWithHysteresis, ENGINE_CFG };
+if (typeof module !== 'undefined') module.exports = { createEngine, zoneOf, dirOf, dirWithHysteresis, corridorShare, ENGINE_CFG };
