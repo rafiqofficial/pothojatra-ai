@@ -1,44 +1,70 @@
-// অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি ও মডেল ফোনে জমা থাকে।
-const CACHE = 'pothojatra-v8'; // সংখ্যা বাড়ালে ফোন পুরনো জমা ফাইল (মডেল, অডিও) ফেলে নতুন নেয়
-const CORE = [
+// অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
+importScripts('js/clips.js');
+const APP = 'pothojatra-v9';                      // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+const HEAVY = 'pothojatra-heavy-v1';              // মডেল ও লাইব্রেরি (~১১ MB): অ্যাপ আপডেটে আবার নামে না
+const SPEECH = 'pothojatra-speech-v1';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
+const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শোনার প্যাক, js/ask.js নামায়
+const KEEP = [APP, HEAVY, SPEECH, VOICEPACK];
+const APP_FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg',
+  'fonts/anek-bangla-bengali.woff2', 'fonts/anek-bangla-latin.woff2',
   'fonts/noto-sans-bengali-bengali.woff2', 'fonts/noto-sans-bengali-latin.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'js/phrases.js', 'js/thresholds.js', 'js/learn.js', 'js/engine.js', 'js/audio.js', 'js/app.js', 'js/sos.js', 'js/safety.js', 'js/practice.js', 'js/feedback.js',
-  'vendor/tf.min.js', 'vendor/coco-ssd.min.js',
-  'models/coco-ssd/model.json',
-  'models/coco-ssd/group1-shard1of5', 'models/coco-ssd/group1-shard2of5',
-  'models/coco-ssd/group1-shard3of5', 'models/coco-ssd/group1-shard4of5',
-  'models/coco-ssd/group1-shard5of5',
+  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'intents', 'audio', 'lanes', 'app', 'ask', 'watch', 'sos', 'safety',
+    'practice', 'feedback', 'asr-core', 'voice-worker', 'mic-worklet'].map((f) => `js/${f}.js`),
+];
+const HEAVY_FILES = [
+  'vendor/tf.min.js', 'vendor/coco-ssd.min.js', 'models/coco-ssd-f16/model.json',
+  ...[1, 2, 3].map((i) => `models/coco-ssd-f16/weights-${i}of3.bin`),
 ];
 
+// আগে থেকে জমা থাকলে আর নামায় না
+async function fill(name, files) {
+  const c = await caches.open(name);
+  const missing = [];
+  for (const f of files) if (!(await c.match(f))) missing.push(f);
+  await c.addAll(missing);
+}
+async function fillSpeech() {
+  const c = await caches.open(SPEECH);
+  const files = CLIPS.ai.map((f) => 'audio/ai/' + f);
+  for (let i = 0; i < files.length; i += 12) { // একটা ক্লিপ না নামলেও বাকিগুলো জমা হয়
+    await Promise.all(files.slice(i, i + 12).map(async (f) => { if (!(await c.match(f))) await c.add(f).catch(() => {}); }));
+  }
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(APP_FILES)), fill(HEAVY, HEAVY_FILES), fillSpeech()])
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// ছোট অ্যাপ ফাইল (html/js/css): আগে নেটওয়ার্ক, না পেলে জমা — যাতে আপডেট সাথে সাথে দেখা যায়।
-// বড় ফাইল (মডেল, লাইব্রেরি, অডিও): আগে জমা, না থাকলে নেটওয়ার্ক।
-// শুধু সফল উত্তর জমা রাখা হয় (404 নয়)।
+// ছোট অ্যাপ ফাইল (html/js/css): আগে নেটওয়ার্ক, না পেলে জমা, যাতে আপডেট সাথে সাথে দেখা যায়।
+// বড় ফাইল (মডেল, লাইব্রেরি, অডিও): আগে জমা, না থাকলে নেটওয়ার্ক। শুধু সফল উত্তর জমা হয়।
+const cacheFor = (path) => (/\/audio\/ai\//.test(path) ? SPEECH : /\/(models\/coco-ssd-f16|vendor\/(tf|coco))/.test(path) ? HEAVY : APP);
 function save(req, res) {
-  if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+  if (res.ok && res.status === 200) {
+    const copy = res.clone();
+    caches.open(cacheFor(new URL(req.url).pathname)).then((c) => c.put(req, copy));
+  }
   return res;
 }
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (req.cache === 'no-store') return; // ask.js নিজে নামায় ও জমা রাখে
   const small = req.mode === 'navigate' || /\/(js|css)\/|\.html$|\.webmanifest$|\/$/.test(url.pathname);
   if (small) {
     e.respondWith(fetch(req).then((res) => save(req, res))
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))));
+      .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
   } else {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => save(req, res))));
   }

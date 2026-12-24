@@ -45,13 +45,13 @@ function renderContacts() {
     const li = document.createElement('li');
     const who = document.createElement('div');
     who.className = 'who';
-    who.textContent = `${i + 1}. ${c.name} — ${c.number}${i === 0 ? ' (SOS মেসেজ যায়)' : ''}`;
+    who.textContent = `${c.name}, ${c.number}${i === 0 ? ' (SOS প্রথমে এখানে)' : ''}`;
     li.appendChild(who);
     const row = document.createElement('div');
-    row.className = 'row';
+    row.className = 'btns';
     const mk = (text, aria, fn) => {
       const b = document.createElement('button');
-      b.className = 'big small secondary';
+      b.className = 'pill';
       b.textContent = text;
       b.setAttribute('aria-label', aria);
       b.addEventListener('click', fn);
@@ -101,7 +101,7 @@ function makeFirst(i) {
   const [c] = list.splice(i, 1);
   list.unshift(c);
   saveContacts(list);
-  $('contact-status').textContent = `${c.name} এখন প্রথমে — SOS মেসেজ তাঁর কাছে যাবে।`;
+  $('contact-status').textContent = `${c.name} এখন প্রথমে, SOS মেসেজ তাঁর কাছে যাবে।`;
   renderContacts();
 }
 $('btn-contact-save').addEventListener('click', () => {
@@ -113,7 +113,7 @@ $('btn-contact-save').addEventListener('click', () => {
   if (editIndex >= 0) list[editIndex] = { name, number };
   else if (list.length < MAX_CONTACTS) list.push({ name, number });
   saveContacts(list);
-  $('contact-status').textContent = `সংরক্ষিত ✅ ${name} — ${number}`;
+  $('contact-status').textContent = `সংরক্ষিত: ${name}, ${number}`;
   editIndex = -1;
   $('contact-name').value = '';
   $('contact-number').value = '';
@@ -150,16 +150,20 @@ $('btn-start').addEventListener('click', () => {
 });
 
 // ---------- মেসেজ ও লিংক ----------
-function sosMessage(loc) {
-  let body = 'জরুরি: আমার সাহায্য দরকার।';
+// calm=true: শুধু লোকেশন জানানো, বিপদ নয়
+function sosMessage(loc, calm) {
+  let body = calm ? 'আমি এখন এখানে আছি।' : 'জরুরি: আমার সাহায্য দরকার।';
   body += loc.ok
     ? ` আমার অবস্থান: https://maps.google.com/?q=${loc.fix.lat.toFixed(6)},${loc.fix.lng.toFixed(6)}`
     : ' (লোকেশন পাওয়া যায়নি)';
-  return body + ' — পথযাত্রা অ্যাপ থেকে';
+  return body + ' (পথযাত্রা অ্যাপ থেকে)';
 }
 // iPhone: sms:নম্বর&body=…   Android: sms:নম্বর?body=…
 const smsHref = (number, body) => `sms:${number}${isApple() ? '&' : '?'}body=${encodeURIComponent(body)}`;
 const telHref = (number) => 'tel:' + number;
+// WhatsApp চ্যাট খোলে, বার্তা লেখা থাকে; Send নিজে চাপতে হয়। দেশের কোডসহ নম্বর লাগে (01… → 8801…)।
+const waHref = (number, body) =>
+  `https://wa.me/${number.replace(/^\+/, '').replace(/^0(?=1\d{9}$)/, '880')}?text=${encodeURIComponent(body)}`;
 
 // ---------- SOS ----------
 let sosOpener = null;
@@ -181,19 +185,20 @@ async function openSos(ev, opts = {}) {
   Sound.stopAll();
   $('sos-screen').hidden = false;
   $('btn-alarm-stop').hidden = !opts.alarm;
+  $('alarm-banner').hidden = !opts.alarm;
+  $('sos-title').textContent = opts.calm ? 'লোকেশন পাঠান' : 'SOS';
 
   const contacts = loadContacts();
   // প্রত্যেকের জন্য সত্যিকারের ফোন-লিংক (iPhone Safari-তে সবচেয়ে নির্ভরযোগ্য)
   const calls = $('sos-calls');
   calls.innerHTML = '';
-  contacts.forEach((c) => {
+  const link = (cls, href, text, aria) => {
     const a = document.createElement('a');
-    a.className = 'big sos';
-    a.href = telHref(c.number);
-    a.textContent = `ফোন করুন: ${c.name}`;
-    a.setAttribute('aria-label', `${c.name}-কে ফোন করুন`);
-    calls.appendChild(a);
-  });
+    a.className = cls; a.href = href; a.textContent = text;
+    a.setAttribute('aria-label', aria);
+    return a;
+  };
+  contacts.forEach((c) => calls.appendChild(link('pill', telHref(c.number), `ফোন করুন: ${c.name}`, `${c.name}-কে ফোন করুন`)));
 
   const sms = $('sos-sms');
   if (!contacts.length) {
@@ -209,28 +214,30 @@ async function openSos(ev, opts = {}) {
   $('sos-state').textContent = `${first.name}-এর জন্য মেসেজ তৈরি হচ্ছে…`;
   $('sos-location').textContent = 'লোকেশন খোঁজা হচ্ছে…';
   sms.hidden = true;
-  if (!opts.alarm) Sound.say('sos_ready');
+  if (!opts.alarm) Sound.say(opts.calm ? 'loc_ready' : 'sos_ready');
 
   // লোকেশন আর ভয়েস একসাথে; দুটো শেষ হলে মেসেজ খোলা
   const loc = await getLocation(LOC_WAIT_MS);
   if (token !== sosToken || !sosOpen) return; // এর মধ্যে বাতিল হয়েছে
   $('sos-location').textContent = loc.ok
-    ? 'লোকেশন পাওয়া গেছে ✅ — মেসেজে ম্যাপ লিংক আছে।'
-    : `লোকেশন পাওয়া যায়নি (${loc.why}) — মেসেজে লোকেশন নেই।`;
-  const href = smsHref(first.number, sosMessage(loc));
+    ? 'লোকেশন পাওয়া গেছে, মেসেজে ম্যাপ লিংক আছে।'
+    : `লোকেশন পাওয়া যায়নি (${loc.why}), মেসেজে লোকেশন নেই।`;
+  const body = sosMessage(loc, opts.calm);
+  contacts.forEach((c) => calls.appendChild(link('pill ghost', waHref(c.number, body), `WhatsApp: ${c.name}`, `${c.name}-এর WhatsApp-এ মেসেজ খুলুন`)));
+  const href = smsHref(first.number, body);
   sms.href = href;
   sms.textContent = `মেসেজ আবার খুলুন: ${first.name}`;
   sms.setAttribute('aria-label', `${first.name}-এর জন্য মেসেজ আবার খুলুন`);
   sms.hidden = false;
   if (!autoOpen) {
-    $('sos-state').textContent = `মেসেজ তৈরি — ${first.name}। পাঠাতে লাল "মেসেজ খুলুন" চাপুন, তারপর Send।`;
+    $('sos-state').textContent = `${first.name}-এর মেসেজ তৈরি। পাঠাতে লাল "মেসেজ খুলুন" চাপুন, তারপর Send।`;
     sms.textContent = `মেসেজ খুলুন: ${first.name}`;
     sms.setAttribute('aria-label', `${first.name}-এর জন্য মেসেজ খুলুন`);
     return;
   }
   await waitQuiet(6000);
   if (token !== sosToken || !sosOpen) return;
-  $('sos-state').textContent = `মেসেজ তৈরি — ${first.name}। পাঠাতে নিচের ডানে Send চাপুন। না খুললে লাল "মেসেজ আবার খুলুন" চাপুন।`;
+  $('sos-state').textContent = `${first.name}-এর মেসেজ তৈরি। পাঠাতে Send চাপুন। না খুললে লাল "মেসেজ আবার খুলুন" চাপুন।`;
   sms.focus();
   SOS.openUrl(href);
 }

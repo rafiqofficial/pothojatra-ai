@@ -12,6 +12,7 @@ const VERB_BN = { low: 'কম', normal: 'স্বাভাবিক', high: '�
 const INPUT_BN = { large: 'বড় (640)', small: 'ছোট (320)' };
 const SMALL_WIDTH = 320;
 
+let asking = false;  // মুখে প্রশ্ন শোনার সময় সাধারণ কথা চুপ, বিপদ চলবে
 let sosOpen = false; // SOS পর্দা খোলা থাকলে সাধারণ কথা/টিক চুপ, বিপদ চলবে
 let model = null;
 let modelError = null;
@@ -23,7 +24,7 @@ let clipInfo = { found: 0, total: Object.keys(PHRASES).length };
 // সেটিংস (ফোনে মনে থাকে)
 let verbosity = localStorage.getItem('verbosity');
 if (!VERB_ORDER.includes(verbosity)) verbosity = 'normal';
-let statsOn = localStorage.getItem('statsOn') !== 'off'; // শুরুতে চালু
+let statsOn = localStorage.getItem('statsOn') === 'on'; // শুরুতে বন্ধ, পরীক্ষার সময় সেটিংস থেকে চালু
 let inputSize = localStorage.getItem('inputSize') === 'small' ? 'small' : 'large';
 const VOL_ORDER = ['full', 'mid', 'low'];
 const VOL_BN = { full: 'পূর্ণ', mid: 'মাঝারি', low: 'কম' };
@@ -48,32 +49,49 @@ let lastResult = null;   // ইঞ্জিনের শেষ ফল
 let lastAllDets = [];    // শেষ ফ্রেমের সব সনাক্তকরণ (সীমার আগে) — "এটা কী?" ও debug-এর জন্য
 const engine = createEngine({
   say: (id, opts) => {
-    if (sosOpen && !(opts && opts.danger)) return;
+    if ((sosOpen || asking) && !(opts && opts.danger)) return;
     Sound.say(id, opts);
     lastSpoken = { id, at: Date.now(), present: lastResult ? lastResult.present.slice() : [] };
     perf.lastLatency = performance.now() - perf.frameStart;
-    $('last-msg').textContent = (opts && opts.danger ? '⚠️ ' : '') + PHRASES[id].text;
+    caption(PHRASES[id].text, dirOfPhrase(id), opts && (opts.danger || opts.urgent) ? 'danger' : '');
   },
   isBusy: () => Sound.isBusy(),
-  tick: () => { if (!sosOpen) Sound.tick(); },
+  tick: () => { if (!sosOpen && !asking) Sound.tick(); },
 });
 
+// ---------- উপরের বড় লেখা: শেষ কথা আর তার দিক ----------
+function dirOfPhrase(id) {
+  if (/_left(_|$)/.test(id)) return 'left';
+  if (/_right(_|$)/.test(id)) return 'right';
+  return /_(near|mid|far|coming)$|^blocked_ahead$|^crowd_|^none_center$|_center_/.test(id) ? 'center' : 'none';
+}
+let calmTimer = null;
+function caption(text, dir = 'none', kind = '') {
+  $('last-msg').textContent = text;
+  $('caption').dataset.dir = dir;
+  $('caption').dataset.kind = kind;
+  clearTimeout(calmTimer);
+  // বিপদের লাল রং পুরনো হলে সরে যায়, লেখা থাকে
+  if (kind === 'danger' && text !== 'সাহায্য দরকার') calmTimer = setTimeout(() => { $('caption').dataset.kind = ''; }, 4000);
+}
+
 // বোতামের লেখা আর VoiceOver/TalkBack-এর বাংলা নাম একসাথে বদলানো
-// বোতামের ভেতরে .lbl থাকলে (আইকনসহ গোল বোতাম) শুধু সেটুকু বদলায়
+// সারির ডানের মান (.val) বা ছোট বোতামের লেখা (.lbl) থাকলে শুধু সেটুকু বদলায়
 function label(id, text, aria) {
-  ($(id).querySelector('.lbl') || $(id)).textContent = text;
+  ($(id).querySelector('.val, .lbl') || $(id)).textContent = text;
   $(id).setAttribute('aria-label', aria || text);
 }
 
+const VOICE_BN = { ai: 'AI কণ্ঠ', recorded: 'মানুষের রেকর্ড' };
 function applySettings() {
   engine.setVerbosity(verbosity);
-  label('btn-verbosity', 'কথার মাত্রা: ' + VERB_BN[verbosity]);
-  label('btn-verbosity-run', VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
-  label('btn-stats', 'debug লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'), 'ডিবাগ লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'));
-  label('btn-stats-run', statsOn ? 'debug ✕' : 'debug', statsOn ? 'ডিবাগ লেখা লুকান' : 'ডিবাগ লেখা দেখান');
-  label('btn-volume', 'ভলিউম: ' + VOL_BN[vol]);
+  label('btn-verbosity', VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity]);
+  label('btn-verbosity-run', 'কথা: ' + VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
+  label('btn-stats', statsOn ? 'চালু' : 'বন্ধ', 'ডিবাগ লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'));
+  label('btn-volume', VOL_BN[vol], 'ভলিউম: ' + VOL_BN[vol]);
+  label('btn-voice', VOICE_BN[Sound.voice()], 'কণ্ঠ: ' + VOICE_BN[Sound.voice()] + '। বদলাতে চাপুন');
   Sound.setVolume(VOL_GAIN[vol]);
-  label('btn-input', 'ইনপুট সাইজ: ' + INPUT_BN[inputSize], 'ইনপুট সাইজ: ' + (inputSize === 'small' ? 'ছোট' : 'বড়'));
+  label('btn-input', INPUT_BN[inputSize], 'ক্যামেরার ছবির মাপ: ' + (inputSize === 'small' ? 'ছোট' : 'বড়'));
   $('stats').hidden = !(statsOn && running);
 }
 applySettings();
@@ -84,25 +102,17 @@ if ('serviceWorker' in navigator) {
   // অফলাইন প্রস্তুতি: ফোনে আসলে কী জমা আছে তা দেখে বলা (অনুমান নয়)
   const checkOffline = async () => {
     if (!('caches' in window)) return;
-    const need = ['models/coco-ssd/model.json', 'models/coco-ssd/group1-shard5of5', 'vendor/tf.min.js', 'index.html'];
+    const need = ['models/coco-ssd-f16/model.json', 'models/coco-ssd-f16/weights-3of3.bin', 'vendor/tf.min.js', 'index.html'];
     const ok = (await Promise.all(need.map((u) => caches.match(u, { ignoreSearch: true })))).every(Boolean);
-    const clips = Object.values(PHRASES).map((p) => 'audio/' + p.file);
+    const clips = CLIPS.ai.map((f) => 'audio/ai/' + f);
     const cached = (await Promise.all(clips.map((u) => caches.match(u)))).filter(Boolean).length;
-    $('offline-status').textContent = ok
-      ? `অফলাইন প্রস্তুত ✅ — মডেল ও অ্যাপ ফোনে জমা আছে, রেকর্ড করা ক্লিপ ${cached}টি জমা।`
-      : 'অফলাইন এখনো প্রস্তুত নয় — ইন্টারনেটে পুরো লোড হতে দিন, তারপর পেজ আবার খুলুন।';
+    $('offline-status').textContent = ok && cached === clips.length
+      ? `অফলাইন প্রস্তুত। মডেল আর ${cached.toLocaleString('bn')}টি কথা এই ফোনে জমা আছে।`
+      : `অফলাইন এখনো প্রস্তুত নয় (কথা ${cached.toLocaleString('bn')}/${clips.length.toLocaleString('bn')})। ইন্টারনেট চালু রেখে একটু অপেক্ষা করুন, তারপর অ্যাপ আবার খুলুন।`;
   };
-  // প্রথমবার খোলার সময় পেজ তখনো service worker-এর অধীনে থাকে না, তাই ক্লিপগুলো জমা হয় না।
-  // service worker দায়িত্ব নিলে ক্লিপগুলো আবার চাওয়া হয় (ব্রাউজারের জমা থেকে, ইন্টারনেট খরচ নেই),
-  // যাতে সেগুলো অফলাইনের জন্য জমা হয়। না-থাকা ক্লিপ (404) জমা হয় না।
-  const cacheClips = () => Promise.all(Object.values(PHRASES).map((p) => fetch('audio/' + p.file).catch(() => null)));
-  const whenControlled = () => (navigator.serviceWorker.controller ? Promise.resolve()
-    : new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })));
-  navigator.serviceWorker.ready
-    .then(whenControlled)
-    .then(cacheClips)
-    .then(() => setTimeout(checkOffline, 1500))
-    .catch(() => {});
+  // ক্লিপগুলো service worker নিজে জমা করে (sw.js); এখানে শুধু আসলে কী জমা হলো তা দেখা হয়
+  navigator.serviceWorker.ready.then(() => { checkOffline(); setTimeout(checkOffline, 8000); }).catch(() => {});
+  $('btn-settings').addEventListener('click', checkOffline);
 }
 
 // পেজ খোলার সাথে সাথেই ক্লিপ নামানো শুরু (শুরু চাপার পর অপেক্ষা কমাতে)
@@ -112,15 +122,15 @@ Sound.prefetch();
 (async function loadModel() {
   try {
     await tf.ready();
-    model = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: 'models/coco-ssd/model.json' });
+    model = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: 'models/coco-ssd-f16/model.json' });
     const warm = tf.zeros([300, 300, 3], 'int32'); // প্রথম অনুমান ধীর — আগেই একবার চালাই
     await model.detect(warm);
     warm.dispose();
-    $('load-status').textContent = `মডেল প্রস্তুত ✅ (ব্যাকএন্ড: ${tf.getBackend()})`;
+    $('load-status').textContent = 'চাপলেই ক্যামেরা চালু হবে';
     $('btn-start').disabled = false;
   } catch (e) {
     modelError = e;
-    $('load-status').textContent = 'মডেল লোড হয়নি ❌\n' + (e && e.message ? e.message : e);
+    $('load-status').textContent = 'বস্তু চেনার মডেল খোলেনি। অ্যাপ বন্ধ করে আবার খুলুন।'; console.error(e);
   }
 })();
 
@@ -140,7 +150,7 @@ $('btn-start').addEventListener('click', async () => {
     if (!video.videoWidth) await new Promise((r) => video.addEventListener('loadedmetadata', r, { once: true }));
   } catch (e) {
     Sound.say('camera_error');
-    $('load-status').textContent = 'ক্যামেরা চালু হয়নি ❌\n' + (e.name || '') + ' ' + (e.message || '');
+    $('load-status').textContent = e.name === 'NotAllowedError' ? 'ক্যামেরার অনুমতি দিন, তারপর আবার চাপুন' : 'ক্যামেরা চালু হয়নি, আবার চাপুন';
     $('btn-start').disabled = false;
     return;
   }
@@ -153,8 +163,7 @@ $('btn-start').addEventListener('click', async () => {
   await requestWakeLock();
   $('start-screen').hidden = true;
   $('run-screen').hidden = false;
-  $('top-bar').hidden = false;
-  $('btn-status').hidden = false;
+  caption('চলছে। যেদিকে জানতে চান সেদিকে ট্যাপ করুন।');
   engine.reset();
   engine.setVerbosity(verbosity);
   perf.frameTimes = []; perf.detectMs = []; perf.lastLatency = null;
@@ -175,8 +184,7 @@ $('btn-stop').addEventListener('click', () => {
   Sound.say('app_stopped');
   octx.clearRect(0, 0, overlay.width, overlay.height);
   $('run-screen').hidden = true;
-  $('top-bar').hidden = true;
-  $('btn-status').hidden = true;
+  Lanes.reset();
   clearHold();
   if (singleTapTimer) { clearTimeout(singleTapTimer); singleTapTimer = null; }
   $('start-screen').hidden = false;
@@ -184,25 +192,26 @@ $('btn-stop').addEventListener('click', () => {
   applySettings();
 });
 
-// ---------- পর্দায় ট্যাপ: এখনকার অবস্থা | ৩ সেকেন্ড চেপে ধরা: SOS ----------
-// ছোট ট্যাপ (< ০.৬ সেকেন্ড) = অবস্থা শোনা। ০.৬–৩ সেকেন্ডের মাঝে ছেড়ে দিলে কিছুই হয় না,
-// তাই দুটো গুলিয়ে যায় না। ধরে রাখার সময় ১ ও ২ সেকেন্ডে ছোট বিপ + কম্পন, ৩ সেকেন্ডে SOS।
+// ---------- পর্দায় ট্যাপ: সেদিকে কী আছে | দুই ট্যাপ: এটা কী? | ৩ সেকেন্ড চেপে ধরা: SOS ----------
+// ছোট ট্যাপ (< ০.৬ সেকেন্ড) = প্রশ্ন। ০.৬–৩ সেকেন্ডের মাঝে ছেড়ে দিলে কিছুই হয় না, তাই গুলিয়ে যায় না।
+// ধরে রাখার সময় ১ ও ২ সেকেন্ডে ছোট বিপ + কম্পন, ৩ সেকেন্ডে SOS।
 const TAP_MAX_MS = 600;
 const HOLD_SOS_MS = 3000;
-const hold = { start: 0, timers: [], fired: false, pointerAt: 0 };
+const hold = { start: 0, timers: [], fired: false, pointerAt: 0, zone: null };
 function clearHold() {
   hold.timers.forEach(clearTimeout);
   hold.timers = [];
-  $('btn-status').classList.remove('holding');
+  $('run-screen').classList.remove('holding');
 }
-const statusBtn = $('btn-status');
-statusBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-statusBtn.addEventListener('pointerdown', (e) => {
+const zones = $('zones');
+zones.addEventListener('contextmenu', (e) => e.preventDefault());
+zones.addEventListener('pointerdown', (e) => {
   if (!running) return;
   clearHold();
   hold.start = performance.now();
   hold.fired = false;
-  statusBtn.classList.add('holding');
+  hold.zone = e.target.closest('.zone');
+  $('run-screen').classList.add('holding');
   [1, 2].forEach((lvl) => hold.timers.push(setTimeout(() => {
     Sound.cue(lvl);
     if ('vibrate' in navigator) navigator.vibrate(60);
@@ -213,34 +222,58 @@ statusBtn.addEventListener('pointerdown', (e) => {
     Sound.stopAll();
     Sound.cue(3);
     if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
-    $('last-msg').textContent = '🆘 SOS — মেসেজ তৈরি হচ্ছে';
+    caption('SOS মেসেজ তৈরি হচ্ছে');
     setTimeout(() => openSos(null), 400); // বিপ শেষ হলে
   }, HOLD_SOS_MS));
 });
-// এক ট্যাপ = অবস্থা, দুই দ্রুত ট্যাপ = "এটা কী?"। দুই ট্যাপ চিনতে এক ট্যাপের পর DOUBLE_MS অপেক্ষা।
-const DOUBLE_MS = 300;
+// দুই ট্যাপ চিনতে এক ট্যাপের পর DOUBLE_MS অপেক্ষা।
+const DOUBLE_MS = 280;
 let singleTapTimer = null;
 const endHold = (e) => {
   if (!hold.timers.length && !hold.fired) return;
   const dur = performance.now() - hold.start;
   clearHold();
   hold.pointerAt = performance.now();
-  if (hold.fired || e.type !== 'pointerup' || dur >= TAP_MAX_MS) return;
+  if (hold.fired || e.type !== 'pointerup' || dur >= TAP_MAX_MS || !hold.zone) return;
+  const zone = hold.zone;
   if (singleTapTimer) {
     clearTimeout(singleTapTimer); singleTapTimer = null;
     whatIsThis();
   } else {
-    singleTapTimer = setTimeout(() => { singleTapTimer = null; speakStatus(); }, DOUBLE_MS);
+    singleTapTimer = setTimeout(() => { singleTapTimer = null; answerDir(zone.dataset.dir); }, DOUBLE_MS);
   }
 };
-statusBtn.addEventListener('pointerup', endHold);
-statusBtn.addEventListener('pointercancel', endHold);
-statusBtn.addEventListener('pointerleave', endHold);
-// কীবোর্ড বা স্ক্রিন রিডারের "ক্লিক" (পয়েন্টার ছাড়া) — পয়েন্টার আগেই সামলালে বাদ
-statusBtn.addEventListener('click', () => {
-  if (performance.now() - hold.pointerAt < 800) return;
-  speakStatus();
+['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => zones.addEventListener(t, endHold));
+// কীবোর্ড বা VoiceOver/TalkBack-এর "ক্লিক" (পয়েন্টার আগেই সামলালে বাদ)
+zones.addEventListener('click', (e) => {
+  const z = e.target.closest('.zone');
+  if (!z || performance.now() - hold.pointerAt < 800) return;
+  answerDir(z.dataset.dir);
 });
+
+// উত্তর বলা: চলমান সাধারণ কথা থামিয়ে
+function answer(ids, dir = 'none') {
+  Sound.stopAll();
+  Sound.say(ids);
+  engine.noteSpoken(performance.now());
+  caption([].concat(ids).map((id) => PHRASES[id].text).join('। '), dir);
+}
+// "সামনে / বামে / ডানে কী আছে?"
+let longNoneAt = -Infinity;
+function answerDir(dir) {
+  if (!running) return;
+  if (Sound.inDanger()) { setTimeout(() => answerDir(dir), 250); return; } // বিপদের কথা আগে শেষ হোক
+  let ids = engine.query(dir);
+  // লম্বা সাবধানবাণী ২ মিনিটে একবার, মাঝে ছোটটি
+  if (ids[0] === 'none_center') {
+    if (performance.now() - longNoneAt < 120000) ids = ['status_none'];
+    else longNoneAt = performance.now();
+  }
+  const z = zones.querySelector(`[data-dir="${dir}"]`);
+  z.classList.add('asked');
+  setTimeout(() => z.classList.remove('asked'), 350);
+  answer(ids, dir);
+}
 
 // ---------- "এটা কী?": ক্যামেরার মাঝখানের সবচেয়ে বড় বস্তুর নাম (অফলাইন, COCO-SSD) ----------
 // মাঝখানের অংশ (প্রস্থ ও উচ্চতার মাঝের ৩০%) ছুঁয়েছে এমন বস্তুর মধ্যে সবচেয়ে বড়টি।
@@ -255,27 +288,16 @@ function pickCenterObject(dets) {
 }
 function whatIsThis() {
   if (!running) return;
+  if (Sound.inDanger()) { setTimeout(whatIsThis, 250); return; }
   const d = pickCenterObject(lastAllDets);
-  const id = d ? whatId(d.cls) : 'what_unknown';
-  Sound.stopAll();
-  Sound.say(id);
-  engine.noteSpoken(performance.now());
-  $('last-msg').textContent = '❓ ' + PHRASES[id].text + (d ? ` (${Math.round(d.score * 100)}%)` : '');
+  answer(d ? whatId(d.cls) : 'what_unknown', 'center');
 }
 $('btn-what').addEventListener('click', whatIsThis);
 
-function speakStatus() {
-  if (!running) return;
-  const id = engine.describe();
-  Sound.stopAll();
-  Sound.say(id);
-  engine.noteSpoken(performance.now());
-  $('last-msg').textContent = '👆 ' + PHRASES[id].text;
-}
-
 // ---------- সেটিংস ----------
-function cycleVerbosity() {
-  verbosity = VERB_ORDER[(VERB_ORDER.indexOf(verbosity) + 1) % VERB_ORDER.length];
+function cycleVerbosity() { setVerbosity(VERB_ORDER[(VERB_ORDER.indexOf(verbosity) + 1) % VERB_ORDER.length]); }
+function setVerbosity(v) {
+  verbosity = v;
   localStorage.setItem('verbosity', verbosity);
   applySettings();
   Sound.stopAll();
@@ -291,12 +313,32 @@ $('btn-volume').addEventListener('click', async () => {
   Sound.say('volume_sample');
 });
 $('btn-verbosity-run').addEventListener('click', cycleVerbosity);
-function toggleStats() {
-  statsOn = !statsOn;
-  localStorage.setItem('statsOn', statsOn ? 'on' : 'off');
+$('btn-voice').addEventListener('click', async () => {
+  try { await Sound.unlock(); } catch (e) { /* শব্দ না খুললেও সেটিং থাকবে */ }
+  Sound.stopAll();
+  await Sound.setVoice(Sound.voice() === 'ai' ? 'recorded' : 'ai');
   applySettings();
-}
-$('btn-stats-run').addEventListener('click', toggleStats);
+  Sound.say(Sound.voice() === 'ai' ? 'voice_sample' : 'volume_sample');
+});
+$('btn-howto').addEventListener('click', async () => {
+  try { await Sound.unlock(); await Sound.preload(); } catch (e) { /* ক্লিপ না পেলে যন্ত্রের কণ্ঠ */ }
+  const again = Sound.isBusy();   // চলার মাঝে আবার চাপলে থামে
+  Sound.stopAll();
+  if (!again) Sound.say('how_to');
+});
+let settingsOpener = null;
+$('btn-settings').addEventListener('click', (e) => {
+  settingsOpener = e.currentTarget;
+  $('settings-screen').hidden = false;
+  $('start-screen').inert = true;
+  $('settings-title').focus();
+});
+$('btn-settings-close').addEventListener('click', () => {
+  Sound.stopAll();
+  $('settings-screen').hidden = true;
+  $('start-screen').inert = false;
+  if (settingsOpener) settingsOpener.focus();
+});
 $('btn-stats').addEventListener('click', () => {
   statsOn = !statsOn;
   localStorage.setItem('statsOn', statsOn ? 'on' : 'off');
@@ -310,7 +352,7 @@ $('btn-input').addEventListener('click', () => {
 $('btn-debug').addEventListener('click', () => {
   boxesOn = !boxesOn;
   overlay.hidden = !boxesOn;
-  label('btn-debug', boxesOn ? 'বাক্স ✕' : 'বাক্স', boxesOn ? 'ডিবাগ বাক্স লুকান' : 'ডিবাগ বাক্স দেখান');
+  $('btn-debug').setAttribute('aria-pressed', String(boxesOn));
   if (!boxesOn) octx.clearRect(0, 0, overlay.width, overlay.height);
 });
 
@@ -373,6 +415,7 @@ async function loop() {
     perf.belowThresh = allDets.filter((d) => CLASS_TO_GROUP[d.cls] && d.score < Thresholds.of(d.cls));
     const res = engine.update(dets, now);
     lastResult = res;
+    Lanes.show(res.lanes);
     if (lastSpoken && res.spoke === lastSpoken.id && !lastSpoken.decision) {
       lastSpoken.present = res.present.slice();
       lastSpoken.decision = res.decision;
@@ -419,31 +462,23 @@ function drawBoxes(dets) {
   const dw = vw * sc, dh = vh * sc, ox = (W - dw) / 2, oy = (H - dh) / 2;
   const X = (x) => ox + x * dw, Y = (y) => oy + y * dh;
 
-  octx.strokeStyle = 'rgba(0,229,255,0.8)';
-  octx.lineWidth = 2;
-  octx.setLineDash([10, 8]);
-  octx.beginPath();
-  // বাম | সামনে | ডান — তিন ভাগের দাগ
-  octx.moveTo(X(ENGINE_CFG.leftEdge), 0); octx.lineTo(X(ENGINE_CFG.leftEdge), H);
-  octx.moveTo(X(ENGINE_CFG.rightEdge), 0); octx.lineTo(X(ENGINE_CFG.rightEdge), H);
-  octx.stroke();
-  octx.setLineDash([]);
-
-  octx.font = 'bold 16px sans-serif';
+  octx.font = "700 17px 'Anek Bangla', sans-serif";
   for (const d of dets) {
     const dir = dirOf(d.box);
     const zone = zoneOf(d.box);
-    const known = !!CLASS_TO_GROUP[d.cls];
-    const low = d.score < Thresholds.of(d.cls);
-    // সামনে: কাছে লাল, অন্য হলুদ | বাম/ডান: নীল | অজানা ক্লাস বা কম নিশ্চিত (উপেক্ষিত): ধূসর
-    octx.strokeStyle = !known || low ? '#888' : dir === 'center' ? (zone === 'near' ? '#ff3b3b' : '#ffd400') : '#00b0ff';
+    const used = CLASS_TO_GROUP[d.cls] && d.score >= Thresholds.of(d.cls);
+    if (!used && !statsOn) continue;   // উপেক্ষিত বস্তু শুধু debug চালু থাকলে (ধূসর)
+    const color = !used ? '#9AA3AE' : dir === 'center' && zone === 'near' ? '#FF5A4C' : '#FFC20E';
+    octx.strokeStyle = color;
     octx.lineWidth = 3;
     octx.strokeRect(X(d.box.x1), Y(d.box.y1), (d.box.x2 - d.box.x1) * dw, (d.box.y2 - d.box.y1) * dh);
-    const label = `${d.cls} ${Math.round(d.score * 100)}% ${DIRECTIONS[dir]} ${ZONES[zone]}${!known ? ' (উপেক্ষিত)' : low ? ' (কম নিশ্চিত)' : ''}`;
-    const tw = octx.measureText(label).width;
-    octx.fillStyle = 'rgba(0,0,0,0.7)';
-    octx.fillRect(X(d.box.x1), Y(d.box.y1) - 20, tw + 8, 20);
-    octx.fillStyle = '#fff';
-    octx.fillText(label, X(d.box.x1) + 4, Y(d.box.y1) - 5);
+    const text = `${COCO_BN[d.cls] || d.cls} ${Math.round(d.score * 100)}%`;
+    const tw = octx.measureText(text).width;
+    // নামটা বাক্সের ভেতরে উপরে, পর্দার বাইরে যেন না যায়
+    const lx = Math.min(Math.max(4, X(d.box.x1)), W - tw - 16), ly = Math.min(Math.max(104, Y(d.box.y1)), H - 30);
+    octx.fillStyle = color;
+    octx.fillRect(lx, ly, tw + 14, 27);
+    octx.fillStyle = '#14161A';
+    octx.fillText(text, lx + 7, ly + 20);
   }
 }

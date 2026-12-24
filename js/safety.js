@@ -15,7 +15,7 @@ const Safety = (() => {
   const STILL_MS = TEST ? 15000 : 120000;
   const ANSWER_MS = TEST ? 10000 : 30000;
   const ASK_REPEAT_MS = TEST ? 5000 : 10000;
-  const ALARM_CYCLE_MS = 4000;
+  const ALARM_CYCLE_MS = 7500;  // সাইরেন ১.৫ সেকেন্ড, তারপর "একটু শুনুন…" পুরোটা
   const ROT_STILL = 2.0;     // ডিগ্রি/সেকেন্ড — এর কম ঘুরলে স্থির
   const ACC_STILL = 0.15;    // m/s² — পরপর মাপের সবচেয়ে বড় পার্থক্য এর কম হলে স্থির
   const CAM_STILL = 2.5;     // ০–২৫৫ — ছোট ছবির গড় পার্থক্য এর কম হলে স্থির
@@ -23,7 +23,15 @@ const Safety = (() => {
   let enabled = localStorage.getItem('safetyCheck') === 'on';
   let stage = 'idle';        // idle | asked | alarm
   let stillSince = null;
-  let sampleTimer = null, askRepeat = null, answerTimer = null, alarmTimer = null;
+  let sampleTimer = null, askRepeat = null, answerTimer = null, alarmTimer = null, torchTimer = null;
+
+  // ফোনের বাতি জ্বালা-নেভা (যে ফোনে ব্রাউজার অনুমতি দেয়)
+  function torch(on) {
+    const v = document.getElementById('video').srcObject;
+    const track = v && v.getVideoTracks()[0];
+    if (!track || !track.getCapabilities || !track.getCapabilities().torch) return;
+    track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {});
+  }
   let lastAck = -Infinity;
 
   // ---------- গতি-সেন্সর ----------
@@ -106,7 +114,7 @@ const Safety = (() => {
     Sound.stopAll();
     if ('vibrate' in navigator) navigator.vibrate([400, 200, 400]);
     Sound.say('safety_ask');
-    setMsg('❓ আপনি কি ঠিক আছেন? ঠিক থাকলে স্ক্রিনে ট্যাপ করুন');
+    setMsg('আপনি কি ঠিক আছেন? ঠিক থাকলে স্ক্রিনে ট্যাপ করুন');
     askRepeat = setInterval(() => { if (!Sound.isBusy()) Sound.say('safety_ask'); }, ASK_REPEAT_MS);
     answerTimer = setTimeout(alarm, ANSWER_MS);
   }
@@ -114,14 +122,19 @@ const Safety = (() => {
   function alarm() {
     clearInterval(askRepeat); askRepeat = null;
     stage = 'alarm';
-    setMsg('🚨 সাহায্য দরকার — অ্যালার্ম');
+    setMsg('সাহায্য দরকার', 'danger');
+    // ইয়ারফোন থাকলেও যেন আশপাশের মানুষ শোনে (সব ফোনে হয় না)। সেটিংসের পরীক্ষায় মাইক্রোফোনের
+    // অনুমতি আগে দেওয়া থাকলেই চেষ্টা, যাতে অ্যালার্মের মাঝে অনুমতির জানালা না ওঠে।
+    if (localStorage.getItem('speakerRoute') === 'on') Sound.loudspeaker(true);
+    let lit = false;
+    torchTimer = setInterval(() => { lit = !lit; torch(lit); }, 1000);
     // মেসেজ তৈরি রাখা, কিন্তু নিজে খোলা নয় (খুললে iPhone-এ অ্যালার্ম থেমে যায়), পাঠানো তো নয়ই
     openSos(null, { autoOpen: false, alarm: true });
     const cycle = () => {
       Sound.stopAll();
       if ('vibrate' in navigator) navigator.vibrate([500, 200, 500, 200, 500]);
       const ms = Sound.siren(1500);
-      setTimeout(() => { if (stage === 'alarm') Sound.say('help_needed'); }, ms + 100);
+      setTimeout(() => { if (stage === 'alarm') Sound.say('help_public'); }, ms + 100);
     };
     cycle();
     alarmTimer = setInterval(cycle, ALARM_CYCLE_MS);
@@ -132,20 +145,23 @@ const Safety = (() => {
     if (stage === 'idle') return false;
     const wasAlarm = stage === 'alarm';
     clearInterval(askRepeat); clearTimeout(answerTimer); clearInterval(alarmTimer);
-    askRepeat = answerTimer = alarmTimer = null;
+    clearInterval(torchTimer);
+    askRepeat = answerTimer = alarmTimer = torchTimer = null;
+    if (wasAlarm) { torch(false); Sound.loudspeaker(false); }
     stage = 'idle';
     stillSince = null;
     lastAck = performance.now();
     Sound.stopAll();
     if ('vibrate' in navigator) navigator.vibrate(0);
     document.getElementById('btn-alarm-stop').hidden = true;
+    document.getElementById('alarm-banner').hidden = true;
     if (!silent) Sound.say('safety_ok');
-    setMsg('✅ ঠিক আছে — চলছে');
+    setMsg('ঠিক আছে, চলছে');
     if (wasAlarm && !silent) document.getElementById('sos-state').textContent += '\nঅ্যালার্ম বন্ধ। দরকার না হলে "বাতিল" চাপুন।';
     return true;
   }
 
-  function setMsg(t) { const el = document.getElementById('last-msg'); if (el) el.textContent = t; }
+  function setMsg(t, kind) { caption(t, 'none', kind); }
 
   // প্রশ্ন বা অ্যালার্মের সময় পর্দার যেকোনো ট্যাপ = "ঠিক আছি"। সেই ট্যাপ অন্য কাজ করে না।
   // (অ্যালার্মের সময় শুধু মেসেজ বোতাম চাপলে অ্যালার্ম থামে, মেসেজও খোলে।)
@@ -178,10 +194,7 @@ const Safety = (() => {
   }
 
   function render() {
-    const t = 'নিরাপত্তা চেক: ' + (enabled ? 'চালু' : 'বন্ধ');
-    const b = document.getElementById('btn-safety');
-    b.textContent = t;
-    b.setAttribute('aria-label', t);
+    label('btn-safety', enabled ? 'চালু' : 'বন্ধ', 'নিরাপত্তা চেক: ' + (enabled ? 'চালু' : 'বন্ধ'));
   }
   document.getElementById('btn-safety').addEventListener('click', () => {
     enabled = !enabled;
@@ -189,7 +202,7 @@ const Safety = (() => {
     if (enabled) askMotionPermission();
     render();
     document.getElementById('safety-status').textContent = enabled
-      ? `চালু ✅ — ফোন ${STILL_MS / 1000} সেকেন্ড স্থির থাকলে জিজ্ঞেস করবে।` + (TEST ? ' (পরীক্ষা মোড)' : '')
+      ? `চালু। ফোন ${STILL_MS / 1000} সেকেন্ড স্থির থাকলে জিজ্ঞেস করবে।` + (TEST ? ' (পরীক্ষা মোড)' : '')
       : 'বন্ধ।';
     if (running) startWatching();
   });
@@ -201,6 +214,21 @@ const Safety = (() => {
     setTimeout(() => clearInterval(wait), 60000);
   });
   document.getElementById('btn-stop').addEventListener('click', stopWatching);
+
+  // পরীক্ষা: ইয়ারফোন লাগিয়ে শুনে দেখা, অ্যালার্ম ফোনের স্পিকার থেকে আসে কিনা
+  document.getElementById('btn-speaker-test').addEventListener('click', async () => {
+    const s = document.getElementById('safety-status');
+    try { await Sound.unlock(); await Sound.preload(); } catch (e) { /* শব্দ না খুললে নিচের ফল বলবে */ }
+    Sound.stopAll();
+    const how = await Sound.loudspeaker(true);
+    localStorage.setItem('speakerRoute', how === 'none' ? 'off' : 'on');
+    const ms = Sound.siren(1500);
+    setTimeout(() => Sound.say('help_public'), ms + 100);
+    s.textContent = how === 'none'
+      ? 'মাইক্রোফোনের অনুমতি পাওয়া যায়নি, তাই স্পিকারে নেওয়া গেল না। ইয়ারফোন লাগানো থাকলে অ্যালার্ম শুধু কানেই বাজবে।'
+      : 'শব্দটা ফোন থেকে এলে আশপাশের মানুষ শুনবে। শুধু ইয়ারফোনে এলে এই ফোনে এটা কাজ করে না, তখন ভরসা জ্বলা-নেভা পর্দা।';
+    setTimeout(() => { if (stage !== 'alarm') Sound.loudspeaker(false); }, 8000);
+  });
   render();
   if (TEST && enabled) document.getElementById('safety-status').textContent = 'পরীক্ষা মোড: ১৫ সেকেন্ড স্থির → প্রশ্ন, ১০ সেকেন্ড → অ্যালার্ম।';
 

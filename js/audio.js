@@ -1,11 +1,14 @@
-// অডিও: audio/ ফোল্ডারের MP3 (Web Audio API), না থাকলে speechSynthesis।
+// অডিও: তৈরি ক্লিপ (Web Audio API), না থাকলে speechSynthesis।
+// দুই কণ্ঠ: 'ai' = audio/ai/ (সব বাক্য), 'recorded' = audio/ (মানুষের রেকর্ড; যেটা নেই সেটা ai থেকে)।
 // বিপদে: বিপ অ্যালার্ম + (Android-এ) কম্পন, এবং চলমান কথা থামিয়ে দেয়।
 'use strict';
 
 const Sound = (() => {
   let ctx = null;
   const buffers = {};      // id → AudioBuffer অথবা null (ক্লিপ নেই)
-  let current = null;      // এখন বাজছে এমন AudioBufferSourceNode
+  let current = null;      // এখন বাজছে এমন AudioBufferSourceNode (পরপর হলে শেষেরটি)
+  let queued = [];         // পরপর বাজার জন্য সাজানো ক্লিপ
+  let voice = localStorage.getItem('voice') === 'recorded' ? 'recorded' : 'ai';
   let bnVoice = null;
   let busyUntil = 0;       // বিপ বাজার সময় ব্যস্ত থাকা
   // আটকে যাওয়া ঠেকাতে: প্রতিটি কথার একটি শেষ সময়সীমা। অডিও থেমে গেলেও
@@ -25,6 +28,7 @@ const Sound = (() => {
   // প্রথম ট্যাপে ডাকতে হবে — ব্রাউজার অডিও খুলে দেয়
   async function unlock() {
     if (!ctx) {
+      releaseMicRoute(); // iPhone: "playback" ধরনে রাখা, যাতে সাইলেন্ট সুইচ চালু থাকলেও কথা শোনা যায় (iOS 17+, ফোনে পরীক্ষা বাকি)
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       ctx.addEventListener('statechange', wake); // iPhone-এ 'interrupted' হলে
       out = ctx.createGain();
@@ -53,11 +57,18 @@ const Sound = (() => {
 
   // ধাপ ১ (পেজ খোলার সাথে সাথে): সব ক্লিপ নামিয়ে রাখা — অডিও খোলার অনুমতি লাগে না।
   let fetched = null;
+  const urlFor = (id) => {
+    const f = PHRASES[id].file;
+    if (voice === 'recorded' && CLIPS.recorded.includes(f)) return 'audio/' + f;
+    return CLIPS.ai.includes(f) ? 'audio/ai/' + f : null;
+  };
   function prefetch() {
     if (!fetched) {
       fetched = Promise.all(Object.keys(PHRASES).map(async (id) => {
+        const url = urlFor(id);
+        if (!url) return [id, null];
         try {
-          const res = await fetch('audio/' + PHRASES[id].file);
+          const res = await fetch(url);
           return [id, res.ok ? await res.arrayBuffer() : null];
         } catch (e) { return [id, null]; }
       }));
@@ -79,12 +90,15 @@ const Sound = (() => {
   }
 
   let dangerTimer = null;
+  let dangerUntil = 0;     // এই সময় পর্যন্ত বিপদের বিপ/কথা চলছে
   let lastPlay = null;     // ডিবাগের জন্য: শেষ কোন বাক্য, কীভাবে বাজল
 
   function stopAll() {
     if (dangerTimer) { clearTimeout(dangerTimer); dangerTimer = null; }
     busyUntil = 0;
-    if (current) { try { current.stop(); } catch (e) {} current = null; }
+    queued.forEach((s) => { try { s.stop(); } catch (e) { /* আগেই থেমেছে */ } });
+    queued = [];
+    current = null;
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     clipDeadline = 0;
     ttsDeadline = 0;
@@ -189,28 +203,73 @@ const Sound = (() => {
     speechSynthesis.speak(u);
   }
 
-  function playClip(id) {
-    const buf = buffers[id];
-    if (buf && ctx) {
+  // এক বা একাধিক বাক্য পরপর (মাঝে ছোট বিরতি)। সবগুলোর ক্লিপ থাকলে ক্লিপ, নইলে পুরোটা যন্ত্রের কণ্ঠে।
+  const SEQ_GAP = 0.09;
+  function playClip(idOrIds) {
+    const ids = [].concat(idOrIds);
+    if (ctx && ids.every((id) => buffers[id])) {
       wake();
-      clipDeadline = performance.now() + buf.duration * 1000 + 500;
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(out);
-      src.onended = () => { if (current === src) current = null; };
-      current = src;
-      src.start();
-      lastPlay = { id, how: 'ক্লিপ', at: performance.now() };
-      return 'clip';
+      let t = ctx.currentTime;
+      for (const id of ids) {
+        const src = ctx.createBufferSource();
+        src.buffer = buffers[id];
+        src.connect(out);
+        src.onended = () => { queued = queued.filter((x) => x !== src); if (current === src) current = null; };
+        src.start(t);
+        t += buffers[id].duration + SEQ_GAP;
+        queued.push(src);
+        current = src;
+      }
+      clipDeadline = performance.now() + (t - ctx.currentTime) * 1000 + 500;
+      lastPlay = { id: ids.join('+'), how: 'ক্লিপ', at: performance.now() };
+      return;
     }
-    speakTTS(PHRASES[id].text);
-    lastPlay = { id, how: 'যন্ত্রের কণ্ঠ', at: performance.now() };
-    return 'tts';
+    speakTTS(ids.map((id) => PHRASES[id].text).join('। '));
+    lastPlay = { id: ids.join('+'), how: 'যন্ত্রের কণ্ঠ', at: performance.now() };
+  }
+
+  // কণ্ঠ বদল: নতুন কণ্ঠের ক্লিপ নামিয়ে তৈরি করা
+  async function setVoice(v) {
+    voice = v;
+    localStorage.setItem('voice', v);
+    fetched = null;
+    for (const id in buffers) delete buffers[id];
+    if (ctx) await preload(); else prefetch();
+  }
+
+  // অ্যালার্ম ফোনের স্পিকারে নেওয়ার চেষ্টা (ইয়ারফোন লাগানো থাকলে)।
+  // ব্রাউজারে "স্পিকারে বাজাও" বলার নিশ্চিত উপায় নেই। দুটো পথ চেষ্টা করা হয়:
+  //  ১) আউটপুট বাছাই (setSinkId) থাকলে নামে "speaker" আছে এমন যন্ত্র;
+  //  ২) iPhone-এ মাইক্রোফোন চালু করলে শব্দ সাধারণত ফোনের স্পিকারে চলে যায় (WebKit bug 282939)।
+  // ফেরত: 'sink' | 'mic' | 'none' — আসলে কোথায় বাজল তা অ্যাপ জানতে পারে না, কানে শুনে দেখতে হয়।
+  let routeMic = null;
+  async function loudspeaker(on) {
+    if (!on) {
+      if (routeMic) { routeMic.getTracks().forEach((t) => t.stop()); routeMic = null; }
+      if (ctx && ctx.setSinkId && ctx.sinkId) ctx.setSinkId('').catch(() => {});
+      releaseMicRoute();
+      return 'none';
+    }
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'auto';
+      routeMic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+      if (ctx && ctx.setSinkId) {
+        const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput');
+        const sp = outs.find((d) => /speaker/i.test(d.label) && !/head|ear|blue/i.test(d.label));
+        if (sp) { await ctx.setSinkId(sp.deviceId); return 'sink'; }
+      }
+      return 'mic';
+    } catch (e) { return 'none'; }
+  }
+  // মাইক্রোফোন বন্ধের পর শব্দ আবার ইয়ারফোনে ফেরানো (iPhone)
+  function releaseMicRoute() {
+    if (!navigator.audioSession) return;
+    try { navigator.audioSession.type = 'playback'; } catch (e) { /* পুরনো ব্রাউজার */ }
   }
 
   // id বলা। danger=true হলে আগের সব থামিয়ে বিপ + কম্পন, তারপর কথা।
   function say(id, { danger = false, urgent = false } = {}) {
-    if (!PHRASES[id]) return;
+    if (![].concat(id).every((x) => PHRASES[x])) return;
     if (urgent && !danger) {
       // জরুরি কিন্তু বিপদ নয় (সামনে বাধা): চলমান কথা থামিয়ে সাথে সাথে, ছোট কম্পন
       if (dangerTimer) return; // বিপদের বিপ চলছে — সেটা আগে
@@ -221,6 +280,7 @@ const Sound = (() => {
     }
     if (danger) {
       stopAll();
+      dangerUntil = performance.now() + 2600;
       if ('vibrate' in navigator) navigator.vibrate([300, 100, 300, 100, 600]);
       const ms = beep();
       busyUntil = performance.now() + ms;
@@ -231,7 +291,10 @@ const Sound = (() => {
   }
 
   return {
-    unlock, prefetch, preload, say, stopAll, isBusy, tick, cue, siren,
+    unlock, prefetch, preload, say, stopAll, isBusy, tick, cue, siren, loudspeaker, releaseMicRoute, setVoice,
+    voice: () => voice,
+    inDanger: () => performance.now() < dangerUntil && isBusy(),
+    context: () => ctx,
     setVolume(v) { volume = v; if (out) out.gain.value = v; },
     lastPlay: () => lastPlay,
     hasClip: (id) => !!buffers[id],

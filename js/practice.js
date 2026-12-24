@@ -7,22 +7,24 @@
   const SOUNDS = [
     { label: 'বিপদের বিপ (কাছে যানবাহন)', play: () => Sound.say('car_near', { danger: true }) },
     { label: '"সামনে বাধা, থামুন" (চলমান কথা থামিয়ে)', play: () => Sound.say('blocked_ahead', { urgent: true }) },
-    { label: 'অ্যাপ চলছে — নরম টিক (প্রতি ১৫ সেকেন্ডে)', play: () => Sound.tick() },
+    { label: 'অ্যাপ চলছে, নরম টিক (প্রতি ১৫ সেকেন্ডে)', play: () => Sound.tick() },
     { label: 'SOS-এর জন্য চেপে ধরা: ১ সে, ২ সে, ৩ সে-এর বিপ', play: () => { Sound.cue(1); setTimeout(() => Sound.cue(2), 700); setTimeout(() => Sound.cue(3), 1400); } },
-    { label: 'নিরাপত্তা চেকের জোরে অ্যালার্ম (সাইরেন)', play: () => { const ms = Sound.siren(1500); setTimeout(() => Sound.say('help_needed'), ms + 100); } },
+    { label: 'নিরাপত্তা চেকের জোরে অ্যালার্ম (সাইরেন)', play: () => { const ms = Sound.siren(1500); setTimeout(() => Sound.say('help_public'), ms + 100); } },
   ];
   const sections = [
     ['সামনে (মাঝের অংশ)', (id) => /^(person|car|bigvehicle|motorcycle|bicycle|dog|cow|animal|obstacle)_(near|mid|far)$/.test(id) || id === 'blocked_ahead'],
-    ['বামে / ডানে', (id) => /_(left|right)_/.test(id)],
+    ['কাছে চলে আসা গাড়ি', (id) => /_coming$/.test(id)],
+    ['বামে / ডানে', (id) => /_(left|right)_/.test(id) && !id.startsWith('at_')],
+    ['প্রশ্নের উত্তর', (id) => /^(at_|none_|ask_)/.test(id)],
     ['ভিড় ও অবস্থা', (id) => /^(crowd_|obstacle_gone|status_none)/.test(id)],
     ['এটা কী? (বস্তুর নাম)', (id) => id.startsWith('what_')],
-    ['SOS ও নিরাপত্তা', (id) => /^(sos_|safety_|help_needed|tips_)/.test(id)],
+    ['SOS ও নিরাপত্তা', (id) => /^(sos_|safety_|help_|loc_ready|tips_)/.test(id)],
     ['অ্যাপের অন্যান্য কথা', () => true],
   ];
 
   function button(text, aria, onClick) {
     const b = document.createElement('button');
-    b.className = 'big secondary small';
+    b.className = 'row';
     b.textContent = text;
     b.setAttribute('aria-label', aria);
     b.addEventListener('click', onClick);
@@ -34,7 +36,7 @@
     box.innerHTML = '';
     const h = (t) => { const e = document.createElement('h2'); e.textContent = t; box.appendChild(e); };
     h('সতর্ক শব্দ');
-    SOUNDS.forEach((s) => box.appendChild(button('🔊 ' + s.label, s.label + ' শুনুন', () => { Sound.stopAll(); s.play(); })));
+    SOUNDS.forEach((s) => box.appendChild(button(s.label, s.label + ' শুনুন', () => { Sound.stopAll(); s.play(); })));
     const used = new Set();
     for (const [title, test] of sections) {
       const ids = Object.keys(PHRASES).filter((id) => !used.has(id) && test(id));
@@ -44,7 +46,7 @@
         used.add(id);
         const p = PHRASES[id];
         const how = Sound.hasClip(id) ? '' : ' (যন্ত্রের কণ্ঠ)';
-        box.appendChild(button((p.danger ? '⚠️ ' : '') + p.text + how, p.text, () => { Sound.stopAll(); Sound.say(id, { danger: p.danger }); }));
+        box.appendChild(button(p.text + how, p.text, () => { Sound.stopAll(); Sound.say(id, { danger: p.danger }); }));
       });
     }
   }

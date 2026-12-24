@@ -35,8 +35,7 @@
     const a = load(); a.push(entry); save(a);
     Sound.stopAll();
     Sound.say('feedback_saved');
-    $('last-msg').textContent = !s ? '📝 লেখা হলো (এখনো কোনো কথা বলা হয়নি)'
-      : `📝 "${entry.text}" ভুল ছিল` + (learned && learned.raised ? ` — ${COCO_BN[learned.cls] || learned.cls}-এর সীমা এখন ${Math.round(learned.threshold * 100)}%` : '');
+    caption(!s ? 'লেখা হলো' : `লেখা হলো: "${entry.text}" ভুল ছিল`);
     render();
   });
 
@@ -49,7 +48,7 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    $('wrong-count').textContent = 'ফাইল তৈরি হয়েছে — Downloads/Files দেখুন।';
+    $('wrong-count').textContent = 'ফাইল তৈরি হয়েছে, Downloads বা Files-এ দেখুন।';
   });
 
   $('btn-wrong-clear').addEventListener('click', () => {
@@ -65,7 +64,7 @@
     if (!list.length) { const li = document.createElement('li'); li.textContent = 'এখনো কিছু শেখা হয়নি।'; ul.appendChild(li); }
     list.forEach((x) => {
       const li = document.createElement('li');
-      li.textContent = `${COCO_BN[x.cls] || x.cls}: ${x.wrong} বার ভুল — সীমা ${Math.round(x.base * 100)}% → ${Math.round(x.threshold * 100)}%`;
+      li.textContent = `${COCO_BN[x.cls] || x.cls}: ${x.wrong} বার ভুল, নিশ্চয়তার সীমা ${Math.round(x.base * 100)}% থেকে ${Math.round(x.threshold * 100)}%`;
       ul.appendChild(li);
     });
     $('btn-learn-reset').disabled = !list.length;

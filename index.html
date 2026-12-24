@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0B0F14">
+  <meta name="theme-color" content="#16191E">
   <title>পথযাত্রা AI</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,200 +13,223 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="পথযাত্রা">
   <meta name="description" content="দৃষ্টি প্রতিবন্ধী মানুষের হাঁটার সহকারী। সাদা ছড়ির বিকল্প নয়।">
-  <link rel="preload" href="fonts/noto-sans-bengali-bengali.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/anek-bangla-bengali.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <video id="video" playsinline muted autoplay aria-hidden="true"></video>
   <canvas id="overlay" aria-hidden="true" hidden></canvas>
 
-  <!-- ================= শুরুর পর্দা ================= -->
-  <main id="start-screen" class="screen home">
-    <header class="hero">
-      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#141A22"/><path d="M32 12v38" stroke="#F4F6F8" stroke-width="5" stroke-linecap="round"/><path d="M32 50h10" stroke="#FF6B5E" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="12" r="6" fill="#FFC83D"/></svg>
+  <!-- ================= শুরুর পর্দা =================
+       ভাবনা: ফুটপাতের হলুদ ট্যাকটাইল টাইল। লম্বা দাগ = এগোন (শুরু), গোল দানা = সাবধান (SOS)। -->
+  <main id="start-screen" class="home">
+    <header class="home-head">
       <div>
         <h1>পথযাত্রা</h1>
-        <p class="tagline">হাঁটার সহকারী · ক্যামেরা দেখে কথা বলে</p>
+        <p class="tagline">ক্যামেরা দেখে, কথা বলে পথ চেনায়</p>
       </div>
+      <button id="btn-settings" class="icon-btn" aria-label="সেটিংস খুলুন">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="15" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="9" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
+      </button>
     </header>
 
-    <p class="notice">এটি পরীক্ষামূলক সংস্করণ। <b>সাদা ছড়ির বিকল্প নয়, ৯৯৯-এর বিকল্প নয়।</b> সবসময় ছড়ি ব্যবহার করুন।</p>
+    <button id="btn-start" class="start-tile" disabled aria-label="শুরু করুন। ক্যামেরা চালু হবে।" aria-describedby="load-status">
+      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <svg class="cane" viewBox="0 0 200 420" aria-hidden="true">
+        <g class="cane-swing">
+          <path d="M100 -140V330" stroke="#0F1114" stroke-opacity=".22" stroke-width="20" stroke-linecap="round" transform="translate(9 8)"/>
+          <path d="M100 -140V262" stroke="#fff" stroke-width="16"/>
+          <path d="M100 262V330" stroke="#D42A20" stroke-width="16"/>
+          <circle cx="100" cy="338" r="15" fill="#fff"/>
+        </g>
+      </svg>
+      <span class="start-text"><b>শুরু করুন</b><small id="load-status" role="status">প্রস্তুত হচ্ছে…</small></span>
+    </button>
 
-    <div class="start-wrap">
-      <button id="btn-start" class="start" disabled aria-label="শুরু করুন — ক্যামেরা চালু করে পথ দেখা শুরু হবে">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
-        <span>শুরু করুন</span>
+    <div class="home-row">
+      <button id="btn-sos-start" class="tile sos-tile" aria-label="এসওএস। জরুরি যোগাযোগকে মেসেজ তৈরি করুন">
+        <b>SOS</b><span>সাহায্য চান</span>
       </button>
-      <p id="load-status" class="status center" role="status">মডেল লোড হচ্ছে…</p>
+      <button id="btn-howto" class="tile" aria-label="কীভাবে চালাবেন, শুনুন">
+        <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></b><span>নিয়ম শুনুন</span>
+      </button>
     </div>
+    <p class="home-foot"><b>সাদা ছড়ি সবসময় হাতে রাখুন।</b><br>এই অ্যাপ ছড়ি বা ৯৯৯-এর বিকল্প নয়।</p>
+  </main>
 
-    <div class="actions">
-      <button id="btn-sos-start" class="pill danger" aria-label="এসওএস — জরুরি যোগাযোগকে মেসেজ তৈরি করুন">SOS — সাহায্য চান</button>
-      <button id="btn-practice" class="pill ghost" aria-label="প্র্যাকটিস: ক্যামেরা ছাড়া সব কথা আর অ্যালার্ম শুনে চিনুন">🔊 প্র্যাকটিস: সব শব্দ শুনুন</button>
+  <!-- ================= চলার পর্দা =================
+       বামে / মাঝে / ডানে ট্যাপ = সেদিকে কী আছে; দুই দ্রুত ট্যাপ = "এটা কী?"; ৩ সেকেন্ড চেপে ধরা = SOS।
+       VoiceOver/TalkBack-এ তিনটি আলাদা বোতাম হিসেবে পড়ে। -->
+  <section id="run-screen" class="run" hidden aria-label="পথযাত্রা চলছে">
+    <div class="caption" id="caption">
+      <svg class="cap-dir" id="cap-dir" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V10M11 22 24 9l13 13" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <p id="last-msg">চলছে</p>
     </div>
+    <pre id="stats" class="stats" aria-hidden="true" hidden></pre>
 
-    <section class="card" aria-labelledby="h-sound">
+    <div id="zones" class="zones">
+      <button class="zone" data-dir="left" aria-label="বামে কী আছে?"><span aria-hidden="true">বামে</span></button>
+      <button class="zone" data-dir="center" aria-label="সামনে কী আছে?"><span aria-hidden="true">সামনে</span></button>
+      <button class="zone" data-dir="right" aria-label="ডানে কী আছে?"><span aria-hidden="true">ডানে</span></button>
+    </div>
+    <svg id="lanes" class="lanes" viewBox="0 0 390 250" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div id="hold-meter" class="hold-meter" aria-hidden="true"><b>SOS</b></div>
+
+    <div class="dock">
+      <div class="chips">
+        <button id="btn-what" class="chip" aria-label="এটা কী? মাঝখানের জিনিসের নাম শুনুন"><span class="lbl">এটা কী?</span></button>
+        <button id="btn-wrong" class="chip" aria-label="ভুল ছিল। শেষ সতর্কতাটা ভুল, লিখে রাখুন"><span class="lbl">ভুল ছিল</span></button>
+        <button id="btn-verbosity-run" class="chip" aria-label="কথার মাত্রা: স্বাভাবিক"><span class="lbl">কথা: স্বাভাবিক</span></button>
+        <button id="btn-debug" class="chip" aria-label="সাহায্যকারীর জন্য: চেনা বস্তুর চারপাশে বাক্স দেখান"><span class="lbl">বাক্স</span></button>
+      </div>
+      <div class="dock-main">
+        <button id="btn-sos" class="dock-btn sos-tile" aria-label="এসওএস। জরুরি যোগাযোগকে মেসেজ তৈরি করুন"><b>SOS</b></button>
+        <button id="btn-ask" class="dock-btn ask" aria-label="মুখে প্রশ্ন করুন। যেমন: সামনে কী আছে?">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+          <span class="lbl">প্রশ্ন করুন</span>
+        </button>
+        <button id="btn-stop" class="dock-btn" aria-label="বন্ধ করুন"><b>বন্ধ</b></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= সেটিংস ================= -->
+  <section id="settings-screen" class="screen" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <header class="screen-head">
+      <button id="btn-settings-close" class="icon-btn" aria-label="ফিরে যান"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1 id="settings-title" tabindex="-1">সেটিংস</h1>
+    </header>
+
+    <section class="group" aria-labelledby="h-sound">
       <h2 id="h-sound">কথা ও শব্দ</h2>
-      <button id="btn-verbosity" class="pill" aria-label="কথার মাত্রা: স্বাভাবিক">কথার মাত্রা: স্বাভাবিক</button>
-      <button id="btn-volume" class="pill" aria-label="ভলিউম: পূর্ণ">ভলিউম: পূর্ণ</button>
-      <p class="hint">বিপদের বিপ আর অ্যালার্ম সবসময় পুরো জোরে বাজে। ফোনের নিজের ভলিউমও উঁচু রাখুন, সাইলেন্ট সুইচ বন্ধ রাখুন।</p>
+      <button id="btn-verbosity" class="row"><span>কথার মাত্রা</span><span class="val"></span></button>
+      <button id="btn-volume" class="row"><span>ভলিউম</span><span class="val"></span></button>
+      <button id="btn-voice" class="row"><span>কণ্ঠ</span><span class="val"></span></button>
+      <button id="btn-practice" class="row" aria-label="প্র্যাকটিস: সব কথা আর অ্যালার্ম শুনে চিনুন"><span>সব শব্দ শুনে চিনুন</span><span class="go" aria-hidden="true">›</span></button>
+      <p class="hint">বিপদের বিপ আর অ্যালার্ম সবসময় পুরো জোরে বাজে। ফোনের ভলিউম উঁচু রাখুন, সাইলেন্ট সুইচ বন্ধ রাখুন।</p>
     </section>
 
-    <section class="card" aria-labelledby="h-safety">
-      <h2 id="h-safety">নিরাপত্তা চেক</h2>
-      <button id="btn-safety" class="pill" aria-label="নিরাপত্তা চেক: বন্ধ">নিরাপত্তা চেক: বন্ধ</button>
-      <p class="hint">চালু থাকলে: ফোন ২ মিনিট একদম স্থির থাকলে জিজ্ঞেস করবে "আপনি কি ঠিক আছেন?"। ৩০ সেকেন্ডে ট্যাপ না পেলে জোরে অ্যালার্ম বাজবে আর SOS পর্দা খুলবে। নিজে থেকে কিছু পাঠাবে না।</p>
-      <p id="safety-status" class="status" role="status"></p>
+    <section class="group" aria-labelledby="h-ask">
+      <h2 id="h-ask">মুখে প্রশ্ন, ইন্টারনেট ছাড়া</h2>
+      <button id="btn-voicepack" class="row"><span>প্রশ্ন শোনার প্যাক</span><span class="val"></span></button>
+      <p id="voicepack-status" class="status" role="status"></p>
+      <p class="hint">একবার Wi-Fi-তে নামিয়ে নিন (প্রায় ৪৩ MB)। এরপর চলার সময় "প্রশ্ন করুন" চেপে বলুন: "সামনে কী আছে?", "বামে কী আছে?", "এটা কী?", "লোকেশন পাঠাও"। আপনার কথা ফোনের বাইরে যায় না।</p>
     </section>
 
-    <section class="card" aria-labelledby="contacts-title">
-      <h2 id="contacts-title">জরুরি যোগাযোগ (SOS) — সর্বোচ্চ ৩ জন</h2>
-      <p class="hint">সাহায্যকারী একবার সেট করে দিন। নম্বর শুধু এই ফোনে থাকে, কোথাও পাঠানো হয় না। প্রথম জনের কাছে SOS মেসেজ যায়। <b>এটি ৯৯৯ নয়।</b>
-চলার সময় পর্দার যেকোনো জায়গায় ৩ সেকেন্ড চেপে ধরলে SOS মেসেজ তৈরি হয়। ব্রাউজার নিজে থেকে SMS পাঠাতে পারে না, তাই Send নিজে চাপতে হবে।</p>
+    <section class="group" aria-labelledby="contacts-title">
+      <h2 id="contacts-title">জরুরি যোগাযোগ</h2>
+      <p class="hint">সর্বোচ্চ ৩ জন। নম্বর শুধু এই ফোনে থাকে। SOS দিলে প্রথম জনের জন্য লোকেশনসহ মেসেজ তৈরি হয়, পাঠাতে Send চাপতে হয়। ব্রাউজার নিজে থেকে SMS বা WhatsApp পাঠাতে পারে না। <b>এটি ৯৯৯ নয়।</b></p>
       <ol id="contact-list" class="contact-list" aria-labelledby="contacts-title"></ol>
-      <p id="contact-full" class="status" hidden>সর্বোচ্চ ৩ জন যোগ করা হয়েছে। নতুন যোগ করতে একজনকে মুছুন বা বদলান।</p>
+      <p id="contact-full" class="status" hidden>৩ জন যোগ করা হয়েছে। নতুন যোগ করতে একজনকে মুছুন বা বদলান।</p>
       <div id="contact-form" class="contact-form">
         <label for="contact-name" class="field-label">নাম (যেমন: মা, ভাই)</label>
         <input id="contact-name" class="field" type="text" autocomplete="off" maxlength="30">
         <label for="contact-number" class="field-label">মোবাইল নম্বর</label>
         <input id="contact-number" class="field" type="tel" inputmode="tel" autocomplete="off" placeholder="যেমন 01712345678">
-        <button id="btn-contact-save" class="pill accent" aria-label="নম্বর যোগ করুন">নম্বর যোগ করুন</button>
+        <button id="btn-contact-save" class="pill accent">নম্বর যোগ করুন</button>
         <button id="btn-contact-cancel" class="pill ghost" hidden aria-label="বদল বাতিল করুন">বদল বাতিল</button>
       </div>
       <p id="contact-status" class="status" role="status"></p>
     </section>
 
-    <section class="card" aria-labelledby="h-wrong">
-      <h2 id="h-wrong">ভুল সতর্কতা ও শেখা</h2>
-      <p class="hint">চলার সময় "ভুল ছিল" চাপলে শেষ কথা, তখন দেখা বস্তু আর জোন এই ফোনেই লেখা থাকে (কোথাও পাঠানো হয় না)।</p>
+    <section class="group" aria-labelledby="h-safety">
+      <h2 id="h-safety">সাড়া না দিলে অ্যালার্ম</h2>
+      <button id="btn-safety" class="row"><span>নিরাপত্তা চেক</span><span class="val"></span></button>
+      <button id="btn-speaker-test" class="row"><span>আশপাশের মানুষ শুনবে?</span><span class="val">পরীক্ষা করুন</span></button>
+      <p id="safety-status" class="status" role="status"></p>
+      <p class="hint">চালু থাকলে: ফোন ২ মিনিট একদম স্থির থাকলে জিজ্ঞেস করে "আপনি কি ঠিক আছেন?"। ৩০ সেকেন্ডে সাড়া না পেলে জোরে অ্যালার্ম বাজে, পর্দা জ্বলে-নেভে আর SOS মেসেজ তৈরি থাকে। নিজে থেকে কিছু পাঠায় না।
+ইয়ারফোন লাগানো থাকলে অ্যালার্ম ফোনের স্পিকারে নেওয়ার চেষ্টা করা হয় (মাইক্রোফোনের অনুমতি লাগে)। সব ফোনে এটা হয় না, তাই ইয়ারফোন লাগিয়ে উপরের পরীক্ষাটা একবার করে দেখুন।</p>
+    </section>
+
+    <section class="group" aria-labelledby="h-wrong">
+      <h2 id="h-wrong">ভুল সতর্কতা</h2>
       <p id="wrong-count" class="status" role="status"></p>
       <div class="row2">
-        <button id="btn-wrong-export" class="pill ghost" aria-label="ভুল সতর্কতার লগ ফাইল হিসেবে নিন">লগ এক্সপোর্ট</button>
+        <button id="btn-wrong-export" class="pill ghost" aria-label="ভুল সতর্কতার লগ ফাইল হিসেবে নিন">লগ ফাইল নিন</button>
         <button id="btn-wrong-clear" class="pill ghost" aria-label="ভুল সতর্কতার লগ মুছে ফেলুন">লগ মুছুন</button>
       </div>
-      <h3>ভুল থেকে শেখা (শুধু এই ফোনে)</h3>
-      <p class="hint">কোনো বস্তুতে বারবার "ভুল ছিল" চাপলে (প্রতি ২ বারে) সেই বস্তুর নিশ্চয়তার সীমা একটু বাড়ে, তাই মডেল কম নিশ্চিত হলে আর বলে না। <b>এটা মডেল ট্রেনিং নয়</b> — মডেল একটুও বদলায় না, অ্যাপ আরও "চেনে" না। নিরাপত্তার জন্য গাড়ি, মোটরসাইকেল, সাইকেল, বাস/ট্রাক আর মানুষের সীমা খুব সামান্যই বাড়ে। বেশি বাড়লে সত্যিকারের বস্তুও বাদ পড়তে পারে — তখন রিসেট করুন।</p>
+      <p class="hint">চলার সময় "ভুল ছিল" চাপলে শেষ কথা আর তখন দেখা বস্তু এই ফোনেই লেখা থাকে। একই বস্তুতে প্রতি ২ বার চাপলে অ্যাপ সেই বস্তুর বেলায় আরও নিশ্চিত হয়ে তবেই বলে। <b>এটা মডেল ট্রেনিং নয়।</b> গাড়ি আর মানুষের বেলায় এই বদল খুব সামান্য, যাতে আসল বিপদ বাদ না পড়ে।</p>
       <ul id="learn-list" class="list"></ul>
-      <button id="btn-learn-reset" class="pill ghost" aria-label="শেখা রিসেট করুন, সব সীমা আগের মতো">শেখা রিসেট</button>
+      <button id="btn-learn-reset" class="pill ghost" aria-label="শেখা রিসেট করুন, সব আগের মতো">সব আগের মতো করুন</button>
     </section>
 
-    <section class="card" aria-labelledby="tips-title">
+    <section class="group" aria-labelledby="tips-title">
       <h2 id="tips-title">জরুরি সাহায্যের টিপস</h2>
-      <button id="btn-tips" class="pill ghost" aria-label="জরুরি টিপস শুনুন">🔊 টিপস শুনুন</button>
+      <button id="btn-tips" class="row"><span>টিপস শুনুন</span><span class="go" aria-hidden="true">›</span></button>
       <ul class="list" aria-labelledby="tips-title">
-        <li><b>iPhone — Emergency SOS:</b> পাশের বোতাম দ্রুত ৫ বার চাপুন (অথবা পাশের বোতাম আর যেকোনো ভলিউম বোতাম একসাথে চেপে ধরুন)। এটি সত্যিই ৯৯৯-এ ফোন করে। আগে চালু রাখুন: Settings → Emergency SOS → "Call with 5 Button Presses"। Health অ্যাপের Medical ID-তে জরুরি যোগাযোগ রাখলে তাঁরাও লোকেশনসহ মেসেজ পান।</li>
-        <li><b>iPhone — Siri:</b> ইংরেজিতে বলুন: "Hey Siri, text Ma, I need help" অথবা "Hey Siri, call Ma"। চালু রাখুন: Settings → Siri → "Listen for Hey Siri"।</li>
-        <li><b>Android — Emergency SOS:</b> Settings → Safety &amp; emergency → Emergency SOS চালু করুন, তারপর পাওয়ার বোতাম দ্রুত ৫ বার চাপুন। ফোনভেদে নাম বা চাপের সংখ্যা আলাদা হতে পারে (Samsung-এ "Send SOS messages")।</li>
-        <li><b>Android — Google Assistant:</b> "Hey Google, call Ma" অথবা "Hey Google, send a message to Ma"। ইংরেজিতে বললে সবচেয়ে নিশ্চিতভাবে কাজ করে।</li>
-        <li>পথযাত্রার নিজের SOS ৯৯৯ নয় — শুধু আপনার জরুরি যোগাযোগকে মেসেজ/ফোন খোলে।</li>
+        <li><b>iPhone, Emergency SOS:</b> পাশের বোতাম দ্রুত ৫ বার চাপুন। এটি সত্যিই ৯৯৯-এ ফোন করে। আগে চালু রাখুন: Settings → Emergency SOS → "Call with 5 Button Presses"।</li>
+        <li><b>iPhone, Siri:</b> ইংরেজিতে বলুন "Hey Siri, call Ma" অথবা "Hey Siri, text Ma, I need help"।</li>
+        <li><b>Android, Emergency SOS:</b> Settings → Safety &amp; emergency → Emergency SOS চালু করুন, তারপর পাওয়ার বোতাম দ্রুত ৫ বার চাপুন। ফোনভেদে নাম আলাদা হতে পারে।</li>
+        <li><b>Android, Google Assistant:</b> "Hey Google, call Ma"।</li>
       </ul>
     </section>
 
-    <section class="card" aria-labelledby="h-install">
+    <section class="group" aria-labelledby="h-knows">
+      <h2 id="h-knows">কী চেনে, কী চেনে না</h2>
+      <ul class="list">
+        <li><b>চেনে:</b> মানুষ, ভিড়, গাড়ি, বাস, ট্রাক, মোটরসাইকেল, সাইকেল, কুকুর, গরু, চেয়ার, বেঞ্চ, টেবিল, খাটের মতো জিনিস। সবসময় ঠিক হয় না।</li>
+        <li><b>এখনো চেনে না:</b> গর্ত, ড্রেন, খোলা ম্যানহোল, দেয়াল, সিঁড়ি, খুঁটি, ঝুলন্ত তার, টাকার নোট। রিকশাকে সাইকেল বা মোটরসাইকেল ভাবতে পারে।</li>
+        <li>তাই অ্যাপ চুপ থাকা মানে পথ নিরাপদ, এমন নয়।</li>
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="h-install">
       <h2 id="h-install">হোম স্ক্রিন ও অফলাইন</h2>
-      <ul class="list">
-        <li><b>iPhone (Safari):</b> নিচের Share বোতাম (চারকোনা থেকে উপরে তীর) → "Add to Home Screen" → Add।</li>
-        <li><b>Android (Chrome):</b> উপরে ডানে ⋮ মেনু → "Add to Home screen" বা "Install app" → Install।</li>
-        <li>একবার পুরো লোড হওয়ার পর ইন্টারনেট ছাড়াও চলে। প্রথমবার Wi-Fi-তে খুলুন (~২০ MB)।</li>
-      </ul>
       <p id="offline-status" class="status" role="status"></p>
-      <h3>ইন্টারনেট ছাড়া চলে (airplane mode-এ পরীক্ষিত, কম্পিউটারের Chrome-এ)</h3>
       <ul class="list">
-        <li>ক্যামেরা, বস্তু চেনা, সব সতর্কতা, বিপদের বিপ ও অ্যালার্ম</li>
-        <li>রেকর্ড করা কণ্ঠ আর যন্ত্রের বাংলা কণ্ঠ (ফোনে বাংলা কণ্ঠ ইনস্টল থাকলে)</li>
-        <li>"এটা কী?", পর্দায় ট্যাপ, ৩ সেকেন্ড চেপে SOS, নিরাপত্তা চেক, প্র্যাকটিস</li>
-        <li>"ভুল ছিল" লগ, শেখা, সেটিংস, জরুরি নম্বর</li>
-      </ul>
-      <h3>যা ইন্টারনেট বা নেটওয়ার্ক চায়</h3>
-      <ul class="list">
-        <li><b>প্রথমবার খোলা:</b> ইন্টারনেট লাগে (~২০ MB)। নতুন সংস্করণ আনতেও লাগে।</li>
-        <li><b>SOS মেসেজ ও ফোন:</b> ইন্টারনেট লাগে না, কিন্তু মোবাইল নেটওয়ার্ক (সিগন্যাল) লাগে।</li>
-        <li><b>লোকেশন (GPS):</b> ইন্টারনেট ছাড়াও চলে, তবে সময় বেশি লাগতে পারে। ৫ সেকেন্ডে না পেলে মেসেজ লোকেশন ছাড়াই তৈরি হয়।</li>
-        <li><b>মেসেজের ম্যাপ লিংক:</b> যিনি মেসেজ পান, লিংক খুলতে তাঁর ইন্টারনেট লাগে।</li>
-      </ul>
-
-    <section class="card" aria-labelledby="h-dev">
-      <h2 id="h-dev">পরীক্ষার জন্য (ডেভেলপার)</h2>
-      <button id="btn-stats" class="pill ghost" aria-label="ডিবাগ লেখা: চালু">debug লেখা: চালু</button>
-      <button id="btn-input" class="pill ghost" aria-label="ইনপুট সাইজ: বড়">ইনপুট সাইজ: বড় (640)</button>
-      <p class="hint"><a href="test.html">ফোন পরীক্ষার পেজ</a> · <a href="seg-test.html">দেয়াল/মেঝে চেনার পরীক্ষা</a></p>
-    </section>
-
-    <section class="card muted-card" aria-labelledby="h-notbuilt">
-      <h2 id="h-notbuilt">এখনো তৈরি হয়নি</h2>
-      <ul class="list">
-        <li>গর্ত, ড্রেন, খোলা ম্যানহোল চেনা — এখনো তৈরি হয়নি (এই মডেল এগুলো চেনে না)</li>
-        <li>দেয়াল ও দরজা চেনা — এখনো তৈরি হয়নি</li>
-        <li>সিঁড়ি ও ধাপ চেনা — এখনো তৈরি হয়নি</li>
-        <li>রিকশা আলাদা করে চেনা — এখনো তৈরি হয়নি</li>
-        <li>টাকার নোট চেনা — এখনো তৈরি হয়নি</li>
-        <li>GPS দিয়ে পথ দেখানো — এখনো তৈরি হয়নি</li>
-        <li>কম আলো সতর্কতা — এখনো তৈরি হয়নি</li>
+        <li><b>iPhone (Safari):</b> নিচের Share বোতাম → "Add to Home Screen" → Add।</li>
+        <li><b>Android (Chrome):</b> উপরে ডানে ⋮ → "Install app" বা "Add to Home screen"।</li>
+        <li>একবার পুরো লোড হলে ক্যামেরা, সতর্কতা, কথা আর প্রশ্নের উত্তর ইন্টারনেট ছাড়াই চলে।</li>
+        <li>SMS আর ফোনে মোবাইল সিগন্যাল লাগে। WhatsApp আর ম্যাপ লিংকে ইন্টারনেট লাগে।</li>
       </ul>
     </section>
-  </main>
 
-  <!-- ================= চলার পর্দা ================= -->
-  <!-- পর্দার যেকোনো জায়গায়: এক ট্যাপ = অবস্থা, দুই দ্রুত ট্যাপ = "এটা কী?", ৩ সেকেন্ড চেপে ধরা = SOS
-       (VoiceOver/TalkBack-এ: দুবার ট্যাপ = অবস্থা; দুবার ট্যাপ করে ধরে রাখা = SOS; "এটা কী?" নিচের বোতামে) -->
-  <button id="btn-status" class="tap-area" hidden aria-label="এখনকার অবস্থা শুনুন। জরুরি হলে ৩ সেকেন্ড চেপে ধরুন, এসওএস মেসেজ তৈরি হবে। দুবার দ্রুত ট্যাপ করলে মাঝখানের বস্তুর নাম"></button>
-
-  <div id="top-bar" class="top-bar" hidden>
-    <p id="last-msg" class="lastmsg">চলছে — পর্দায় ট্যাপ করলে অবস্থা শুনবেন</p>
-    <button id="btn-debug" class="chip" aria-label="ডিবাগ বাক্স দেখান"><span class="lbl">বাক্স</span></button>
-    <button id="btn-stats-run" class="chip" aria-label="ডিবাগ লেখা লুকান"><span class="lbl">debug</span></button>
-  </div>
-  <pre id="stats" class="stats" aria-hidden="true" hidden></pre>
-
-  <nav id="run-screen" class="dock" hidden aria-label="নিয়ন্ত্রণ">
-    <button id="btn-sos" class="round danger" aria-label="এসওএস — জরুরি যোগাযোগকে মেসেজ তৈরি করুন">
-      <span class="ic" aria-hidden="true">SOS</span><span class="lbl">সাহায্য</span>
-    </button>
-    <button id="btn-what" class="round accent" aria-label="এটা কী? ক্যামেরার মাঝখানের বস্তুর নাম শুনুন">
-      <span class="ic" aria-hidden="true">?</span><span class="lbl">এটা কী?</span>
-    </button>
-    <button id="btn-verbosity-run" class="round" aria-label="কথার মাত্রা: স্বাভাবিক">
-      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a4.5 4.5 0 0 1 0 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span><span class="lbl">স্বাভাবিক</span>
-    </button>
-    <button id="btn-wrong" class="round" aria-label="ভুল ছিল — শেষ সতর্কতাটা ভুল, লিখে রাখুন">
-      <span class="ic" aria-hidden="true">✕</span><span class="lbl">ভুল ছিল</span>
-    </button>
-    <button id="btn-stop" class="round stop" aria-label="বন্ধ করুন">
-      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></span><span class="lbl">বন্ধ</span>
-    </button>
-  </nav>
+    <section class="group" aria-labelledby="h-dev">
+      <h2 id="h-dev">পরীক্ষার জন্য</h2>
+      <button id="btn-stats" class="row"><span>debug লেখা</span><span class="val"></span></button>
+      <button id="btn-input" class="row"><span>ক্যামেরার ছবির মাপ</span><span class="val"></span></button>
+      <p class="hint"><a href="test.html">ফোন পরীক্ষার পেজ</a> · <a href="seg-test.html">দেয়াল/মেঝে চেনার পরীক্ষা</a> · <a href="CREDITS.md">ব্যবহৃত খোলা সফটওয়্যার</a></p>
+    </section>
+  </section>
 
   <!-- ================= প্র্যাকটিস ================= -->
   <section id="practice-screen" class="screen" role="dialog" aria-modal="true" aria-labelledby="practice-title" hidden>
-    <h1 id="practice-title">প্র্যাকটিস</h1>
-    <p class="hint">যেকোনো বোতাম চাপলে সেই শব্দ বা কথা শুনবেন। ক্যামেরা চলে না, কিছু সনাক্ত হয় না।</p>
-    <button id="btn-practice-close" class="pill ghost" aria-label="প্র্যাকটিস বন্ধ, ফিরে যান">← ফিরে যান</button>
+    <header class="screen-head">
+      <button id="btn-practice-close" class="icon-btn" aria-label="ফিরে যান"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <h1 id="practice-title">শব্দ চিনুন</h1>
+    </header>
+    <p class="hint">যেকোনো সারি চাপলে সেই শব্দ বা কথা শুনবেন। এখানে ক্যামেরা চলে না, কিছু চেনাও হয় না।</p>
     <div id="practice-list"></div>
-    <button id="btn-practice-close2" class="pill ghost" aria-label="প্র্যাকটিস বন্ধ, ফিরে যান">← ফিরে যান</button>
+    <button id="btn-practice-close2" class="pill ghost" aria-label="ফিরে যান">ফিরে যান</button>
   </section>
 
   <!-- ================= SOS ================= -->
   <section id="sos-screen" class="screen sos-screen" role="dialog" aria-modal="true" aria-labelledby="sos-title" hidden>
+    <div id="alarm-banner" class="alarm-banner" hidden><b>সাহায্য দরকার</b><span>আমি চোখে দেখি না। দয়া করে আমাকে সাহায্য করুন।</span><span lang="en">I am blind. Please help me.</span></div>
     <h1 id="sos-title">SOS</h1>
-    <p class="notice danger-notice">এটি ৯৯৯ নয়। এটি শুধু আপনার জরুরি যোগাযোগকে মেসেজ বা ফোন করে।</p>
+    <p class="notice">এটি ৯৯৯ নয়। শুধু আপনার জরুরি যোগাযোগকে মেসেজ বা ফোন করে।</p>
     <p id="sos-state" class="sos-state" role="status"></p>
     <p id="sos-location" class="status"></p>
-    <button id="btn-alarm-stop" class="pill accent big-pill" hidden aria-label="আমি ঠিক আছি, অ্যালার্ম বন্ধ করুন">আমি ঠিক আছি — অ্যালার্ম বন্ধ</button>
+    <button id="btn-alarm-stop" class="pill accent big-pill" hidden aria-label="আমি ঠিক আছি, অ্যালার্ম বন্ধ করুন">আমি ঠিক আছি</button>
     <a id="sos-sms" class="pill danger big-pill" href="#" hidden>মেসেজ খুলুন</a>
     <div id="sos-calls"></div>
-    <button id="btn-sos-close" class="pill ghost" aria-label="বাতিল, ফিরে যান">বাতিল — ফিরে যান</button>
-    <p class="hint">মেসেজ বা ফোন অ্যাপ খুলবে। নিজে Send বা কল বোতাম না চাপলে কিছু যাবে না।
-ওয়েব অ্যাপ (ব্রাউজার) নিজে থেকে SMS পাঠাতে পারে না — এটা ফোনের নিরাপত্তার নিয়ম। তাই শেষ চাপটা আপনাকেই দিতে হবে।</p>
+    <button id="btn-sos-close" class="pill ghost" aria-label="বাতিল, ফিরে যান">বাতিল</button>
+    <p class="hint">Send বা কল বোতাম নিজে না চাপলে কিছু যাবে না।</p>
   </section>
 
   <script src="vendor/tf.min.js"></script>
   <script src="vendor/coco-ssd.min.js"></script>
   <script src="js/phrases.js"></script>
+  <script src="js/clips.js"></script>
   <script src="js/thresholds.js"></script>
   <script src="js/learn.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/intents.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/lanes.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/ask.js"></script>
+  <script src="js/watch.js"></script>
   <script src="js/sos.js"></script>
   <script src="js/safety.js"></script>
   <script src="js/practice.js"></script>
