@@ -65,6 +65,25 @@ for (const side of ['left', 'right']) {
   }
 }
 
+// যানবাহন দ্রুত কাছে চলে আসছে (ছবিতে বাক্স দ্রুত বড় হচ্ছে)। গাড়িটা চলছে, না আপনি এগোচ্ছেন — ছবি
+// থেকে আলাদা করা যায় না, তাই "কাছে চলে আসছে"। সামনে হলে বিপদ; পাশে হলে শুধু তথ্য।
+for (const [g, info] of Object.entries(GROUPS)) {
+  if (!info.vehicle) continue;
+  PHRASES[`${g}_coming`] = { file: `${g}_coming.mp3`, text: `সামনে ${info.bn} কাছে চলে আসছে, থামুন`, danger: true };
+  for (const side of ['left', 'right']) {
+    PHRASES[`${g}_${side}_coming`] = { file: `${g}_${side}_coming.mp3`, text: `${DIRECTIONS[side]} ${info.bn} কাছে চলে আসছে`, danger: false };
+  }
+}
+
+// প্রশ্নের উত্তর: "বামে কাছে" + "মনে হচ্ছে চেয়ার" — দুটো ক্লিপ পরপর বাজে
+const atId = (dir, zone) => `at_${dir}_${zone}`;
+const ZONE_WORDS = { near: 'কাছে', mid: 'মাঝারি দূরত্বে', far: 'দূরে' };
+for (const dir of ['center', 'left', 'right']) {
+  for (const zone of ['near', 'mid', 'far']) {
+    PHRASES[atId(dir, zone)] = { file: atId(dir, zone) + '.mp3', text: `${DIRECTIONS[dir]} ${ZONE_WORDS[zone]}`, danger: false };
+  }
+}
+
 // "এটা কী?": COCO-SSD-এর ৮০টি বস্তুর বাংলা নাম। মডেলের অনুমান, তাই "মনে হচ্ছে …"।
 const COCO_BN = {
   person: 'মানুষ', bicycle: 'সাইকেল', car: 'গাড়ি', motorcycle: 'মোটরসাইকেল', airplane: 'বিমান',
@@ -91,6 +110,26 @@ for (const [cls, bn] of Object.entries(COCO_BN)) {
 
 // অন্যান্য বাক্য
 Object.assign(PHRASES, {
+  // প্রশ্নের উত্তরে কিছু না পেলে। "পথ পরিষ্কার" বা "নিরাপদ" কখনো নয় — মডেল গর্ত/ড্রেন/দেয়াল চেনে না।
+  none_left:   { file: 'none_left.mp3',   text: 'বামে চেনা কিছু দেখছি না, ছড়ি দিয়ে দেখে নিন', danger: false },
+  none_right:  { file: 'none_right.mp3',  text: 'ডানে চেনা কিছু দেখছি না, ছড়ি দিয়ে দেখে নিন', danger: false },
+  none_center: { file: 'none_center.mp3', text: 'সামনে চেনা কোনো বাধা দেখছি না। তবে গর্ত, ড্রেন বা দেয়াল আমি চিনি না। ছড়ি দিয়ে দেখে ধীরে এগোন।', danger: false },
+  // কণ্ঠে প্রশ্ন
+  ask_fail:    { file: 'ask_fail.mp3',    text: 'বুঝতে পারিনি, আবার বলুন', danger: false },
+  ask_help:    { file: 'ask_help.mp3',    text: 'আপনি বলতে পারেন: সামনে কী আছে, বামে কী আছে, ডানে কী আছে, এটা কী, লোকেশন পাঠাও, অথবা সাহায্য।', danger: false },
+  ask_money:   { file: 'ask_money.mp3',   text: 'টাকার নোট চেনা এখনো তৈরি হয়নি', danger: false },
+  ask_no_mic:  { file: 'ask_no_mic.mp3',  text: 'মাইক্রোফোন চালু হয়নি। পর্দার বামে, মাঝখানে বা ডানে ট্যাপ করলেও উত্তর পাবেন।', danger: false },
+  ask_not_ready: { file: 'ask_not_ready.mp3', text: 'কণ্ঠে প্রশ্ন এখনো চালু করা হয়নি। পর্দার বামে, মাঝখানে বা ডানে ট্যাপ করলেও উত্তর পাবেন।', danger: false },
+  // ক্যামেরা ঠিকমতো দেখছে তো?
+  low_light:   { file: 'low_light.mp3',   text: 'আলো খুব কম, আমি ঠিকমতো দেখতে পাচ্ছি না। ছড়ির ওপর ভরসা রাখুন।', danger: false },
+  cam_covered: { file: 'cam_covered.mp3', text: 'ক্যামেরা ঢাকা পড়েছে মনে হচ্ছে, ফোনটা ঠিক করে ধরুন', danger: false },
+  hold_upright: { file: 'hold_upright.mp3', text: 'ফোনটা সোজা করে সামনের দিকে ধরুন', danger: false },
+  // ব্যবহার শেখানো
+  how_to:      { file: 'how_to.mp3',      text: 'পর্দার বাম দিকে ট্যাপ করলে বামে কী আছে শুনবেন। মাঝখানে ট্যাপ করলে সামনে কী আছে। ডান দিকে ট্যাপ করলে ডানে কী আছে। দুবার দ্রুত ট্যাপ করলে মাঝখানের জিনিসের নাম। আর তিন সেকেন্ড চেপে ধরলে এসওএস বার্তা তৈরি হবে।', danger: false },
+  voice_sample: { file: 'voice_sample.mp3', text: 'আমি এই কণ্ঠে কথা বলব', danger: false },
+  // আশপাশের মানুষের জন্য (নিরাপত্তা চেকের অ্যালার্ম)
+  help_public: { file: 'help_public.mp3', text: 'একটু শুনুন। আমি চোখে দেখি না। আমার সাহায্য দরকার।', danger: false },
+  loc_ready:   { file: 'loc_ready.mp3',   text: 'লোকেশনের বার্তা তৈরি, পাঠাতে সেন্ড চাপুন', danger: false },
   what_unknown: { file: 'what_unknown.mp3', text: 'চিনতে পারছি না', danger: false },
   // সামনে কাছে বাধা (আসবাব/বড় জিনিস) — সাধারণ কথা থামিয়ে বলা হয়
   blocked_ahead: { file: 'blocked_ahead.mp3', text: 'সামনে বাধা, থামুন', danger: false },

@@ -11,7 +11,7 @@ const head="| # | ফাইল নাম | বাক্য | ধরন | রে�
 let md=`# পথযাত্রা AI — রেকর্ড করার বাক্যের তালিকা
 
 মোট ${all.length}টি বাক্য (রেকর্ড হয়েছে ${all.filter(([,p])=>have.has(p.file)).length}টি)। প্রতিটি বাক্য রেকর্ড করে **ঠিক এই ফাইল নামে** \`audio/\` ফোল্ডারে রাখুন।
-কোনো ফাইল না থাকলে অ্যাপ ফোনের যন্ত্রের কণ্ঠে (speechSynthesis) বাক্যটি বলবে।
+সেটিংসে "মানুষের রেকর্ড" বাছলে এই ক্লিপগুলো বাজে; কোনোটা না থাকলে তার জায়গায় AI কণ্ঠের ক্লিপ (\`audio/ai/\`) বাজে।
 
 ## রেকর্ডিং নির্দেশনা
 - ফরম্যাট: MP3 (বা .m4a দিন, MP3 বানিয়ে নেওয়া হবে), মনো।
@@ -36,4 +36,10 @@ ${head}`;
 side.forEach((r,i)=>md+=row(old.length+i+1,r));
 const missing=all.filter(([,p])=>!have.has(p.file));
 fs.writeFileSync("phrases.md",md);
+// js/clips.js: কোন কণ্ঠে কোন ক্লিপ সত্যিই ফোল্ডারে আছে (অ্যাপ আর service worker এটা দেখে, না-থাকা ফাইল চায় না)
+const names=all.map(([,p])=>p.file);
+const ai=new Set(fs.existsSync("audio/ai")?fs.readdirSync("audio/ai"):[]);
+const lst=(s)=>JSON.stringify(names.filter(f=>s.has(f)).sort());
+fs.writeFileSync("js/clips.js",`// tools/gen-phrases.js বানায়, হাতে বদলাবেন না\nconst CLIPS = {\n  ai: ${lst(ai)},\n  recorded: ${lst(have)},\n};\n`);
+console.log("AI কণ্ঠ "+names.filter(f=>ai.has(f)).length+" | মানুষের রেকর্ড "+names.filter(f=>have.has(f)).length);
 console.log(`মোট ${all.length} বাক্য | ক্লিপ আছে ${all.length-missing.length} | ক্লিপ নেই (যন্ত্রের কণ্ঠ) ${missing.length}`);
