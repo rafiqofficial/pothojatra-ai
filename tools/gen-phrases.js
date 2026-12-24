@@ -17,7 +17,7 @@ let md=`# পথযাত্রা AI — রেকর্ড করার বা
 - ফরম্যাট: MP3 (বা .m4a দিন, MP3 বানিয়ে নেওয়া হবে), মনো।
 - শান্ত ঘরে, স্পষ্ট ও একটু দ্রুত গলায় বলুন। রেকর্ড চাপার সাথে সাথেই বলুন — শুরু ও শেষের নীরবতা যত কম তত ভালো।
 - "বিপদ" লেখা বাক্যগুলোর আগে অ্যাপ নিজেই বিপ শব্দ বাজায় — রেকর্ডিংয়ে বিপ দেবেন না।
-- কোনো বাক্যে মিটার বা পায়ের ধাপের সংখ্যা বলবেন না। কোনো আদেশ ("ডানে চাপুন") নেই।
+- কোনো বাক্যে মিটার বা পায়ের ধাপের সংখ্যা বলবেন না।
 - বাক্য বদলাতে চাইলে আগে \`js/phrases.js\` বদলাতে হবে, তারপর এই ফাইল।
 
 > **বাদ দেওয়া হয়েছে:** "সামনের পথ পরিষ্কার" (\`path_clear.mp3\`) আর বলা হয় না — অ্যাপ দেয়াল/দরজা/গর্ত দেখতে পায় না, তাই "পরিষ্কার" বলা বিপজ্জনক। কিছু না পেলে অ্যাপ চুপ থাকে। আগের রেকর্ডিংটি ফোল্ডারে থাকলেও ব্যবহার হয় না।
@@ -40,6 +40,8 @@ fs.writeFileSync("phrases.md",md);
 const names=all.map(([,p])=>p.file);
 const ai=new Set(fs.existsSync("audio/ai")?fs.readdirSync("audio/ai"):[]);
 const lst=(s)=>JSON.stringify(names.filter(f=>s.has(f)).sort());
-fs.writeFileSync("js/clips.js",`// tools/gen-phrases.js বানায়, হাতে বদলাবেন না\nconst CLIPS = {\n  ai: ${lst(ai)},\n  recorded: ${lst(have)},\n};\n`);
+// models/-এ নিজেদের শেখানো কোন মডেল সত্যিই আছে (street, taka); না থাকলে অ্যাপ সেই সুবিধা দেখায় না
+const ours=["street","taka"].filter(m=>fs.existsSync(`models/${m}/model.json`));
+fs.writeFileSync("js/clips.js",`// tools/gen-phrases.js বানায়, হাতে বদলাবেন না\nconst CLIPS = {\n  ai: ${lst(ai)},\n  recorded: ${lst(have)},\n};\nconst OUR_MODELS = ${JSON.stringify(ours)};\n`);
 console.log("AI কণ্ঠ "+names.filter(f=>ai.has(f)).length+" | মানুষের রেকর্ড "+names.filter(f=>have.has(f)).length);
 console.log(`মোট ${all.length} বাক্য | ক্লিপ আছে ${all.length-missing.length} | ক্লিপ নেই (যন্ত্রের কণ্ঠ) ${missing.length}`);

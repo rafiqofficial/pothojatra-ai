@@ -10,7 +10,9 @@ Assistive walking companion for visually impaired users in Bangladesh. Runs in A
 ## Rules
 - Safety-critical warnings work offline. Online features are optional. Never put API keys in browser code.
 - Silence is default. Speak only on change. One message per 3 s. Danger interrupts everything.
-- Distance as zones (কাছে/মাঝারি/দূরে), never exact meters. Never say "step back" or step counts.
+- Distance as zones (কাছে/মাঝারি/দূরে; spoken as "একদম সামনে / একটু সামনে / দূরে"), never exact meters. Never say "step back" or step counts: the camera cannot see behind, so say "থামুন".
+- Directions (`go_*` phrases, `wayAround` in js/engine.js): "একটু বামে/ডানে চাপুন", "মাঝখান দিয়ে সোজা", "সোজা এগোন". Every one includes a cane check. Send people only to a side with no recognised near/mid object; if a footpath is visible, only onto the footpath; otherwise never toward vehicles. No open side: "থামুন… পথ খুঁজুন".
+- No-response check (js/safety.js, on by default): ask → 10 s countdown → alarm. Shaking or walking cancels only the ask stage; the alarm stops only by a tap. Nothing is ever sent by itself.
 - Crowd: 3-5 people -> one short notice; 6+ -> "অনেক ভিড়, থামুন, ধীরে এগোন"; cooldown 10 s.
 - Setting: কথার মাত্রা (কম / স্বাভাবিক / বেশি).
 - SOS: big button, prefilled SMS/tel (user must press send), clearly say it is not 999.
@@ -30,4 +32,4 @@ Assistive walking companion for visually impaired users in Bangladesh. Runs in A
 - Tests: `node --test tests/*.test.js`.
 
 ## Design
-- Idea: the yellow tactile paving of a footpath. Long bars = go on, domes = caution. Asphalt background, cane white and cane red. Anek Bangla for headings and buttons, Noto Sans Bengali for text.
+- Idea "ভোরের ঢাকা" (chosen by the owner): dawn over a Dhaka street, a person with a white cane, tangled wires, a rickshaw, tactile paving. Violet-to-gold sky, plum #3A1033 panels, orange #FF8A4C accent, cane white, red only for danger/SOS. Galada for the title, Hind Siliguri for headings and buttons, Noto Sans Bengali for text. Camera screen: floating buttons at the bottom, no panel behind them.

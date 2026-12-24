@@ -12,10 +12,17 @@ const GROUPS = {
   dog:        { bn: 'কুকুর',        vehicle: false },
   cow:        { bn: 'গরু',          vehicle: false },
   animal:     { bn: 'প্রাণী',        vehicle: false },
-  obstacle:   { bn: 'বাধা',         vehicle: false },
+  obstacle:   { bn: 'বাধা',         vehicle: false, stop: true },
+  // ঢাকার রাস্তার মডেল (js/street.js)। ground: মাটিতে লাগানো, দূরত্ব নিচের প্রান্ত দেখে; stop: সামনে কাছে হলে "থামুন"
+  rickshaw:   { bn: 'রিকশা',        vehicle: true },
+  cng:        { bn: 'সিএনজি',       vehicle: true },
+  van:        { bn: 'ভ্যানগাড়ি',     vehicle: true },
+  pole:       { bn: 'খুঁটি',         vehicle: false, stop: true, ground: true },
+  stairs:     { bn: 'সিঁড়ি',         vehicle: false, stop: true, ground: true },
+  hole:       { bn: 'গর্ত',          vehicle: false, stop: true, ground: true },
 };
 
-// COCO-SSD ক্লাসের নাম → দল। তালিকায় না থাকলে উপেক্ষা করা হয়।
+// মডেলের ক্লাসের নাম → দল। তালিকায় না থাকলে উপেক্ষা করা হয়।
 const CLASS_TO_GROUP = {
   person: 'person',
   car: 'car',
@@ -31,6 +38,9 @@ const CLASS_TO_GROUP = {
   refrigerator: 'obstacle', oven: 'obstacle', microwave: 'obstacle', sink: 'obstacle',
   'potted plant': 'obstacle', suitcase: 'obstacle',
   'fire hydrant': 'obstacle', 'parking meter': 'obstacle',
+  // ঢাকার রাস্তার মডেল
+  rickshaw: 'rickshaw', cng: 'cng', van: 'van', pole: 'pole', pillar: 'pole', stairs: 'stairs', hole: 'hole',
+  stall: 'obstacle', obstacle: 'obstacle', barrier: 'obstacle', bump: 'obstacle',
 };
 
 const ZONES = {
@@ -46,10 +56,10 @@ for (const [g, info] of Object.entries(GROUPS)) {
   const danger = info.vehicle; // কাছে যানবাহন = বিপদ
   PHRASES[`${g}_near`] = {
     file: `${g}_near.mp3`,
-    text: danger ? `সামনে কাছে ${info.bn}, থামুন` : `সামনে কাছে ${info.bn}`,
+    text: danger || (info.stop && g !== 'obstacle') ? `একদম সামনে ${info.bn}, থামুন` : `একদম সামনে ${info.bn}`,
     danger,
   };
-  PHRASES[`${g}_mid`] = { file: `${g}_mid.mp3`, text: `সামনে মাঝারি দূরত্বে ${info.bn}`, danger: false };
+  PHRASES[`${g}_mid`] = { file: `${g}_mid.mp3`, text: `একটু সামনে ${info.bn}`, danger: false };
   PHRASES[`${g}_far`] = { file: `${g}_far.mp3`, text: `সামনে দূরে ${info.bn}`, danger: false };
 }
 
@@ -58,10 +68,11 @@ for (const [g, info] of Object.entries(GROUPS)) {
 // বাম/ডান শুধু তথ্য: কখনো বিপদ নয়, "থামুন" নেই, কোনো আদেশ নেই।
 // বাম/ডানে "দূরে" বলা হয় না (হাঁটার জন্য দরকারি নয়), তাই সেই বাক্য নেই।
 const DIRECTIONS = { center: 'সামনে', left: 'বামে', right: 'ডানে' };
+const SIDE_NEAR = { left: 'বাম পাশেই', right: 'ডান পাশেই' };
 for (const side of ['left', 'right']) {
   for (const [g, info] of Object.entries(GROUPS)) {
-    PHRASES[`${g}_${side}_near`] = { file: `${g}_${side}_near.mp3`, text: `${DIRECTIONS[side]} কাছে ${info.bn}`, danger: false };
-    PHRASES[`${g}_${side}_mid`] = { file: `${g}_${side}_mid.mp3`, text: `${DIRECTIONS[side]} মাঝারি দূরত্বে ${info.bn}`, danger: false };
+    PHRASES[`${g}_${side}_near`] = { file: `${g}_${side}_near.mp3`, text: `${SIDE_NEAR[side]} ${info.bn}`, danger: false };
+    PHRASES[`${g}_${side}_mid`] = { file: `${g}_${side}_mid.mp3`, text: `${DIRECTIONS[side]} একটু সামনে ${info.bn}`, danger: false };
   }
 }
 
@@ -77,10 +88,15 @@ for (const [g, info] of Object.entries(GROUPS)) {
 
 // প্রশ্নের উত্তর: "বামে কাছে" + "মনে হচ্ছে চেয়ার" — দুটো ক্লিপ পরপর বাজে
 const atId = (dir, zone) => `at_${dir}_${zone}`;
-const ZONE_WORDS = { near: 'কাছে', mid: 'মাঝারি দূরত্বে', far: 'দূরে' };
+// মুখের ভাষায়: কাছে = "একদম সামনে / বাম পাশেই", মাঝারি = "একটু সামনে", দূরে = "দূরে"। মিটার কখনো নয়।
+const AT_TEXT = {
+  center: { near: 'একদম সামনে', mid: 'একটু সামনে', far: 'সামনে দূরে' },
+  left: { near: 'বাম পাশেই', mid: 'বামে একটু সামনে', far: 'বামে দূরে' },
+  right: { near: 'ডান পাশেই', mid: 'ডানে একটু সামনে', far: 'ডানে দূরে' },
+};
 for (const dir of ['center', 'left', 'right']) {
   for (const zone of ['near', 'mid', 'far']) {
-    PHRASES[atId(dir, zone)] = { file: atId(dir, zone) + '.mp3', text: `${DIRECTIONS[dir]} ${ZONE_WORDS[zone]}`, danger: false };
+    PHRASES[atId(dir, zone)] = { file: atId(dir, zone) + '.mp3', text: AT_TEXT[dir][zone], danger: false };
   }
 }
 
@@ -103,21 +119,56 @@ const COCO_BN = {
   sink: 'বেসিন', refrigerator: 'ফ্রিজ', book: 'বই', clock: 'ঘড়ি', vase: 'ফুলদানি', scissors: 'কাঁচি',
   'teddy bear': 'পুতুল', 'hair drier': 'হেয়ার ড্রায়ার', toothbrush: 'টুথব্রাশ',
 };
+// ঢাকার রাস্তার মডেলের বাড়তি নাম
+Object.assign(COCO_BN, {
+  rickshaw: 'রিকশা', cng: 'সিএনজি', van: 'ভ্যানগাড়ি', pole: 'খুঁটি', pillar: 'পিলার', stairs: 'সিঁড়ি', hole: 'গর্ত',
+  stall: 'রাস্তার দোকান', obstacle: 'কোনো বাধা', barrier: 'বেড়া বা রেলিং', bump: 'উঁচু ধাপ', footpath: 'ফুটপাত',
+});
 const whatId = (cls) => 'what_' + cls.replace(/ /g, '_');
 for (const [cls, bn] of Object.entries(COCO_BN)) {
   PHRASES[whatId(cls)] = { file: whatId(cls) + '.mp3', text: `মনে হচ্ছে ${bn}`, danger: false };
 }
+
+// গর্ত: মডেল নিশ্চিত নয়, তাই ছড়ি দিয়ে দেখতে বলা
+if (GROUPS.hole) {
+  PHRASES.hole_near.text = 'একদম সামনে গর্ত মনে হচ্ছে, থামুন, ছড়ি দিয়ে দেখুন';
+  PHRASES.hole_mid.text = 'সামনে গর্ত মনে হচ্ছে, থামুন, ছড়ি দিয়ে দেখুন';
+}
+
+// টাকার নোট
+const NOTE_BN = { 2: 'দুই', 5: 'পাঁচ', 10: 'দশ', 20: 'বিশ', 50: 'পঞ্চাশ', 100: 'একশ', 200: 'দুইশ', 500: 'পাঁচশ', 1000: 'এক হাজার' };
+for (const [n, bn] of Object.entries(NOTE_BN)) {
+  PHRASES['note_' + n] = { file: `note_${n}.mp3`, text: `মনে হচ্ছে ${bn} টাকার নোট`, danger: false };
+}
+
+// কোন দিকে যাবেন। শুধু যা চেনা গেছে তার ওপর ভর করে, তাই প্রতিবার ছড়ি দিয়ে দেখতে বলা হয়।
+// "নিরাপদ" বা "পিছিয়ে যান" কখনো নয়: ক্যামেরা পেছনে দেখে না, আর সব গর্ত চেনে না।
+Object.assign(PHRASES, {
+  go_left:   { file: 'go_left.mp3',   text: 'ছড়ি দিয়ে দেখে একটু বামে চাপুন', danger: false },
+  go_right:  { file: 'go_right.mp3',  text: 'ছড়ি দিয়ে দেখে একটু ডানে চাপুন', danger: false },
+  go_middle: { file: 'go_middle.mp3', text: 'ছড়ি দিয়ে দেখে মাঝখান দিয়ে সোজা হাঁটুন', danger: false },
+  go_ahead:  { file: 'go_ahead.mp3',  text: 'সামনে চেনা বাধা নেই, ছড়ি দিয়ে দেখে সোজা এগোন', danger: false },
+  go_search: { file: 'go_search.mp3', text: 'থামুন। আশপাশেও বাধা, ছড়ি দিয়ে পথ খুঁজুন', danger: false },
+});
 
 // অন্যান্য বাক্য
 Object.assign(PHRASES, {
   // প্রশ্নের উত্তরে কিছু না পেলে। "পথ পরিষ্কার" বা "নিরাপদ" কখনো নয় — মডেল গর্ত/ড্রেন/দেয়াল চেনে না।
   none_left:   { file: 'none_left.mp3',   text: 'বামে চেনা কিছু দেখছি না, ছড়ি দিয়ে দেখে নিন', danger: false },
   none_right:  { file: 'none_right.mp3',  text: 'ডানে চেনা কিছু দেখছি না, ছড়ি দিয়ে দেখে নিন', danger: false },
-  none_center: { file: 'none_center.mp3', text: 'সামনে চেনা কোনো বাধা দেখছি না। তবে গর্ত, ড্রেন বা দেয়াল আমি চিনি না। ছড়ি দিয়ে দেখে ধীরে এগোন।', danger: false },
+  none_center: { file: 'none_center.mp3', text: 'সামনে চেনা কোনো বাধা দেখছি না। তবে সব গর্ত, ড্রেন বা দেয়াল আমি চিনতে পারি না। ছড়ি দিয়ে দেখে ধীরে এগোন।', danger: false },
   // কণ্ঠে প্রশ্ন
   ask_fail:    { file: 'ask_fail.mp3',    text: 'বুঝতে পারিনি, আবার বলুন', danger: false },
   ask_help:    { file: 'ask_help.mp3',    text: 'আপনি বলতে পারেন: সামনে কী আছে, বামে কী আছে, ডানে কী আছে, এটা কী, লোকেশন পাঠাও, অথবা সাহায্য।', danger: false },
-  ask_money:   { file: 'ask_money.mp3',   text: 'টাকার নোট চেনা এখনো তৈরি হয়নি', danger: false },
+  // টাকার নোট
+  money_wait:  { file: 'money_wait.mp3',  text: 'নোটটা মেলে ক্যামেরার সামনে ধরুন', danger: false },
+  note_unknown: { file: 'note_unknown.mp3', text: 'নোটটা বুঝতে পারছি না। একটু দূরে ধরে আবার জিজ্ঞেস করুন।', danger: false },
+  note_many:   { file: 'note_many.mp3',   text: 'একাধিক নোট দেখছি, একটা একটা করে ধরুন', danger: false },
+  // ফুটপাত কোথায়? (তথ্য; "নিরাপদ" নয়)
+  footpath_left:   { file: 'footpath_left.mp3',   text: 'ফুটপাত বামে মনে হচ্ছে', danger: false },
+  footpath_center: { file: 'footpath_center.mp3', text: 'ফুটপাত সামনে মনে হচ্ছে', danger: false },
+  footpath_right:  { file: 'footpath_right.mp3',  text: 'ফুটপাত ডানে মনে হচ্ছে', danger: false },
+  footpath_none:   { file: 'footpath_none.mp3',   text: 'ফুটপাত দেখতে পাচ্ছি না', danger: false },
   ask_no_mic:  { file: 'ask_no_mic.mp3',  text: 'মাইক্রোফোন চালু হয়নি। পর্দার বামে, মাঝখানে বা ডানে ট্যাপ করলেও উত্তর পাবেন।', danger: false },
   ask_not_ready: { file: 'ask_not_ready.mp3', text: 'কণ্ঠে প্রশ্ন এখনো চালু করা হয়নি। পর্দার বামে, মাঝখানে বা ডানে ট্যাপ করলেও উত্তর পাবেন।', danger: false },
   // ক্যামেরা ঠিকমতো দেখছে তো?
@@ -145,7 +196,8 @@ Object.assign(PHRASES, {
   sos_ready:      { file: 'sos_ready.mp3',      text: 'বার্তা তৈরি, পাঠাতে নিচের ডানে Send চাপুন। এটি ৯৯৯ নয়।', danger: false },
   sos_no_contact: { file: 'sos_no_contact.mp3', text: 'জরুরি নম্বর সেট করা নেই, কাউকে দিয়ে সেটিংসে নম্বর যোগ করান', danger: false },
   // নিরাপত্তা চেক ও টিপস
-  safety_ask:   { file: 'safety_ask.mp3',   text: 'আপনি কি ঠিক আছেন? ঠিক থাকলে স্ক্রিনে ট্যাপ করুন', danger: false },
+  safety_ask:   { file: 'safety_ask.mp3',   text: 'আপনি কি ঠিক আছেন? ঠিক থাকলে ফোনটা একটু নাড়ুন, অথবা পর্দায় ট্যাপ করুন', danger: false },
+  safety_count: { file: 'safety_count.mp3', text: 'সাড়া পাচ্ছি না। একটু পরেই জোরে অ্যালার্ম বাজবে।', danger: false },
   help_needed:  { file: 'help_needed.mp3',  text: 'সাহায্য দরকার', danger: false },
   safety_ok:    { file: 'safety_ok.mp3',    text: 'ঠিক আছে, অ্যাপ আবার চলছে', danger: false },
   tips_emergency: { file: 'tips_emergency.mp3', text: 'জরুরি সাহায্যের টিপস। আইফোনে: পাশের বোতাম দ্রুত পাঁচবার চাপলে ইমার্জেন্সি এসওএস, এটি ৯৯৯-এ ফোন করে। আগে সেটিংসে ইমার্জেন্সি এসওএস-এ কল উইথ ফাইভ বাটন প্রেসেস চালু রাখুন। সিরিকে ইংরেজিতে বলুন: হেই সিরি, টেক্সট মা, আই নিড হেল্প। অ্যান্ড্রয়েডে: সেটিংসে সেফটি অ্যান্ড ইমার্জেন্সি থেকে ইমার্জেন্সি এসওএস চালু রাখুন, তারপর পাওয়ার বোতাম দ্রুত পাঁচবার চাপুন। গুগল অ্যাসিস্ট্যান্টকে বলুন: হেই গুগল, কল মা, অথবা হেই গুগল, সেন্ড আ মেসেজ টু মা। এই অ্যাপের এসওএস ৯৯৯ নয়।', danger: false },

@@ -152,7 +152,8 @@ const Ask = (() => {
   const ACTIONS = {
     sos: () => openSos(null),
     location: () => openSos(null, { calm: true }),
-    money: () => answer('ask_money'),
+    money: () => (OUR_MODELS.includes('taka') ? Money.ask() : Sound.say('ask_fail')),
+    footpath: () => answerFootpath(),
     left: () => answerDir('left'),
     right: () => answerDir('right'),
     center: () => answerDir('center'),

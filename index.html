@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#16191E">
+  <meta name="theme-color" content="#4B1F5C">
   <title>পথযাত্রা AI</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,42 +13,81 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="পথযাত্রা">
   <meta name="description" content="দৃষ্টি প্রতিবন্ধী মানুষের হাঁটার সহকারী। সাদা ছড়ির বিকল্প নয়।">
-  <link rel="preload" href="fonts/anek-bangla-bengali.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/hind-siliguri-bengali-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <video id="video" playsinline muted autoplay aria-hidden="true"></video>
   <canvas id="overlay" aria-hidden="true" hidden></canvas>
 
-  <!-- ================= শুরুর পর্দা =================
-       ভাবনা: ফুটপাতের হলুদ ট্যাকটাইল টাইল। লম্বা দাগ = এগোন (শুরু), গোল দানা = সাবধান (SOS)। -->
+  <!-- ================= শুরুর পর্দা ================= -->
   <main id="start-screen" class="home">
     <header class="home-head">
       <div>
         <h1>পথযাত্রা</h1>
-        <p class="tagline">ক্যামেরা দেখে, কথা বলে পথ চেনায়</p>
+        <p class="tagline">ক্যামেরা দেখে, কানে কানে পথ বলে</p>
       </div>
       <button id="btn-settings" class="icon-btn" aria-label="সেটিংস খুলুন">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="15" cy="7" r="2.6" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="9" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
       </button>
     </header>
-
-    <button id="btn-start" class="start-tile" disabled aria-label="শুরু করুন। ক্যামেরা চালু হবে।" aria-describedby="load-status">
-      <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <svg class="cane" viewBox="0 0 200 420" aria-hidden="true">
-        <g class="cane-swing">
-          <path d="M100 -140V330" stroke="#0F1114" stroke-opacity=".22" stroke-width="20" stroke-linecap="round" transform="translate(9 8)"/>
-          <path d="M100 -140V262" stroke="#fff" stroke-width="16"/>
-          <path d="M100 262V330" stroke="#D42A20" stroke-width="16"/>
-          <circle cx="100" cy="338" r="15" fill="#fff"/>
+    <div class="scene" aria-hidden="true">
+      <!-- ভোরের ঢাকা: সাদা ছড়ি হাতে একজন মানুষ, জট পাকানো তার, রিকশা, ফুটপাতের ট্যাকটাইল পথ। ছড়ির ডগা থেকে শব্দের ঢেউ = অ্যাপের কাজ -->
+      <svg viewBox="0 190 390 430" preserveAspectRatio="xMidYMax meet">
+        <defs>
+          <radialGradient id="s-glow"><stop offset="0" stop-color="#FFF4D2"/><stop offset=".35" stop-color="#FFDF9E" stop-opacity=".75"/><stop offset="1" stop-color="#FFB072" stop-opacity="0"/></radialGradient>
+          <linearGradient id="s-far" x2="0" y2="1"><stop offset="0" stop-color="#F58B6C"/><stop offset="1" stop-color="#FFC08A"/></linearGradient>
+          <linearGradient id="s-mid" x2="0" y2="1"><stop offset="0" stop-color="#C64F6B"/><stop offset="1" stop-color="#EE8468"/></linearGradient>
+          <linearGradient id="s-near" x2="0" y2="1"><stop offset="0" stop-color="#7D2C5E"/><stop offset="1" stop-color="#B34768"/></linearGradient>
+          <linearGradient id="s-road" x2="0" y2="1"><stop offset="0" stop-color="#F09263"/><stop offset=".35" stop-color="#B94A66"/><stop offset="1" stop-color="#6E2456"/></linearGradient>
+          <linearGradient id="s-path" x2="0" y2="1"><stop offset="0" stop-color="#8E3463"/><stop offset=".45" stop-color="#5E1D4E"/><stop offset="1" stop-color="#3A1033"/></linearGradient>
+          <linearGradient id="pj" x2="1" y2="0"><stop offset="0" stop-color="#D9A2A0"/><stop offset=".5" stop-color="#FBE6DA"/><stop offset="1" stop-color="#FFF8EC"/></linearGradient>
+          <linearGradient id="s-hood" x2="1" y2="1"><stop offset="0" stop-color="#2FA394"/><stop offset="1" stop-color="#166A6E"/></linearGradient>
+        </defs>
+        <circle cx="272" cy="396" r="230" fill="url(#s-glow)"/><circle cx="272" cy="396" r="58" fill="#FFF9E6"/>
+        <g fill="none" stroke="#5B2350" stroke-width="2.4" stroke-linecap="round"><path d="M58 236q7-8 12 0q6-8 13-1M92 254q5-6 9 0q5-6 10-1M34 262q4-5 7 0q4-5 8-1"/></g>
+        <path fill="url(#s-far)" d="M-500 500V400h60v-26h50v40h44v-60h60v36h52v-52h50v40h46v-20h38v-24h30v18l6-2V352q1-9 4-13q3 4 4 13v24h8q0-22 22-34q22 12 22 34h8V352q1-9 4-13q3 4 4 13v40h34v-30h40v46h30v-28h44v36h52v-44h40v20h50v-46h60v66h44v-34h70v50h60v72z"/>
+        <path fill="url(#s-mid)" d="M-500 502V430h70v-40h60v50h66v-34h54v44h50v-60h52v30h20v-42h9v-9h16v9h31v60h22v-24h34v44h62v26h46v-40h28v-46h10v-8h18v8h26v58h36v-26h60v44h70v-60h70v52h80v46z"/>
+        <path fill="#FFD892" d="M-24 421h6v9h-6zM-24 438h6v9h-6zM-24 455h6v9h-6zM-11 404h6v9h-6zM-11 438h6v9h-6zM-11 455h6v9h-6zM2 404h6v9h-6zM2 421h6v9h-6zM2 455h6v9h-6zM330 425h6v9h-6zM330 442h6v9h-6zM343 408h6v9h-6zM343 442h6v9h-6zM343 459h6v9h-6zM356 408h6v9h-6zM356 425h6v9h-6zM356 459h6v9h-6zM369 425h6v9h-6zM369 442h6v9h-6z"/>
+        <path fill="url(#s-near)" d="M-500 504V452h84v24h70v-44h64v40h90v-24h54v24h60v-40h12v-10h18v10h26v34h40v26h84v8zM398 504v-60h30v-12h22v12h40v24h90v-30h70v66z"/>
+        <path fill="#FFE2A6" opacity=".55" d="M-600 478H990v26H-600z"/>
+        <!-- নারকেল গাছ -->
+        <g stroke="#3A1033" fill="none" stroke-linecap="round"><path stroke-width="6" d="M22 506Q30 440 18 372"/><g stroke-width="5"><path d="M18 372q-26-16-48 6M18 372q-20-30-44-24M18 372q-2-30-22-44M18 372q14-28 38-28M18 372q26-16 46 4M18 372q20 0 34 26M18 372q-22 4-32 28"/></g></g>
+        <!-- খুঁটি আর জট পাকানো তার -->
+        <g stroke="#3A1033" fill="none" stroke-linecap="round"><path stroke-width="8" d="M346 226V506"/><path stroke-width="5" d="M318 246h58M324 262h46"/>
+          <g stroke-width="1.8"><path d="M-200 236Q80 320 320 246M-200 250Q90 338 330 246M-200 258Q90 330 336 262M-200 284Q110 344 346 262M-200 270Q110 352 326 262M322 246Q420 292 640 244M362 246Q440 282 640 252M340 262Q440 316 640 268M334 262Q356 300 350 326M342 262Q322 290 348 312M352 262q22 26 4 56"/></g></g>
+        <rect x="354" y="258" width="22" height="32" rx="4" fill="#3A1033"/><path d="M356 260h5v28h-5z" fill="#A34A6E"/>
+        <g fill="#2A0A26"><path d="M150 296q7-6 14 1l8-1l-7 5q-4 7-15 4l-9 5z"/><path d="M172 298q6-5 12 1l7-1l-6 4q-4 6-13 4l-8 4z"/></g>
+        <path fill="url(#s-road)" d="M-600 500H990V760H-600z"/><path fill="#FFD48F" opacity=".5" d="M246 500h54l34 60h-118z"/>
+        <g transform="translate(27 16) scale(.86)">
+          <!-- রিকশা -->
+          <g transform="translate(8 474) scale(1.08)"><path d="M4 98q70-12 160 0q-70 10-160 0z" fill="#4A1745" opacity=".45"/><path d="M8 36Q8-14 62-12L74 36z" fill="url(#s-hood)"/><path d="M8 36Q8-14 62-12l-5 9Q22-4 20 36z" fill="#FFC45C"/><path d="M30 36Q32 8 58 4M46 36Q48 16 64 12" stroke="#FFC45C" stroke-width="2.5" fill="none"/><path d="M4 36h74l-4 26H14z" fill="#D8324A"/><path d="M10 44h64" stroke="#FFC45C" stroke-width="4" stroke-dasharray="4 5"/><path d="M76 56L112 42L130 74M112 42l-7-16h18M96 48l-4-14h-10" stroke="#3A1033" stroke-width="4.5" fill="none" stroke-linecap="round"/><g fill="none" stroke="#3A1033" stroke-width="4.5"><circle cx="34" cy="74" r="22"/><circle cx="130" cy="76" r="20"/></g><path d="M34 52v44M12 74h44M18 58l32 32M50 58L18 90M130 56v40M110 76h40M116 62l28 28M144 62l-28 28" stroke="#3A1033" stroke-width="1.3"/></g>
+          <!-- ফুটপাত আর ট্যাকটাইল পথ -->
+          <path d="M-800 790L1200 520V1100H-800z" fill="url(#s-path)"/><path d="M-800 790L1200 520v8L-800 801z" fill="#FFB07A"/>
+          <g transform="translate(200 700) rotate(-7.7)"><path d="M-900 -13H1100V13H-900z" fill="#D98A4A"/><g stroke="#FFD089" stroke-width="5" stroke-linecap="round"><path d="M-300 -9v18"/><path d="M-287 -9v18"/><path d="M-274 -9v18"/><path d="M-261 -9v18"/><path d="M-248 -9v18"/><path d="M-235 -9v18"/><path d="M-222 -9v18"/><path d="M-209 -9v18"/><path d="M-196 -9v18"/><path d="M-183 -9v18"/><path d="M-170 -9v18"/><path d="M-157 -9v18"/><path d="M-144 -9v18"/><path d="M-131 -9v18"/><path d="M-118 -9v18"/><path d="M-105 -9v18"/><path d="M-92 -9v18"/><path d="M-79 -9v18"/><path d="M-66 -9v18"/><path d="M-53 -9v18"/><path d="M-40 -9v18"/><path d="M-27 -9v18"/><path d="M-14 -9v18"/><path d="M-1 -9v18"/><path d="M12 -9v18"/><path d="M25 -9v18"/><path d="M38 -9v18"/><path d="M51 -9v18"/><path d="M64 -9v18"/><path d="M77 -9v18"/><path d="M90 -9v18"/><path d="M103 -9v18"/><path d="M116 -9v18"/><path d="M129 -9v18"/><path d="M142 -9v18"/><path d="M155 -9v18"/><path d="M168 -9v18"/><path d="M181 -9v18"/><path d="M194 -9v18"/><path d="M207 -9v18"/><path d="M220 -9v18"/><path d="M233 -9v18"/><path d="M246 -9v18"/><path d="M259 -9v18"/><path d="M272 -9v18"/><path d="M285 -9v18"/><path d="M298 -9v18"/><path d="M311 -9v18"/><path d="M324 -9v18"/><path d="M337 -9v18"/><path d="M350 -9v18"/><path d="M363 -9v18"/><path d="M376 -9v18"/><path d="M389 -9v18"/><path d="M402 -9v18"/><path d="M415 -9v18"/><path d="M428 -9v18"/><path d="M441 -9v18"/><path d="M454 -9v18"/><path d="M467 -9v18"/><path d="M480 -9v18"/><path d="M493 -9v18"/><path d="M506 -9v18"/><path d="M519 -9v18"/><path d="M532 -9v18"/><path d="M545 -9v18"/><path d="M558 -9v18"/><path d="M571 -9v18"/><path d="M584 -9v18"/><path d="M597 -9v18"/></g></g>
+          <path d="M96 676Q0 712 -150 716Q-60 740 60 716Q190 700 262 690L240 676z" fill="#2A0A26" opacity=".5"/>
+          <g class="rings" fill="none" stroke="#fff"><ellipse cx="326" cy="676" rx="20" ry="7" stroke-width="5"/><ellipse cx="326" cy="676" rx="46" ry="16" stroke-width="4" opacity=".8"/><ellipse cx="326" cy="676" rx="78" ry="27" stroke-width="3" opacity=".5"/></g>
+          <g transform="translate(-10 26)">
+<path d="M152 520Q146 572 128 600Q112 628 92 642L106 656Q138 640 156 610Q176 576 186 532z" fill="#4a1640"/><path d="M84 640Q92 634 104 646L110 660Q96 668 82 658Q74 648 84 640z" fill="#2a0a26"/>
+<path d="M164 520Q190 562 200 596Q206 624 204 648L224 650Q230 616 222 584Q212 548 206 516z" fill="#3a1033"/><path d="M202 644h24q22 6 30 18q0 6-6 6h-48z" fill="#2a0a26"/>
+<path d="M150 372Q134 384 126 430Q122 456 132 486L146 482Q142 452 148 430z" fill="#d69c90"/><path d="M131 482q10-6 16 0q4 14-4 22q-12-2-12-22z" fill="#7a3f2b"/>
+<path d="M150 366Q172 352 200 364Q214 380 214 430Q218 492 224 548Q180 562 140 546Q146 480 142 430Q140 384 150 366z" fill="url(#pj)"/><path d="M206 372Q216 392 215 430Q218 492 224 548l-10 3Q208 480 206 430z" fill="#fffdf6"/>
+<path d="M176 340h22l4 26q-14 12-30 0z" fill="#7a3f2b"/><path d="M166 306Q164 276 192 272Q220 274 220 304Q222 312 226 320Q226 325 219 326Q219 344 204 348Q178 350 170 330z" fill="#8f4d34"/><path d="M163 318Q154 272 186 262Q216 256 224 284Q212 292 194 290Q184 298 184 314Q176 312 178 324Q170 330 163 318z" fill="#2a0a26"/>
+<path d="M198 300L225 298Q226 314 214 316Q202 316 198 300z" fill="#160414"/><path d="M198 302L180 306" stroke="#160414" stroke-width="4" /><circle cx="182" cy="322" r="5" fill="#fff"/><path d="M182 326Q184 356 192 372" stroke="#fff" stroke-width="2.4" fill="none" />
+<path d="M196 380Q214 384 218 406Q224 436 252 446L250 462Q212 462 200 430Q190 400 196 380z" fill="#fff3e6"/><path d="M200 430Q212 462 250 462l1-7Q218 452 207 426z" fill="#e8b7a8"/><path d="M249 444q14-3 20 6q0 14-14 14l-8-3z" fill="#8f4d34"/>
+<path d="M250 436L336 648" stroke="#fff" stroke-width="8" stroke-linecap="round" /><path d="M311 586L330 633" stroke="#e5311d" stroke-width="8" /><path d="M246 426L262 466" stroke="#2a0a26" stroke-width="10" stroke-linecap="round" />
+</g>
         </g>
       </svg>
-      <span class="start-text"><b>শুরু করুন</b><small id="load-status" role="status">প্রস্তুত হচ্ছে…</small></span>
+    </div>
+
+    <button id="btn-start" class="start" disabled aria-label="হাঁটা শুরু করুন। ক্যামেরা চালু হবে।" aria-describedby="load-status">
+      <b>হাঁটা শুরু করুন</b><small id="load-status" role="status">প্রস্তুত হচ্ছে…</small>
     </button>
 
     <div class="home-row">
       <button id="btn-sos-start" class="tile sos-tile" aria-label="এসওএস। জরুরি যোগাযোগকে মেসেজ তৈরি করুন">
-        <b>SOS</b><span>সাহায্য চান</span>
+        <b>SOS</b><span>সাহায্য</span>
       </button>
       <button id="btn-howto" class="tile" aria-label="কীভাবে চালাবেন, শুনুন">
         <b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></b><span>নিয়ম শুনুন</span>
@@ -60,10 +99,18 @@
   <!-- ================= চলার পর্দা =================
        বামে / মাঝে / ডানে ট্যাপ = সেদিকে কী আছে; দুই দ্রুত ট্যাপ = "এটা কী?"; ৩ সেকেন্ড চেপে ধরা = SOS।
        VoiceOver/TalkBack-এ তিনটি আলাদা বোতাম হিসেবে পড়ে। -->
+  <!-- অনেকক্ষণ নড়াচড়া না থাকলে (js/safety.js)। যেকোনো ট্যাপ = "ঠিক আছি" -->
+  <section id="check" class="check" hidden role="alertdialog" aria-labelledby="check-q">
+    <h2 id="check-q">আপনি কি ঠিক আছেন?</h2>
+    <div class="check-dial" aria-hidden="true"><svg viewBox="0 0 200 200"><circle class="t" cx="100" cy="100" r="88"/><circle class="v" cx="100" cy="100" r="88" pathLength="1"/></svg><b id="check-num">৩০</b></div>
+    <p>ফোন নাড়ুন বা ট্যাপ করুন। সাড়া না পেলে জোরে অ্যালার্ম বাজবে।</p>
+    <button id="check-ok" class="check-ok">আমি ঠিক আছি</button>
+  </section>
+
   <section id="run-screen" class="run" hidden aria-label="পথযাত্রা চলছে">
     <div class="caption" id="caption">
-      <svg class="cap-dir" id="cap-dir" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V10M11 22 24 9l13 13" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <p id="last-msg">চলছে</p>
+      <svg class="cap-dir" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V10M11 22 24 9l13 13" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><p id="last-why"></p><p id="last-msg">চলছে</p></div>
     </div>
     <pre id="stats" class="stats" aria-hidden="true" hidden></pre>
 
@@ -75,12 +122,17 @@
     <svg id="lanes" class="lanes" viewBox="0 0 390 250" preserveAspectRatio="none" aria-hidden="true"></svg>
     <div id="hold-meter" class="hold-meter" aria-hidden="true"><b>SOS</b></div>
 
+    <!-- কোন দিকে চাপবেন: কথা বলার সময় ক্যামেরার উপর বড় তীর -->
+    <svg id="go-arrow" class="go-arrow" viewBox="0 0 300 260" aria-hidden="true">
+      <path class="g-left" d="M176 260Q180 130 96 34M50 86L88 22L156 50"/><path class="g-right" d="M124 260Q120 130 204 34M250 86L212 22L144 50"/><path class="g-center" d="M150 260V34M96 82L150 26L204 82"/>
+    </svg>
+
     <div class="dock">
       <div class="chips">
         <button id="btn-what" class="chip" aria-label="এটা কী? মাঝখানের জিনিসের নাম শুনুন"><span class="lbl">এটা কী?</span></button>
+        <button id="btn-money" class="chip" aria-label="কত টাকার নোট? নোটটা ক্যামেরার সামনে ধরুন"><span class="lbl">কত টাকা?</span></button>
         <button id="btn-wrong" class="chip" aria-label="ভুল ছিল। শেষ সতর্কতাটা ভুল, লিখে রাখুন"><span class="lbl">ভুল ছিল</span></button>
-        <button id="btn-verbosity-run" class="chip" aria-label="কথার মাত্রা: স্বাভাবিক"><span class="lbl">কথা: স্বাভাবিক</span></button>
-        <button id="btn-debug" class="chip" aria-label="সাহায্যকারীর জন্য: চেনা বস্তুর চারপাশে বাক্স দেখান"><span class="lbl">বাক্স</span></button>
+        <button id="btn-verbosity-run" class="chip" aria-label="কথার মাত্রা: স্বাভাবিক"><span class="lbl">কথা ●●○</span></button>
       </div>
       <div class="dock-main">
         <button id="btn-sos" class="dock-btn sos-tile" aria-label="এসওএস। জরুরি যোগাযোগকে মেসেজ তৈরি করুন"><b>SOS</b></button>
@@ -106,6 +158,7 @@
       <button id="btn-volume" class="row"><span>ভলিউম</span><span class="val"></span></button>
       <button id="btn-voice" class="row"><span>কণ্ঠ</span><span class="val"></span></button>
       <button id="btn-practice" class="row" aria-label="প্র্যাকটিস: সব কথা আর অ্যালার্ম শুনে চিনুন"><span>সব শব্দ শুনে চিনুন</span><span class="go" aria-hidden="true">›</span></button>
+      <button id="btn-debug" class="row" aria-pressed="false"><span>সাহায্যকারীর জন্য: চেনা জিনিসে বাক্স</span><span class="val">বন্ধ</span></button>
       <p class="hint">বিপদের বিপ আর অ্যালার্ম সবসময় পুরো জোরে বাজে। ফোনের ভলিউম উঁচু রাখুন, সাইলেন্ট সুইচ বন্ধ রাখুন।</p>
     </section>
 
@@ -135,10 +188,15 @@
     <section class="group" aria-labelledby="h-safety">
       <h2 id="h-safety">সাড়া না দিলে অ্যালার্ম</h2>
       <button id="btn-safety" class="row"><span>নিরাপত্তা চেক</span><span class="val"></span></button>
+      <button id="btn-safety-min" class="row"><span>কতক্ষণ স্থির থাকলে ডাকবে</span><span class="val"></span></button>
       <button id="btn-speaker-test" class="row"><span>আশপাশের মানুষ শুনবে?</span><span class="val">পরীক্ষা করুন</span></button>
       <p id="safety-status" class="status" role="status"></p>
-      <p class="hint">চালু থাকলে: ফোন ২ মিনিট একদম স্থির থাকলে জিজ্ঞেস করে "আপনি কি ঠিক আছেন?"। ৩০ সেকেন্ডে সাড়া না পেলে জোরে অ্যালার্ম বাজে, পর্দা জ্বলে-নেভে আর SOS মেসেজ তৈরি থাকে। নিজে থেকে কিছু পাঠায় না।
-ইয়ারফোন লাগানো থাকলে অ্যালার্ম ফোনের স্পিকারে নেওয়ার চেষ্টা করা হয় (মাইক্রোফোনের অনুমতি লাগে)। সব ফোনে এটা হয় না, তাই ইয়ারফোন লাগিয়ে উপরের পরীক্ষাটা একবার করে দেখুন।</p>
+      <ol class="steps">
+        <li><b>ডাক:</b> কানে জিজ্ঞেস করে "আপনি কি ঠিক আছেন?"। ফোন নাড়লে, হাঁটলে বা ট্যাপ করলে থেমে যায়।</li>
+        <li><b>গোনা:</b> ৩০ সেকেন্ডের শেষ ১০ সেকেন্ডে প্রতি সেকেন্ডে বিপ।</li>
+        <li><b>অ্যালার্ম:</b> সাইরেন আর সাহায্যের ডাক, জ্বলা-নেভা পর্দা, পরিবারকে ফোন ও লোকেশনসহ মেসেজের বড় বোতাম।</li>
+      </ol>
+      <p class="hint">মেসেজ নিজে থেকে যায় না, আপনাকে বা পাশের কাউকে Send চাপতে হয়। ইয়ারফোন লাগানো থাকলে অ্যালার্ম ফোনের স্পিকারে নেওয়ার চেষ্টা হয়, সব ফোনে হয় না। তাই উপরের পরীক্ষাটা একবার করে নিন।</p>
     </section>
 
     <section class="group" aria-labelledby="h-wrong">
@@ -224,10 +282,12 @@
   <script src="js/thresholds.js"></script>
   <script src="js/learn.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/street.js"></script>
   <script src="js/intents.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/lanes.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/money.js"></script>
   <script src="js/ask.js"></script>
   <script src="js/watch.js"></script>
   <script src="js/sos.js"></script>

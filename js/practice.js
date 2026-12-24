@@ -12,10 +12,12 @@
     { label: 'নিরাপত্তা চেকের জোরে অ্যালার্ম (সাইরেন)', play: () => { const ms = Sound.siren(1500); setTimeout(() => Sound.say('help_public'), ms + 100); } },
   ];
   const sections = [
-    ['সামনে (মাঝের অংশ)', (id) => /^(person|car|bigvehicle|motorcycle|bicycle|dog|cow|animal|obstacle)_(near|mid|far)$/.test(id) || id === 'blocked_ahead'],
+    ['সামনে (মাঝের অংশ)', (id) => /^(person|car|bigvehicle|motorcycle|bicycle|rickshaw|cng|van|dog|cow|animal|pole|stairs|hole|obstacle)_(near|mid|far)$/.test(id) || id === 'blocked_ahead'],
+    ['কোন দিকে যাবেন', (id) => /^(go_|sides_both|obstacle_gone)/.test(id)],
     ['কাছে চলে আসা গাড়ি', (id) => /_coming$/.test(id)],
     ['বামে / ডানে', (id) => /_(left|right)_/.test(id) && !id.startsWith('at_')],
-    ['প্রশ্নের উত্তর', (id) => /^(at_|none_|ask_)/.test(id)],
+    ['প্রশ্নের উত্তর', (id) => /^(at_|none_|ask_|footpath_)/.test(id)],
+    ['টাকার নোট', (id) => /^(note_|money_)/.test(id)],
     ['ভিড় ও অবস্থা', (id) => /^(crowd_|obstacle_gone|status_none)/.test(id)],
     ['এটা কী? (বস্তুর নাম)', (id) => id.startsWith('what_')],
     ['SOS ও নিরাপত্তা', (id) => /^(sos_|safety_|help_|loc_ready|tips_)/.test(id)],
@@ -37,7 +39,10 @@
     const h = (t) => { const e = document.createElement('h2'); e.textContent = t; box.appendChild(e); };
     h('সতর্ক শব্দ');
     SOUNDS.forEach((s) => box.appendChild(button(s.label, s.label + ' শুনুন', () => { Sound.stopAll(); s.play(); })));
-    const used = new Set();
+    // যে মডেল অ্যাপে নেই, তার কথা এখানে দেখানো হয় না
+    const absent = (id) => (!OUR_MODELS.includes('taka') && /^(note_|money_)/.test(id))
+      || (!OUR_MODELS.includes('street') && /^(what_)?(rickshaw|cng|van|pole|pillar|stairs|hole|stall|barrier|bump|obstacle$|footpath)(_|$)/.test(id) && !/^obstacle_/.test(id));
+    const used = new Set(Object.keys(PHRASES).filter(absent));
     for (const [title, test] of sections) {
       const ids = Object.keys(PHRASES).filter((id) => !used.has(id) && test(id));
       if (!ids.length) continue;

@@ -10,7 +10,7 @@ const Learn = (() => {
   const WRONGS_PER_STEP = 2;
   const CAP = 0.25;           // সাধারণ বস্তুর সর্বোচ্চ বাড়তি
   const CAP_SAFETY = 0.10;    // যানবাহন ও মানুষের সর্বোচ্চ বাড়তি
-  const SAFETY = new Set(['person', 'car', 'bus', 'truck', 'motorcycle', 'bicycle']);
+  const SAFETY = new Set(['person', 'car', 'bus', 'truck', 'motorcycle', 'bicycle', 'rickshaw', 'cng', 'van', 'pole', 'pillar', 'stairs', 'hole']);
 
   const load = () => { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
   let data = load();

@@ -8,7 +8,8 @@
 | vosk-model-small-streaming-bn | বাংলা কথা চেনা, অফলাইন (আমরা int8-এ ছোট করেছি) | Apache-2.0 | huggingface.co/alphacep/vosk-model-small-streaming-bn |
 | Coqui VITS bn "custom-female" (mobassir94) | AI কণ্ঠের ক্লিপ বানানো (অ্যাপের ভেতরে মডেল নেই, শুধু তৈরি অডিও) | মডেল তালিকায় Apache-2.0, উৎস রিপো MIT | github.com/mobassir94/comprehensive-bangla-tts |
 | DeepLab v3 ADE20K | শুধু পরীক্ষার পেজে (seg-test.html) | Apache-2.0 | github.com/tensorflow/models |
-| Anek Bangla | শিরোনাম ও বোতামের ফন্ট | OFL-1.1 | github.com/EkType/Anek |
+| Galada | নামের ফন্ট | OFL-1.1 | fonts.google.com/specimen/Galada |
+| Hind Siliguri | শিরোনাম ও বোতামের ফন্ট | OFL-1.1 | github.com/itfoundry/hind-siliguri |
 | Noto Sans Bengali | লেখার ফন্ট | OFL-1.1 | github.com/notofonts/bengali |
 
 মানুষের কণ্ঠের রেকর্ডিং (`audio/*.mp3`): টিম CodeX Cartel।

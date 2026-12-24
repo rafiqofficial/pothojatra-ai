@@ -14,7 +14,7 @@ const SMALL_WIDTH = 320;
 
 let asking = false;  // মুখে প্রশ্ন শোনার সময় সাধারণ কথা চুপ, বিপদ চলবে
 let sosOpen = false; // SOS পর্দা খোলা থাকলে সাধারণ কথা/টিক চুপ, বিপদ চলবে
-let model = null;
+let model = null;               // COCO-SSD: মানুষ, গাড়ি, পশু, আসবাব
 let modelError = null;
 let running = false;
 let boxesOn = false;
@@ -51,25 +51,40 @@ const engine = createEngine({
   say: (id, opts) => {
     if ((sosOpen || asking) && !(opts && opts.danger)) return;
     Sound.say(id, opts);
-    lastSpoken = { id, at: Date.now(), present: lastResult ? lastResult.present.slice() : [] };
+    const ids = [].concat(id), go = ids[ids.length - 1].startsWith('go_') ? ids[ids.length - 1] : null;
+    const why = ids[0] === go ? '' : PHRASES[ids[0]].text;
+    lastSpoken = { id: ids[0], at: Date.now(), present: lastResult ? lastResult.present.slice() : [] };
     perf.lastLatency = performance.now() - perf.frameStart;
-    caption(PHRASES[id].text, dirOfPhrase(id), opts && (opts.danger || opts.urgent) ? 'danger' : '');
+    caption(go ? GO_SHORT[go] : why, dirOfPhrase(go || ids[0]), opts && (opts.danger || opts.urgent) ? 'danger' : '', go ? why : '');
   },
   isBusy: () => Sound.isBusy(),
   tick: () => { if (!sosOpen && !asking) Sound.tick(); },
 });
 
+const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+// পর্দার বড় লেখায় ছোট করে (কণ্ঠে সবসময় "ছড়ি দিয়ে দেখে" থাকে)
+const GO_SHORT = {
+  go_left: 'একটু বামে চাপুন', go_right: 'একটু ডানে চাপুন', go_middle: 'মাঝখান দিয়ে সোজা',
+  go_ahead: 'ছড়ি দিয়ে দেখে সোজা এগোন', go_search: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন',
+};
+
 // ---------- উপরের বড় লেখা: শেষ কথা আর তার দিক ----------
 function dirOfPhrase(id) {
+  if (id === 'go_middle' || id === 'go_ahead') return 'center';
   if (/_left(_|$)/.test(id)) return 'left';
   if (/_right(_|$)/.test(id)) return 'right';
   return /_(near|mid|far|coming)$|^blocked_ahead$|^crowd_|^none_center$|_center_/.test(id) ? 'center' : 'none';
 }
-let calmTimer = null;
-function caption(text, dir = 'none', kind = '') {
+let calmTimer = null, arrowTimer = null;
+function caption(text, dir = 'none', kind = '', why = '') {
   $('last-msg').textContent = text;
+  $('last-why').textContent = why;
   $('caption').dataset.dir = dir;
   $('caption').dataset.kind = kind;
+  // বড় তীর: শুধু "কোন দিকে চাপবেন" বলার সময়, ৫ সেকেন্ড
+  const arrow = Object.values(GO_SHORT).includes(text) && dir !== 'none';
+  clearTimeout(arrowTimer);
+  if (arrow) { $('run-screen').dataset.go = dir; arrowTimer = setTimeout(() => { delete $('run-screen').dataset.go; }, 5000); } else delete $('run-screen').dataset.go;
   clearTimeout(calmTimer);
   // বিপদের লাল রং পুরনো হলে সরে যায়, লেখা থাকে
   if (kind === 'danger' && text !== 'সাহায্য দরকার') calmTimer = setTimeout(() => { $('caption').dataset.kind = ''; }, 4000);
@@ -86,7 +101,7 @@ const VOICE_BN = { ai: 'AI কণ্ঠ', recorded: 'মানুষের র�
 function applySettings() {
   engine.setVerbosity(verbosity);
   label('btn-verbosity', VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity]);
-  label('btn-verbosity-run', 'কথা: ' + VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
+  label('btn-verbosity-run', 'কথা ' + { low: '●○○', normal: '●●○', high: '●●●' }[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
   label('btn-stats', statsOn ? 'চালু' : 'বন্ধ', 'ডিবাগ লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'));
   label('btn-volume', VOL_BN[vol], 'ভলিউম: ' + VOL_BN[vol]);
   label('btn-voice', VOICE_BN[Sound.voice()], 'কণ্ঠ: ' + VOICE_BN[Sound.voice()] + '। বদলাতে চাপুন');
@@ -102,7 +117,8 @@ if ('serviceWorker' in navigator) {
   // অফলাইন প্রস্তুতি: ফোনে আসলে কী জমা আছে তা দেখে বলা (অনুমান নয়)
   const checkOffline = async () => {
     if (!('caches' in window)) return;
-    const need = ['models/coco-ssd-f16/model.json', 'models/coco-ssd-f16/weights-3of3.bin', 'vendor/tf.min.js', 'index.html'];
+    const need = ['models/coco-ssd-f16/model.json', 'models/coco-ssd-f16/weights-3of3.bin', 'vendor/tf.min.js', 'index.html',
+      ...OUR_MODELS.map((m) => `models/${m}/weights-1.bin`)];
     const ok = (await Promise.all(need.map((u) => caches.match(u, { ignoreSearch: true })))).every(Boolean);
     const clips = CLIPS.ai.map((f) => 'audio/ai/' + f);
     const cached = (await Promise.all(clips.map((u) => caches.match(u)))).filter(Boolean).length;
@@ -126,6 +142,8 @@ Sound.prefetch();
     const warm = tf.zeros([300, 300, 3], 'int32'); // প্রথম অনুমান ধীর — আগেই একবার চালাই
     await model.detect(warm);
     warm.dispose();
+    // রাস্তার মডেল না খুললেও বাকি অ্যাপ চলবে
+    if (OUR_MODELS.includes('street')) await Street.load().catch((e) => console.warn('রাস্তার মডেল খোলেনি', e));
     $('load-status').textContent = 'চাপলেই ক্যামেরা চালু হবে';
     $('btn-start').disabled = false;
   } catch (e) {
@@ -293,6 +311,17 @@ function whatIsThis() {
   answer(d ? whatId(d.cls) : 'what_unknown', 'center');
 }
 $('btn-what').addEventListener('click', whatIsThis);
+$('btn-money').hidden = !OUR_MODELS.includes('taka');
+$('btn-money').addEventListener('click', () => Money.ask());
+
+// ---------- "ফুটপাত কোথায়?": রাস্তার মডেলের সবচেয়ে নিশ্চিত ফুটপাত ----------
+function answerFootpath() {
+  if (!running) return;
+  if (Sound.inDanger()) { setTimeout(answerFootpath, 250); return; }
+  const f = lastAllDets.filter((d) => d.cls === 'footpath' && d.score >= Thresholds.of('footpath')).sort((a, b) => b.score - a.score)[0];
+  const dir = f ? dirOf(f.box) : 'none';
+  answer(f ? 'footpath_' + dir : 'footpath_none', dir);
+}
 
 // ---------- সেটিংস ----------
 function cycleVerbosity() { setVerbosity(VERB_ORDER[(VERB_ORDER.indexOf(verbosity) + 1) % VERB_ORDER.length]); }
@@ -353,6 +382,7 @@ $('btn-debug').addEventListener('click', () => {
   boxesOn = !boxesOn;
   overlay.hidden = !boxesOn;
   $('btn-debug').setAttribute('aria-pressed', String(boxesOn));
+  $('btn-debug').querySelector('.val').textContent = boxesOn ? 'চালু' : 'বন্ধ';
   if (!boxesOn) octx.clearRect(0, 0, overlay.width, overlay.height);
 });
 
@@ -377,6 +407,25 @@ function modelInput() {
   return { src: video, w: vw, h: vh };
 }
 
+// ---------- দুটো মডেল মিলিয়ে দেখা ----------
+// রাস্তার মডেল প্রতি ফ্রেমে; COCO-SSD এক ফ্রেম পরপর, মাঝের ফ্রেমে তার আগের ফল "held" হয়ে থাকে
+// (ইঞ্জিন সেটাকে নতুন দেখা বলে গোনে না)। একই জিনিস দুটো মডেলই ধরলে রাস্তার মডেলেরটা থাকে।
+let cocoDets = [], cocoTurn = 0;
+async function detectAll(input) {
+  const street = Street.ready() ? await Street.detect(input.src, Thresholds.MODEL_MIN) : [];
+  const fresh = !Street.ready() || cocoTurn++ % 2 === 0;
+  if (fresh) {
+    cocoDets = (await model.detect(input.src, 20, Thresholds.MODEL_MIN)).map((p) => ({
+      cls: p.class,
+      score: p.score,
+      box: { x1: p.bbox[0] / input.w, y1: p.bbox[1] / input.h,
+             x2: (p.bbox[0] + p.bbox[2]) / input.w, y2: (p.bbox[1] + p.bbox[3]) / input.h },
+    }));
+  }
+  await Money.step(input.src);
+  return mergeDets(street, cocoDets, !fresh);
+}
+
 // ---------- মূল লুপ ----------
 async function loop() {
   let lastStatsAt = 0;
@@ -387,9 +436,9 @@ async function loop() {
     }
     perf.frameStart = performance.now();
     const input = modelInput();
-    let preds = [];
+    let allDets;
     try {
-      preds = await model.detect(input.src, 20, Thresholds.MODEL_MIN);
+      allDets = await detectAll(input);
     } catch (e) {
       console.warn('detect error', e);
       await new Promise((r) => setTimeout(r, 300));
@@ -403,12 +452,6 @@ async function loop() {
     while (perf.frameTimes.length && now - perf.frameTimes[0] > 1000) perf.frameTimes.shift();
     perf.srcW = input.w; perf.srcH = input.h;
 
-    const allDets = preds.map((p) => ({
-      cls: p.class,
-      score: p.score,
-      box: { x1: p.bbox[0] / input.w, y1: p.bbox[1] / input.h,
-             x2: (p.bbox[0] + p.bbox[2]) / input.w, y2: (p.bbox[1] + p.bbox[3]) / input.h },
-    }));
     lastAllDets = allDets;
     // বস্তুভেদে নিশ্চয়তার সীমা (মূল + ফোনে শেখা বাড়তি অংশ)
     const dets = allDets.filter((d) => d.score >= Thresholds.of(d.cls));
@@ -420,7 +463,7 @@ async function loop() {
       lastSpoken.present = res.present.slice();
       lastSpoken.decision = res.decision;
       lastSpoken.raw = dets.filter((d) => CLASS_TO_GROUP[d.cls]).map((d) => ({
-        cls: d.cls, score: +d.score.toFixed(2), zone: zoneOf(d.box), dir: dirOf(d.box),
+        cls: d.cls, score: +d.score.toFixed(2), zone: zoneOf(d.box, 1, GROUPS[CLASS_TO_GROUP[d.cls]].ground), dir: dirOf(d.box),
         box: [d.box.x1, d.box.y1, d.box.x2, d.box.y2].map((v) => +v.toFixed(3)),
       }));
     }
@@ -465,10 +508,11 @@ function drawBoxes(dets) {
   octx.font = "700 17px 'Anek Bangla', sans-serif";
   for (const d of dets) {
     const dir = dirOf(d.box);
-    const zone = zoneOf(d.box);
-    const used = CLASS_TO_GROUP[d.cls] && d.score >= Thresholds.of(d.cls);
+    const group = GROUPS[CLASS_TO_GROUP[d.cls]];
+    const zone = zoneOf(d.box, 1, group && group.ground);
+    const used = group && d.score >= Thresholds.of(d.cls);
     if (!used && !statsOn) continue;   // উপেক্ষিত বস্তু শুধু debug চালু থাকলে (ধূসর)
-    const color = !used ? '#9AA3AE' : dir === 'center' && zone === 'near' ? '#FF5A4C' : '#FFC20E';
+    const color = !used ? '#9AA3AE' : dir === 'center' && zone === 'near' ? '#FF5A4C' : '#FF8A4C';
     octx.strokeStyle = color;
     octx.lineWidth = 3;
     octx.strokeRect(X(d.box.x1), Y(d.box.y1), (d.box.x2 - d.box.x1) * dw, (d.box.y2 - d.box.y1) * dh);

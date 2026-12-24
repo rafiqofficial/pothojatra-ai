@@ -1,22 +1,25 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
 importScripts('js/clips.js');
-const APP = 'pothojatra-v9';                      // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+const APP = 'pothojatra-v10';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
 const HEAVY = 'pothojatra-heavy-v1';              // মডেল ও লাইব্রেরি (~১১ MB): অ্যাপ আপডেটে আবার নামে না
-const SPEECH = 'pothojatra-speech-v1';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
+const OURS = 'pothojatra-ours-v1';                // নিজেদের শেখানো মডেল (~৪ MB): নতুন করে শেখালে সংখ্যা বাড়ান
+const SPEECH = 'pothojatra-speech-v2';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
 const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শোনার প্যাক, js/ask.js নামায়
-const KEEP = [APP, HEAVY, SPEECH, VOICEPACK];
+const KEEP = [APP, HEAVY, OURS, SPEECH, VOICEPACK];
 const APP_FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg',
-  'fonts/anek-bangla-bengali.woff2', 'fonts/anek-bangla-latin.woff2',
+  'fonts/hind-siliguri-bengali-600.woff2', 'fonts/hind-siliguri-bengali-700.woff2', 'fonts/hind-siliguri-latin-600.woff2', 'fonts/hind-siliguri-latin-700.woff2',
+  'fonts/galada-bengali.woff2', 'fonts/galada-latin.woff2',
   'fonts/noto-sans-bengali-bengali.woff2', 'fonts/noto-sans-bengali-latin.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'intents', 'audio', 'lanes', 'app', 'ask', 'watch', 'sos', 'safety',
+  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'street', 'money', 'intents', 'audio', 'lanes', 'app', 'ask', 'watch', 'sos', 'safety',
     'practice', 'feedback', 'asr-core', 'voice-worker', 'mic-worklet'].map((f) => `js/${f}.js`),
 ];
 const HEAVY_FILES = [
   'vendor/tf.min.js', 'vendor/coco-ssd.min.js', 'models/coco-ssd-f16/model.json',
   ...[1, 2, 3].map((i) => `models/coco-ssd-f16/weights-${i}of3.bin`),
 ];
+const OURS_FILES = OUR_MODELS.flatMap((m) => [`models/${m}/model.json`, `models/${m}/weights-1.bin`]);
 
 // আগে থেকে জমা থাকলে আর নামায় না
 async function fill(name, files) {
@@ -34,7 +37,7 @@ async function fillSpeech() {
 }
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(APP_FILES)), fill(HEAVY, HEAVY_FILES), fillSpeech()])
+  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(APP_FILES)), fill(HEAVY, HEAVY_FILES), fill(OURS, OURS_FILES), fillSpeech()])
     .then(() => self.skipWaiting()));
 });
 
@@ -48,7 +51,8 @@ self.addEventListener('activate', (e) => {
 
 // ছোট অ্যাপ ফাইল (html/js/css): আগে নেটওয়ার্ক, না পেলে জমা, যাতে আপডেট সাথে সাথে দেখা যায়।
 // বড় ফাইল (মডেল, লাইব্রেরি, অডিও): আগে জমা, না থাকলে নেটওয়ার্ক। শুধু সফল উত্তর জমা হয়।
-const cacheFor = (path) => (/\/audio\/ai\//.test(path) ? SPEECH : /\/(models\/coco-ssd-f16|vendor\/(tf|coco))/.test(path) ? HEAVY : APP);
+const cacheFor = (path) => (/\/audio\/ai\//.test(path) ? SPEECH : /\/(models\/coco-ssd-f16|vendor\/(tf|coco))/.test(path) ? HEAVY
+  : /\/models\/(street|taka)\//.test(path) ? OURS : APP);
 function save(req, res) {
   if (res.ok && res.status === 200) {
     const copy = res.clone();

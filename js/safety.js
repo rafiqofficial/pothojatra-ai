@@ -1,7 +1,11 @@
-// নিরাপত্তা চেক (সেটিংসে চালু/বন্ধ, শুরুতে বন্ধ)।
-// ফোন অনেকক্ষণ একদম স্থির → "আপনি কি ঠিক আছেন? ঠিক থাকলে স্ক্রিনে ট্যাপ করুন"।
-// ৩০ সেকেন্ডে ট্যাপ না পেলে → জোরে অ্যালার্ম + "সাহায্য দরকার" বারবার, আর SOS মেসেজ তৈরি রাখা।
-// নিজে থেকে কখনো কিছু পাঠায় না।
+// নিরাপত্তা চেক (সেটিংসে চালু/বন্ধ, শুরুতে চালু)। ফোন একদম স্থির থাকলে ধাপে ধাপে:
+//  ১. ডাক: কানে "আপনি কি ঠিক আছেন?" + পর্দায় বড় গোনা। ফোন নাড়লে, হাঁটা শুরু করলে বা যেকোনো ট্যাপে থামে।
+//     এই সময়েই চুপচাপ লোকেশন খোঁজা শুরু হয়, যাতে মেসেজ তৈরি থাকে।
+//  ২. শেষ ১০ সেকেন্ড: "সাড়া পাচ্ছি না…" আর প্রতি সেকেন্ডে উঁচু হওয়া বিপ।
+//  ৩. অ্যালার্ম: সাইরেন + "একটু শুনুন…" (ইয়ারফোন থাকলে ফোনের স্পিকারে নেওয়ার চেষ্টা), জ্বলা-নেভা পর্দা ও বাতি,
+//     আশপাশের মানুষের জন্য বড় লেখা, পরিবারকে ফোন আর মেসেজের বোতাম। এই ধাপ শুধু ট্যাপে থামে, কারণ তখন অন্য কেউও ফোন নাড়তে পারেন।
+//  ৩ মিনিট পর সাইরেন একটু থেমে থেমে বাজে, যাতে ব্যাটারি শেষ না হয়।
+// নিজে থেকে কখনো কিছু পাঠায় না: ব্রাউজার তা পারে না, Send কাউকে চাপতে হয়।
 //
 // "স্থির" কীভাবে মাপা হয়:
 //  - ফোনের গতি-সেন্সর (DeviceMotion) পাওয়া গেলে সেটাই: ঘোরা আর ঝাঁকুনি খুব কম হলে স্থির।
@@ -10,20 +14,25 @@
 'use strict';
 
 const Safety = (() => {
-  // পরীক্ষা মোড: লিংকের শেষে ?test=safety দিলে ১৫ সেকেন্ড স্থির → প্রশ্ন, ১০ সেকেন্ড → অ্যালার্ম
+  // পরীক্ষা মোড: লিংকের শেষে ?test=safety দিলে ১৫ সেকেন্ড স্থির → প্রশ্ন, ১২ সেকেন্ড → অ্যালার্ম
   const TEST = /[?&]test=safety\b/.test(location.search);
-  const STILL_MS = TEST ? 15000 : 120000;
-  const ANSWER_MS = TEST ? 10000 : 30000;
+  const STILL_CHOICES = [1, 2, 5]; // মিনিট
+  let stillMin = Number(localStorage.getItem('safetyMinutes')) || 2;
+  const stillMs = () => (TEST ? 15000 : stillMin * 60000);
+  const ANSWER_MS = TEST ? 12000 : 30000;
+  const COUNT_MS = TEST ? 5000 : 10000;   // শেষের গোনা
+  const SHAKE = 6;           // m/s²: এত জোরে নাড়লে "আমি ঠিক আছি"
+  const LONG_ALARM_MS = 180000;
   const ASK_REPEAT_MS = TEST ? 5000 : 10000;
   const ALARM_CYCLE_MS = 7500;  // সাইরেন ১.৫ সেকেন্ড, তারপর "একটু শুনুন…" পুরোটা
   const ROT_STILL = 2.0;     // ডিগ্রি/সেকেন্ড — এর কম ঘুরলে স্থির
   const ACC_STILL = 0.15;    // m/s² — পরপর মাপের সবচেয়ে বড় পার্থক্য এর কম হলে স্থির
   const CAM_STILL = 2.5;     // ০–২৫৫ — ছোট ছবির গড় পার্থক্য এর কম হলে স্থির
 
-  let enabled = localStorage.getItem('safetyCheck') === 'on';
+  let enabled = localStorage.getItem('safetyCheck') !== 'off';
   let stage = 'idle';        // idle | asked | alarm
   let stillSince = null;
-  let sampleTimer = null, askRepeat = null, answerTimer = null, alarmTimer = null, torchTimer = null;
+  let sampleTimer = null, countTimer = null, answerAt = 0, moving = 0, shakes = 0, alarmTimer = null, torchTimer = null;
 
   // ফোনের বাতি জ্বালা-নেভা (যে ফোনে ব্রাউজার অনুমতি দেয়)
   function torch(on) {
@@ -44,6 +53,7 @@ const Safety = (() => {
     if (motion.prevAcc) {
       const d = Math.hypot(a.x - motion.prevAcc.x, a.y - motion.prevAcc.y, a.z - motion.prevAcc.z);
       if (d > motion.maxAcc) motion.maxAcc = d;
+      if (stage === 'asked' && d > SHAKE && ++shakes >= 3) acknowledge(false);
     }
     motion.prevAcc = { x: a.x, y: a.y, z: a.z };
     if (r && r.alpha != null) {
@@ -102,25 +112,48 @@ const Safety = (() => {
       last.still = last.cam != null && last.cam < CAM_STILL;
       last.by = 'ক্যামেরা';
     }
+    // ডাকার পর আবার হাঁটা শুরু হলে (পরপর ৩ সেকেন্ড নড়া) ঠিক আছে ধরা হয়; শুধু সেন্সরের মাপে, ক্যামেরায় নয়
+    if (stage === 'asked') {
+      moving = motion.seen && !last.still ? moving + 1 : 0;
+      if (moving >= 3) acknowledge(false);
+      return;
+    }
     if (stage !== 'idle') return;
     // SOS পর্দা খোলা থাকলে চেক থামানো
     if (!last.still || sosOpen) { stillSince = null; return; }
     if (stillSince == null) stillSince = now;
-    if (now - stillSince >= STILL_MS) ask();
+    if (now - stillSince >= stillMs()) ask();
   }
 
+  const check = document.getElementById('check');
   function ask() {
-    stage = 'asked';
+    stage = 'asked'; moving = 0; shakes = 0;
     Sound.stopAll();
     if ('vibrate' in navigator) navigator.vibrate([400, 200, 400]);
     Sound.say('safety_ask');
-    setMsg('আপনি কি ঠিক আছেন? ঠিক থাকলে স্ক্রিনে ট্যাপ করুন');
-    askRepeat = setInterval(() => { if (!Sound.isBusy()) Sound.say('safety_ask'); }, ASK_REPEAT_MS);
-    answerTimer = setTimeout(alarm, ANSWER_MS);
+    warmLocation();
+    answerAt = performance.now() + ANSWER_MS;
+    check.hidden = false;
+    check.style.setProperty('--count', ANSWER_MS / 1000 + 's');
+    let warned = false, nextAsk = performance.now() + ASK_REPEAT_MS, shown = null;
+    const step = () => {
+      const now = performance.now(), left = answerAt - now, sec = Math.max(0, Math.ceil(left / 1000));
+      if (sec === shown) return;
+      shown = sec;
+      document.getElementById('check-num').textContent = bnNum(sec);
+      if (left <= 0) return alarm();
+      if (left <= COUNT_MS) {
+        if (!warned) { warned = true; Sound.stopAll(); Sound.say('safety_count'); }
+        else Sound.cue(left < COUNT_MS / 3 ? 2 : 1);
+        if ('vibrate' in navigator) navigator.vibrate(120);
+      } else if (now >= nextAsk && !Sound.isBusy()) { nextAsk = now + ASK_REPEAT_MS; Sound.say('safety_ask'); }
+    };
+    countTimer = setInterval(step, 200); step();
   }
 
   function alarm() {
-    clearInterval(askRepeat); askRepeat = null;
+    clearInterval(countTimer); countTimer = null;
+    check.hidden = true;
     stage = 'alarm';
     setMsg('সাহায্য দরকার', 'danger');
     // ইয়ারফোন থাকলেও যেন আশপাশের মানুষ শোনে (সব ফোনে হয় না)। সেটিংসের পরীক্ষায় মাইক্রোফোনের
@@ -137,16 +170,21 @@ const Safety = (() => {
       setTimeout(() => { if (stage === 'alarm') Sound.say('help_public'); }, ms + 100);
     };
     cycle();
-    alarmTimer = setInterval(cycle, ALARM_CYCLE_MS);
+    const since = performance.now(); let n = 0;
+    alarmTimer = setInterval(() => {
+      if (performance.now() - since > LONG_ALARM_MS && ++n % 3) return; // অনেকক্ষণ পরে থেমে থেমে
+      cycle();
+    }, ALARM_CYCLE_MS);
   }
 
   // ব্যবহারকারী সাড়া দিয়েছেন (ট্যাপ) — সব থামানো
   function acknowledge(silent) {
     if (stage === 'idle') return false;
     const wasAlarm = stage === 'alarm';
-    clearInterval(askRepeat); clearTimeout(answerTimer); clearInterval(alarmTimer);
+    clearInterval(countTimer); clearInterval(alarmTimer);
+    check.hidden = true;
     clearInterval(torchTimer);
-    askRepeat = answerTimer = alarmTimer = torchTimer = null;
+    countTimer = alarmTimer = torchTimer = null;
     if (wasAlarm) { torch(false); Sound.loudspeaker(false); }
     stage = 'idle';
     stillSince = null;
@@ -194,6 +232,7 @@ const Safety = (() => {
   }
 
   function render() {
+    label('btn-safety-min', bnNum(stillMin) + ' মিনিট', `কতক্ষণ স্থির থাকলে ডাকবে: ${bnNum(stillMin)} মিনিট`);
     label('btn-safety', enabled ? 'চালু' : 'বন্ধ', 'নিরাপত্তা চেক: ' + (enabled ? 'চালু' : 'বন্ধ'));
   }
   document.getElementById('btn-safety').addEventListener('click', () => {
@@ -202,9 +241,14 @@ const Safety = (() => {
     if (enabled) askMotionPermission();
     render();
     document.getElementById('safety-status').textContent = enabled
-      ? `চালু। ফোন ${STILL_MS / 1000} সেকেন্ড স্থির থাকলে জিজ্ঞেস করবে।` + (TEST ? ' (পরীক্ষা মোড)' : '')
+      ? `চালু। হাঁটার সময় ফোন ${bnNum(stillMin)} মিনিট স্থির থাকলে জিজ্ঞেস করবে।` + (TEST ? ' (পরীক্ষা মোড)' : '')
       : 'বন্ধ।';
     if (running) startWatching();
+  });
+  document.getElementById('btn-safety-min').addEventListener('click', () => {
+    stillMin = STILL_CHOICES[(STILL_CHOICES.indexOf(stillMin) + 1) % STILL_CHOICES.length];
+    localStorage.setItem('safetyMinutes', stillMin);
+    render();
   });
   // শুরু চাপার মুহূর্তে (iPhone-এর অনুমতির জন্য) সেন্সর চালু, তারপর চলা শুরু হলে দেখা শুরু
   document.getElementById('btn-start').addEventListener('click', () => {
@@ -230,14 +274,14 @@ const Safety = (() => {
     setTimeout(() => { if (stage !== 'alarm') Sound.loudspeaker(false); }, 8000);
   });
   render();
-  if (TEST && enabled) document.getElementById('safety-status').textContent = 'পরীক্ষা মোড: ১৫ সেকেন্ড স্থির → প্রশ্ন, ১০ সেকেন্ড → অ্যালার্ম।';
+  if (TEST && enabled) document.getElementById('safety-status').textContent = 'পরীক্ষা মোড: ১৫ সেকেন্ড স্থির → প্রশ্ন, ১২ সেকেন্ড → অ্যালার্ম।';
 
   // debug লেখার জন্য আসল মাপ
   function debug() {
     if (!enabled) return '';
     const f = (x, d) => (x == null ? '-' : x.toFixed(d));
     const s = stillSince != null ? Math.round((performance.now() - stillSince) / 1000) + 's' : '0s';
-    return `নিরাপত্তা: ${stage} | স্থির ${s}/${STILL_MS / 1000}s (${last.by}) | ক্যামেরা ${f(last.cam, 1)} গতি ${f(last.acc, 2)} ঘোরা ${f(last.rot, 1)}`;
+    return `নিরাপত্তা: ${stage} | স্থির ${s}/${stillMs() / 1000}s (${last.by}) | ক্যামেরা ${f(last.cam, 1)} গতি ${f(last.acc, 2)} ঘোরা ${f(last.rot, 1)}`;
   }
 
   return { acknowledge, debug, stage: () => stage };
