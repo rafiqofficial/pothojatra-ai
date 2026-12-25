@@ -108,7 +108,10 @@ p, h1, h2 { margin: 0; }
 .cap-dir { flex: none; width: 46px; height: 46px; color: var(--sun); transition: transform .18s ease-out; }
 .caption[data-dir='left'] .cap-dir { transform: rotate(-90deg); }
 .caption[data-dir='right'] .cap-dir { transform: rotate(90deg); }
-.caption[data-dir='none'] .cap-dir { display: none; }
+.caption[data-dir='none'] .cap-dir, .caption[data-dir='stop'] .cap-dir { display: none; }
+/* "থামুন" বলার সময় উপরের তীর নয়, থামার চিহ্ন */
+.cap-stop { display: none; flex: none; width: 34px; height: 34px; color: var(--white); }
+.caption[data-dir='stop'] .cap-stop { display: block; }
 .caption[data-kind='danger'] { background: var(--red); }
 .caption[data-kind='danger'] .cap-dir, .caption[data-kind='danger'] #last-why { color: var(--white); }
 .go-arrow {

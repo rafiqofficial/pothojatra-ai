@@ -5,6 +5,9 @@ Assistive walking companion for visually impaired users in Bangladesh. Runs in A
 - Plain HTML/CSS/JavaScript PWA, no heavy framework, HTTPS hosting.
 - On-device detection in the browser (start with COCO-SSD via TensorFlow.js; custom model later if time allows).
 - Bangla voice: pre-made clips. `audio/ai/` (AI voice, every phrase, made by `tools/ai-voice/generate.py`) is the default; `audio/` (human recordings) can be chosen in settings; speechSynthesis is the last fallback.
+- Own street model (`js/street.js`, `models/street/`, YOLOX-nano, ~1.8 MB) runs every frame next to COCO-SSD: rickshaw, CNG, pole, pillar, footpath, open manhole/hole, stairs. Measured results and limits: `tools/street-model/RESULTS.md`; classes that did not measure well are skipped in `js/street.js`. Never list something as recognised in the app or a pitch without a number in that file.
+- "Go straight" (`go_ahead`) is spoken only while a footpath is seen ahead, never just because nothing was recognised.
+- Banknote model (`js/money.js`) is not shipped until worn notes stop being read as another amount.
 - Spoken questions: offline Bangla speech recognition (`js/ask.js`, `js/voice-worker.js`, `models/voice-bn/`), downloaded once from settings. Tapping left / centre / right of the camera screen answers the same questions without it. Vibration: navigator.vibrate. GPS: geolocation. Keep screen on: Wake Lock.
 
 ## Rules

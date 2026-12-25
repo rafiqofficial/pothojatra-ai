@@ -1,4 +1,4 @@
-"""YOLOX-nano (PyTorch) → TF.js graph model (float16)। ব্যবহার: export_tfjs.py <ckpt|coco> <out_dir> [H W]"""
+"""YOLOX-nano (PyTorch) → TF.js graph model (float16)। ব্যবহার: [ITEMS=bnitems.json] export_tfjs.py <ckpt> <out_dir> [H W]  (H W: ভালো চলে এমন মাপ)"""
 import sys,json,math,os; from common import *
 from yolox.models.network_blocks import BaseConv,DWConv,Bottleneck,CSPLayer,SPPBottleneck,Focus
 class X:
@@ -40,16 +40,17 @@ class X:
             return x
         raise TypeError(type(m))
 def export(m,out,H,W,classes,shard=4<<20):
-    m.eval(); s=X(); s.nodes.append(dict(name='image',op='Placeholder',input=[],attr=dict(dtype=dict(type='DT_FLOAT'),shape=dict(shape=dict(dim=[dict(size=str(d)) for d in (1,H,W,3)])))))
-    B=m.backbone; K=B.backbone; up=lambda x,h,w: s.add('ResizeNearestNeighbor',[x,s.const(np.array([h,w]),'sz')],dict(align_corners=dict(b=False),half_pixel_centers=dict(b=False)))
+    # ইনপুটের মাপ খোলা রাখা হয়েছে (৩২-এর গুণিতক যেকোনো H×W), যাতে খাড়া-আড়াআড়ি দুই ছবিতেই বস্তুর আকার ঠিক থাকে
+    m.eval(); s=X(); s.nodes.append(dict(name='image',op='Placeholder',input=[],attr=dict(dtype=dict(type='DT_FLOAT'),shape=dict(shape=dict(dim=[dict(size=str(d)) for d in (1,-1,-1,3)])))))
+    B=m.backbone; K=B.backbone; I32={'type':'DT_INT32'}; size=lambda r: s.add('Slice',[s.add('Shape',[r],dict(out_type=I32)),s.const(np.array([1]),'at'),s.const(np.array([2]),'n')],dict(T=I32,Index=I32)); up=lambda x,r: s.add('ResizeNearestNeighbor',[x,size(r)],dict(align_corners=dict(b=False),half_pixel_centers=dict(b=False)))
     x=s.run(K.stem,'image'); x=s.run(K.dark2,x); x2=s.run(K.dark3,x); x1=s.run(K.dark4,x2); x0=s.run(K.dark5,x1)
-    f0=s.run(B.lateral_conv0,x0); y=s.run(B.C3_p4,s.cat([up(f0,H//16,W//16),x1])); f1=s.run(B.reduce_conv1,y); p2=s.run(B.C3_p3,s.cat([up(f1,H//8,W//8),x2]))
+    f0=s.run(B.lateral_conv0,x0); y=s.run(B.C3_p4,s.cat([up(f0,x1),x1])); f1=s.run(B.reduce_conv1,y); p2=s.run(B.C3_p3,s.cat([up(f1,x2),x2]))
     p1=s.run(B.C3_n3,s.cat([s.run(B.bu_conv2,p2),f1])); p0=s.run(B.C3_n4,s.cat([s.run(B.bu_conv1,p1),f0])); hd=m.head; outs=[]
     pr=lambda l,x: s.conv(x,l.weight.detach().numpy(),l.bias.detach().numpy(),1,0,False)
     for k,(f,st) in enumerate(zip((p2,p1,p0),(8,16,32))):
         f=s.run(hd.stems[k],f); c=s.run(hd.cls_convs[k],f); r=s.run(hd.reg_convs[k],f)
         o=s.cat([pr(hd.reg_preds[k],r),s.add('Sigmoid',[pr(hd.obj_preds[k],r)],{}),s.add('Sigmoid',[pr(hd.cls_preds[k],c)],{})])
-        outs.append(s.add('Reshape',[o,s.const(np.array([H//st*(W//st),5+len(classes)]),'rs')],{}))
+        outs.append(s.add('Reshape',[o,s.const(np.array([-1,5+len(classes)]),'rs')],{}))
     s.nodes.append(dict(name='boxes',op='ConcatV2',input=outs+[s.const(np.array(0,np.int64),'ax')],attr=dict(T=dict(type='DT_FLOAT'),N=dict(i='3'),Tidx=dict(type='DT_INT32'))))
     os.makedirs(out,exist_ok=True); spec=[]; buf=b''; mx=0
     for n,a in s.w:
@@ -58,14 +59,12 @@ def export(m,out,H,W,classes,shard=4<<20):
     paths=[]
     for i in range(0,len(buf),shard): p=f'weights-{i//shard+1}.bin'; open(f'{out}/{p}','wb').write(buf[i:i+shard]); paths.append(p)
     json.dump(dict(format='graph-model',generatedBy='pothojatra export_tfjs.py',convertedBy=None,modelTopology=dict(node=s.nodes,library={},versions=dict(producer=1)),
-        signature=dict(inputs=dict(image=dict(name='image:0',dtype='DT_FLOAT',tensorShape=dict(dim=[dict(size=str(d)) for d in (1,H,W,3)]))),outputs=dict(boxes=dict(name='boxes:0',dtype='DT_FLOAT'))),
+        signature=dict(inputs=dict(image=dict(name='image:0',dtype='DT_FLOAT',tensorShape=dict(dim=[dict(size=str(d)) for d in (1,-1,-1,3)]))),outputs=dict(boxes=dict(name='boxes:0',dtype='DT_FLOAT'))),
         weightsManifest=[dict(paths=paths,weights=spec)],userDefinedMetadata=dict(classes=classes,input=[H,W])),open(f'{out}/model.json','w'),separators=(',',':'))
     print('nodes',len(s.nodes),'bytes',len(buf),'max|w|',mx)
 if __name__=='__main__':
     src,out=sys.argv[1:3]; H,W=map(int,sys.argv[3:5]) if len(sys.argv)>4 else (416,416)
-    if src=='coco': m=build(80); m.load_state_dict(torch.load('w/yolox_nano.pth',map_location='cpu')['model']); cl=[f'c{i}' for i in range(80)]
-    else:
-        cl=json.load(open('items.json'))['cl']; m=build(len(cl)); m.load_state_dict(torch.load(src,map_location='cpu')['ema'])
+    cl=json.load(open(os.environ.get('ITEMS','items.json')))['cl']; m=build(len(cl)); m.load_state_dict(torch.load(src,map_location='cpu')['ema'])
     export(m,out,H,W,cl)
     # মিলিয়ে দেখার জন্য: একটি ছবির উত্তর
     if os.environ.get('REF'):

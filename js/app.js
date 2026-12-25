@@ -79,7 +79,7 @@ let calmTimer = null, arrowTimer = null;
 function caption(text, dir = 'none', kind = '', why = '') {
   $('last-msg').textContent = text;
   $('last-why').textContent = why;
-  $('caption').dataset.dir = dir;
+  $('caption').dataset.dir = text.includes('থামুন') ? 'stop' : dir; // থামতে বলে সামনের তীর দেখানো চলবে না
   $('caption').dataset.kind = kind;
   // বড় তীর: শুধু "কোন দিকে চাপবেন" বলার সময়, ৫ সেকেন্ড
   const arrow = Object.values(GO_SHORT).includes(text) && dir !== 'none';
