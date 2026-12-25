@@ -62,7 +62,8 @@ const Sound = (() => {
     return CLIPS.ai.includes(f) ? 'audio/ai/' + f : null;
   };
   // রেকর্ড বাকি বাক্যের বদলে যা বাজবে (phrases.js, instead)
-  const clipIds = (id) => (PHRASES[id].instead && !urlFor(id) ? PHRASES[id].instead.flatMap(clipIds) : [id]);
+  const clipIds = (id) => (PHRASES[id].parts ? PHRASES[id].parts.flatMap(clipIds) : PHRASES[id].instead && !urlFor(id) ? PHRASES[id].instead.flatMap(clipIds) : [id]);
+  const OWN = Object.keys(PHRASES).filter((id) => !PHRASES[id].parts); // নিজের ক্লিপ থাকার কথা যেগুলোর
   // একটা ক্লিপ নামানো; নেট একবার হোঁচট খেলে আরেকবার চেষ্টা
   async function grab(id) {
     const url = urlFor(id);
@@ -81,7 +82,7 @@ const Sound = (() => {
   }
   function prefetch() {
     if (!fetched) {
-      fetched = Promise.all(Object.keys(PHRASES).map(async (id) => [id, await grab(id)]));
+      fetched = Promise.all(OWN.map(async (id) => [id, await grab(id)]));
     }
     return fetched;
   }
@@ -89,7 +90,7 @@ const Sound = (() => {
   // ধাপ ২ (শুরু চাপার পর): নামানো ক্লিপগুলো ডিকোড করে বাজানোর জন্য তৈরি রাখা।
   // আসল সংখ্যা ফেরত দেয় (কতগুলো পাওয়া গেছে)।
   async function preload() {
-    const ids = Object.keys(PHRASES);
+    const ids = OWN;
     const raw = await prefetch();
     await Promise.all(raw.map(([id, data]) => ready(id, data)));
     return { found: ids.filter((id) => buffers[id]).length, total: ids.length };

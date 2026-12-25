@@ -9,3 +9,19 @@ cut_clip crowd_many wait_slow 0.70  # "অনেক ভিড়, | থামু
 cut_clip ask_help ask_on 0 1.05     # "আপনি বলতে পারেন | : সামনে কী আছে…"
 cut_clip app_stopped ask_off 0.665  # "পথযাত্রা | বন্ধ হয়েছে"
 cut_clip go_search stop_now 0 0.52  # "থামুন | । আশপাশেও বাধা…"
+cut_clip go_search search_on 0.56   # "থামুন। | আশপাশেও বাধা, ছড়ি দিয়ে পথ খুঁজুন"
+cut_clip safety_ok okay 0 0.52       # "ঠিক আছে | , অ্যাপ আবার চলছে"
+cut_clip footpath_none not_seen 0.46 # "ফুটপাত | দেখতে পাচ্ছি না"
+# ছোট দিক: "ছড়ি দিয়ে দেখে | একটু বামে চাপুন"
+cut_clip go_left left_now 0.90
+cut_clip go_right right_now 0.885
+cut_clip go_middle middle_now 0.83
+# শুধু নাম ("বাম পাশেই" + "ডাস্টবিন" জোড়া দিয়ে বলতে): "মনে হচ্ছে | চেয়ার"
+cut_clip obstacle_mid name_obstacle 0.605
+cut_clip what_stall name_stall 0.56
+cut_clip what_barrier name_barrier 0.595
+cut_clip what_potted_plant name_plant 0.57
+cut_clip what_chair name_chair 0.64
+cut_clip what_bench name_bench 0.595
+# "টবের | গাছ": শেষ শব্দটা আস্তে, তাই একটু জোরে
+ffmpeg -v error -y -ss 0.885 -i what_potted_plant.mp3 -af "volume=7dB,afade=t=in:d=0.015,adelay=30:all=1" -b:a 64k name_tree.mp3

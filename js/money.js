@@ -5,7 +5,7 @@
 // প্রতিবার দেখায় নোটভেদে যতটা নিশ্চিত, সেটা প্রমাণ হিসেবে জমে (log-odds)। একবার খুব নিশ্চিত হওয়ার চেয়ে
 // কয়েকবার মোটামুটি নিশ্চিত হওয়া একই নোটের পক্ষে বেশি শক্ত প্রমাণ, তাই একটু ভাঁজ বা বাঁকা নোটেও উত্তর আসে।
 // মাপা ফল: tools/street-model/RESULTS.md
-const NOTE_PROOF = 10;     // এতটা প্রমাণ জমলে উত্তর
+const NOTE_PROOF = 18;     // এতটা প্রমাণ জমলে উত্তর
 const NOTE_LEAD = 1.5;     // দ্বিতীয় সম্ভাব্য নোটের চেয়ে স্পষ্ট এগিয়ে থাকতে হবে
 function createNoteReader() {
   const proof = {};
@@ -41,7 +41,8 @@ function noteWindow(box, w, h) {
 const Money = (() => {
   const MAX_MS = 14000;       // একবার প্রশ্ন করলে এতক্ষণ খোঁজে, বারবার প্রশ্ন করতে হয় না
   const HINT_MS = 1800;       // এর মধ্যে নোট চোখে না পড়লে "মেলে ধরুন" (একবারই)
-  let job = null, loading = null;
+  const AFTER_MS = 4000;      // উত্তরের পর এতক্ষণ নোট নামানোর সময়: এর মধ্যে হাতের নোটটাকে "সামনে মানুষ" বলা হয় না (বিপদের কথা থামে না)
+  let job = null, loading = null, restUntil = 0;
   // দুই মাপে (পুরো ছবি, আর নোটের চৌকো অংশ) একবার করে চালিয়ে রাখা: প্রথমবার চালাতে কয়েক গুণ বেশি সময় লাগে
   const load = () => (loading ||= Notes.load().then(() => Notes.detect(tf.zeros([416, 416, 3], 'int32'), 1)).catch((e) => { loading = null; throw e; }));
 
@@ -73,9 +74,10 @@ const Money = (() => {
   function finish(note) {
     if (!running) return;
     if (Sound.inDanger()) { setTimeout(() => finish(note), 250); return; }
+    restUntil = performance.now() + AFTER_MS;
     answer(note ? 'note_' + note : 'note_unknown');
   }
-  return { ask, step, warm: () => load().catch((e) => console.warn(e)), busy: () => !!job, cancel() { job = null; } };
+  return { ask, step, warm: () => load().catch((e) => console.warn(e)), busy: () => !!job || performance.now() < restUntil, cancel() { job = null; } };
 })();
 
 if (typeof module !== 'undefined') module.exports = { createNoteReader, noteWindow };

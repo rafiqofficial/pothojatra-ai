@@ -2,7 +2,7 @@
 // প্রতিটি বাক্যের জন্য audio/<file> থাকলে সেটি বাজবে, না থাকলে speechSynthesis বলবে।
 'use strict';
 
-// বস্তুর দল (COCO-SSD ক্লাস → বাংলা নাম)
+// বস্তুর দল (মডেলের শ্রেণি → বাংলা নাম)
 const GROUPS = {
   person:     { bn: 'মানুষ',        vehicle: false },
   car:        { bn: 'গাড়ি',         vehicle: true },
@@ -20,6 +20,19 @@ const GROUPS = {
   pole:       { bn: 'খুঁটি',         vehicle: false, stop: true, ground: true },
   stairs:     { bn: 'সিঁড়ি',         vehicle: false, stop: true, ground: true },
   hole:       { bn: 'গর্ত',          vehicle: false, stop: true, ground: true },
+  // সাধারণ মডেলের পথের জিনিস। join: নামের একটাই ক্লিপ (name_*), দিক আর দূরত্বের ক্লিপের সাথে জোড়া দিয়ে বলা হয়।
+  // foot: দূরত্ব বাক্সের নিচের প্রান্ত দেখে (গাছ বা সাইনবোর্ড দূর থেকেও বড় দেখায়)
+  dustbin:    { bn: 'ডাস্টবিন',      vehicle: false, join: true, foot: true },
+  bucket:     { bn: 'বালতি বা ড্রাম', vehicle: false, join: true, foot: true },
+  box:        { bn: 'বাক্স',         vehicle: false, join: true, foot: true },
+  cone:       { bn: 'ট্রাফিক কোন',   vehicle: false, join: true, foot: true },
+  sign:       { bn: 'সাইনবোর্ড',     vehicle: false, join: true, foot: true },
+  tree:       { bn: 'গাছ',          vehicle: false, join: true, foot: true },
+  stall:      { bn: 'রাস্তার দোকান', vehicle: false, join: true, foot: true },
+  chair:      { bn: 'চেয়ার',         vehicle: false, join: true, foot: true },
+  bench:      { bn: 'বেঞ্চ',         vehicle: false, join: true, foot: true },
+  plant:      { bn: 'টবের গাছ',     vehicle: false, join: true, foot: true },
+  barrier:    { bn: 'বেড়া বা রেলিং', vehicle: false, join: true, foot: true },
 };
 
 // মডেলের ক্লাসের নাম → দল। তালিকায় না থাকলে উপেক্ষা করা হয়।
@@ -33,14 +46,16 @@ const CLASS_TO_GROUP = {
   cow: 'cow',
   cat: 'animal', horse: 'animal', sheep: 'animal', elephant: 'animal',
   // আসবাব ও বড় জিনিস → "বাধা"
-  bench: 'obstacle', chair: 'obstacle', couch: 'obstacle', bed: 'obstacle',
+  bench: 'bench', chair: 'chair', couch: 'obstacle', bed: 'obstacle',
   'dining table': 'obstacle', toilet: 'obstacle', tv: 'obstacle',
   refrigerator: 'obstacle', oven: 'obstacle', microwave: 'obstacle', sink: 'obstacle',
-  'potted plant': 'obstacle', suitcase: 'obstacle',
+  'potted plant': 'plant', suitcase: 'obstacle',
   'fire hydrant': 'obstacle', 'parking meter': 'obstacle',
   // ঢাকার রাস্তার মডেল
   rickshaw: 'rickshaw', cng: 'cng', van: 'van', pole: 'pole', pillar: 'pole', stairs: 'stairs', hole: 'hole',
-  stall: 'obstacle', obstacle: 'obstacle', barrier: 'obstacle', bump: 'obstacle',
+  stall: 'stall', barrier: 'barrier', obstacle: 'obstacle', bump: 'obstacle',
+  // সাধারণ মডেলে আমাদের যোগ করা জিনিস
+  dustbin: 'dustbin', bucket: 'bucket', box: 'box', cone: 'cone', sign: 'sign', tree: 'tree',
 };
 
 const ZONES = {
@@ -50,9 +65,15 @@ const ZONES = {
 };
 
 const PHRASES = {};
+// রেকর্ড বাকি এমন বাক্য: ক্লিপ না আসা পর্যন্ত instead-এর ক্লিপগুলো বাজে, যাতে সবসময় একটাই কণ্ঠ থাকে।
+// ক্লিপ audio/ai/-তে এলে (আর gen-phrases চালালে) নিজে থেকেই নতুনটা বাজবে।
+const LATER = (id, text, instead) => { PHRASES[id] = { file: id + '.mp3', text, danger: false, instead }; };
+// জোড়া বাক্য: নিজের ক্লিপ নেই, সবসময় parts-এর ক্লিপগুলো পরপর ("বাম পাশেই" + "ডাস্টবিন")
+const JOIN = (id, text, parts) => { PHRASES[id] = { file: null, text, danger: false, parts }; };
 
 // বস্তু × দূরত্ব-অঞ্চল (৯ × ৩ = ২৭টি)
 for (const [g, info] of Object.entries(GROUPS)) {
+  if (info.join) continue;
   const danger = info.vehicle; // কাছে যানবাহন = বিপদ
   PHRASES[`${g}_near`] = {
     file: `${g}_near.mp3`,
@@ -71,6 +92,7 @@ const DIRECTIONS = { center: 'সামনে', left: 'বামে', right: '�
 const SIDE_NEAR = { left: 'বাম পাশেই', right: 'ডান পাশেই' };
 for (const side of ['left', 'right']) {
   for (const [g, info] of Object.entries(GROUPS)) {
+    if (info.join) continue;
     PHRASES[`${g}_${side}_near`] = { file: `${g}_${side}_near.mp3`, text: `${SIDE_NEAR[side]} ${info.bn}`, danger: false };
     PHRASES[`${g}_${side}_mid`] = { file: `${g}_${side}_mid.mp3`, text: `${DIRECTIONS[side]} একটু সামনে ${info.bn}`, danger: false };
   }
@@ -100,7 +122,18 @@ for (const dir of ['center', 'left', 'right']) {
   }
 }
 
-// "এটা কী?": COCO-SSD-এর ৮০টি বস্তুর বাংলা নাম। মডেলের অনুমান, তাই "মনে হচ্ছে …"।
+for (const [g, info] of Object.entries(GROUPS)) {
+  if (!info.join) continue;
+  LATER('name_' + g, info.bn, ['name_obstacle']); // নামের ক্লিপ না থাকলে "বাধা"
+  for (const dir of ['center', 'left', 'right']) {
+    for (const zone of dir === 'center' ? ['near', 'mid', 'far'] : ['near', 'mid']) {
+      JOIN(dir === 'center' ? `${g}_${zone}` : `${g}_${dir}_${zone}`, `${AT_TEXT[dir][zone]} ${info.bn}`, [atId(dir, zone), 'name_' + g]);
+    }
+  }
+}
+PHRASES.name_obstacle = { file: 'name_obstacle.mp3', text: 'বাধা', danger: false };
+
+// "এটা কী?": সাধারণ মডেলের (COCO) ৮০টি বস্তুর বাংলা নাম। মডেলের অনুমান, তাই "মনে হচ্ছে …"।
 const COCO_BN = {
   person: 'মানুষ', bicycle: 'সাইকেল', car: 'গাড়ি', motorcycle: 'মোটরসাইকেল', airplane: 'বিমান',
   bus: 'বাস', train: 'ট্রেন', truck: 'ট্রাক', boat: 'নৌকা', 'traffic light': 'ট্রাফিক বাতি',
@@ -128,6 +161,11 @@ const whatId = (cls) => 'what_' + cls.replace(/ /g, '_');
 for (const [cls, bn] of Object.entries(COCO_BN)) {
   PHRASES[whatId(cls)] = { file: whatId(cls) + '.mp3', text: `মনে হচ্ছে ${bn}`, danger: false };
 }
+// আমাদের যোগ করা জিনিস: আলাদা "মনে হচ্ছে…" ক্লিপ নেই, শুধু নামটা
+for (const cls of ['dustbin', 'bucket', 'box', 'cone', 'sign', 'tree']) {
+  COCO_BN[cls] = GROUPS[cls].bn;
+  JOIN(whatId(cls), GROUPS[cls].bn, ['name_' + cls]);
+}
 
 // গর্ত: মডেল নিশ্চিত নয়, তাই ছড়ি দিয়ে দেখতে বলা
 if (GROUPS.hole) {
@@ -147,11 +185,16 @@ Object.assign(PHRASES, {
   go_left:   { file: 'go_left.mp3',   text: 'ছড়ি দিয়ে দেখে একটু বামে চাপুন', danger: false },
   go_right:  { file: 'go_right.mp3',  text: 'ছড়ি দিয়ে দেখে একটু ডানে চাপুন', danger: false },
   go_middle: { file: 'go_middle.mp3', text: 'ছড়ি দিয়ে দেখে মাঝখান দিয়ে সোজা হাঁটুন', danger: false },
+  // ছোট করে (পুরোটা একটু আগেই বলা হয়ে থাকলে, js/engine.js createQuickGo)
+  left_now:   { file: 'left_now.mp3',   text: 'একটু বামে চাপুন', danger: false },
+  right_now:  { file: 'right_now.mp3',  text: 'একটু ডানে চাপুন', danger: false },
+  middle_now: { file: 'middle_now.mp3', text: 'মাঝখান দিয়ে সোজা হাঁটুন', danger: false },
   go_ahead:  { file: 'go_ahead.mp3',  text: 'সামনে চেনা বাধা নেই, ছড়ি দিয়ে দেখে সোজা এগোন', danger: false },
   go_search: { file: 'go_search.mp3', text: 'থামুন। আশপাশেও বাধা, ছড়ি দিয়ে পথ খুঁজুন', danger: false },
   // আগের ক্লিপ থেকে কাটা ছোট অংশ (tools/ai-voice/cut_short.sh)
   go_on:     { file: 'go_on.mp3',     text: 'ছড়ি দিয়ে দেখে সোজা এগোন', danger: false },
   stop_now:  { file: 'stop_now.mp3',  text: 'থামুন', danger: false },
+  search_on: { file: 'search_on.mp3', text: 'আশপাশেও বাধা, ছড়ি দিয়ে পথ খুঁজুন', danger: false },
   wait_slow: { file: 'wait_slow.mp3', text: 'থামুন, ধীরে এগোন', danger: false },
 });
 
@@ -163,6 +206,8 @@ Object.assign(PHRASES, {
   none_center: { file: 'none_center.mp3', text: 'সামনে চেনা কোনো বাধা দেখছি না। তবে সব গর্ত, ড্রেন বা দেয়াল আমি চিনতে পারি না। ছড়ি দিয়ে দেখে ধীরে এগোন।', danger: false },
   // কণ্ঠে প্রশ্ন
   ask_fail:    { file: 'ask_fail.mp3',    text: 'বুঝতে পারিনি, আবার বলুন', danger: false },
+  okay:        { file: 'okay.mp3',        text: 'ঠিক আছে', danger: false },
+  not_seen:    { file: 'not_seen.mp3',    text: 'দেখতে পাচ্ছি না', danger: false }, // নামের পরে: "চেয়ার" + …
   ask_on:      { file: 'ask_on.mp3',      text: 'আপনি বলতে পারেন', danger: false },
   ask_off:     { file: 'ask_off.mp3',     text: 'বন্ধ হয়েছে', danger: false },
   ask_help:    { file: 'ask_help.mp3',    text: 'আপনি বলতে পারেন: সামনে কী আছে, বামে কী আছে, ডানে কী আছে, এটা কী, কত টাকার নোট, ফুটপাত কোথায়, লোকেশন পাঠাও, অথবা সাহায্য।', danger: false },
@@ -217,7 +262,5 @@ Object.assign(PHRASES, {
   verbosity_normal: { file: 'verbosity_normal.mp3', text: 'কথার মাত্রা: স্বাভাবিক', danger: false },
   verbosity_high:   { file: 'verbosity_high.mp3',   text: 'কথার মাত্রা: বেশি', danger: false },
 });
-// রেকর্ড বাকি এমন বাক্য: ক্লিপ না আসা পর্যন্ত instead-এর ক্লিপগুলো বাজে, যাতে সবসময় একটাই কণ্ঠ থাকে।
-// ক্লিপ audio/ai/-তে এলে (আর gen-phrases চালালে) নিজে থেকেই নতুনটা বাজবে।
-const LATER = (id, text, instead) => { PHRASES[id] = { file: id + '.mp3', text, danger: false, instead }; };
+LATER('ask_unknown', 'এটা আমি জানি না', ['ask_fail']);
 LATER('cross_help', 'গাড়ির শব্দ শুনুন, কাউকে সাথে নিয়ে রাস্তা পার হোন', ['stop_now', 'none_center']);

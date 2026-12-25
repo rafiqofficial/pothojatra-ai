@@ -1,4 +1,4 @@
-"""রাস্তার মডেল + "পথ খোলা?" মাথা এক ফাইলে। export2.py <street.pt> <clear.pt> <out> <items.json>
+"""রাস্তার মডেল + "পথ খোলা?" মাথা এক ফাইলে। export2.py <street.pt বা শুধু মাথা> <clear.pt> <out> <items.json>
 আউটপুট দুটো: boxes (যেকোনো মাপে) আর clear (শুধু খাড়া ৩৫২×২৫৬): ১৬ কলাম × ৮ দূরত্ব-সীমার সম্ভাবনা"""
 import sys; sys.path.insert(0,'/root/depth'); sys.path.insert(0,'/root/train'); import export_tfjs as E, json, numpy as np, os; from head import ClearHead,torch,nn,build
 class X2(E.X):
@@ -27,12 +27,16 @@ class X2(E.X):
         for r in h.r: x=s.add('AddV2',[x,s.seq(x,r)],{})
         x=s.seq(s.seq(s.seq(x,h.q),h.h),h.t); x=s.add('Reshape',[x,s.const(np.array([-1,h.n]),'rs')],{})
         s.nodes.append(dict(name='clear',op='Sigmoid',input=[x],attr=dict(T=dict(type='DT_FLOAT'))))
-st,cl,out,items=sys.argv[1:5]; C=json.load(open(items))['cl']; m=build(len(C)); m.load_state_dict(torch.load(st,map_location='cpu')['ema']); m.eval(); sd=torch.load(cl,map_location='cpu'); h=ClearHead(); h.load_state_dict(sd); h.eval(); h.n=8
+        # ঘর নাকি বাইরে: p0-র গড়ের ওপর একটা সরল হিসাব (chk/scene.py fit)
+        z=np.load('/root/chk/scene_w.npz'); g=s.add('Mean',[p0,s.const(np.array([1,2]),'ax')],dict(keep_dims=dict(b=False),Tidx=dict(type='DT_INT32')))
+        g=s.add('MatMul',[g,s.const(z['w'].reshape(-1,1).astype(np.float32),'sw')],dict(transpose_a=dict(b=False),transpose_b=dict(b=False)))
+        g=s.add('AddV2',[g,s.const(np.array([float(z['b'])],np.float32),'sb')],{}); s.nodes.append(dict(name='scene',op='Sigmoid',input=[g],attr=dict(T=dict(type='DT_FLOAT'))))
+st,cl,out,items=sys.argv[1:5]; C=json.load(open(items))['cl']; m=build(len(C)); m.load_state_dict(torch.load('/root/train/runs/mix7.pt',map_location='cpu')['ema']); (lambda e: m.load_state_dict(e) if any(k.startswith('backbone') for k in e) else m.head.load_state_dict(e))(torch.load(st,map_location='cpu')['ema']); m.eval(); sd=torch.load(cl,map_location='cpu'); h=ClearHead(); h.load_state_dict(sd); h.eval(); h.n=8
 # export()-এর ভেতরে p2,p1,p0 ধরার জন্য: 'boxes' যোগ হওয়ার ঠিক আগে clear শাখা জোড়া
 src=open('/root/train/export_tfjs.py').read(); src=src[src.index('def export('):src.index("if __name__=='__main__'")]
-src=src.replace("; hd=m.head; outs=[]","; s.clear(HC,p2,p1,p0,up); hd=m.head; outs=[]").replace("s=X()","s=X2()").replace("outputs=dict(boxes=dict(name='boxes:0',dtype='DT_FLOAT'))","outputs=dict(boxes=dict(name='boxes:0',dtype='DT_FLOAT'),clear=dict(name='clear:0',dtype='DT_FLOAT'))").replace("userDefinedMetadata=dict(classes=classes,input=[H,W])","userDefinedMetadata=dict(classes=classes,input=[H,W],clear=CM)")
+src=src.replace("; hd=m.head; outs=[]","; s.clear(HC,p2,p1,p0,up); hd=m.head; outs=[]").replace("s=X()","s=X2()").replace("outputs=dict(boxes=dict(name='boxes:0',dtype='DT_FLOAT'))","outputs=dict(boxes=dict(name='boxes:0',dtype='DT_FLOAT'),clear=dict(name='clear:0',dtype='DT_FLOAT'),scene=dict(name='scene:0',dtype='DT_FLOAT'))").replace("userDefinedMetadata=dict(classes=classes,input=[H,W])","userDefinedMetadata=dict(classes=classes,input=[H,W],clear=CM,scene=True)")
 assert 's.clear(HC' in src and "clear=CM" in src
 import data; G=dict(vars(E)); G.update(X2=X2,HC=h,CM=[round(float(t),2) for t in data.TH]); exec(src,G); G['export'](m,out,352,256,C)
 if os.environ.get('REF'):
     import cv2; im=cv2.resize(cv2.imread(os.environ['REF']),(256,352)); cv2.imwrite('/root/work/ref6.png',im)
-    with torch.inference_mode(): f=m.backbone(torch.from_numpy(im.transpose(2,0,1)[None].copy()).float()); print('REF',h(*f).sigmoid()[0,:,[2,4]].T.numpy().round(3).tolist())
+    with torch.inference_mode(): f=m.backbone(torch.from_numpy(im.transpose(2,0,1)[None].copy()).float()); z=np.load('/root/chk/scene_w.npz'); print('REF',h(*f).sigmoid()[0,:,[2,4]].T.numpy().round(3).tolist(),'scene',float(torch.sigmoid(f[2].mean((2,3))[0]@torch.tensor(z['w'],dtype=torch.float32).flatten()+float(z['b']))))

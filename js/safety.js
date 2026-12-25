@@ -133,7 +133,7 @@ const Safety = (() => {
     Sound.say('safety_ask');
     warmLocation();
     answerAt = performance.now() + ANSWER_MS;
-    check.hidden = false;
+    check.classList.remove('late'); check.hidden = false;
     check.style.setProperty('--count', ANSWER_MS / 1000 + 's');
     let warned = false, nextAsk = performance.now() + ASK_REPEAT_MS, shown = null;
     const step = () => {
@@ -143,7 +143,7 @@ const Safety = (() => {
       document.getElementById('check-num').textContent = bnNum(sec);
       if (left <= 0) return alarm();
       if (left <= COUNT_MS) {
-        if (!warned) { warned = true; Sound.stopAll(); Sound.say('safety_count'); }
+        if (!warned) { warned = true; check.classList.add('late'); Sound.stopAll(); Sound.say('safety_count'); }
         else Sound.cue(left < COUNT_MS / 3 ? 2 : 1);
         if ('vibrate' in navigator) navigator.vibrate(120);
       } else if (now >= nextAsk && !Sound.isBusy()) { nextAsk = now + ASK_REPEAT_MS; Sound.say('safety_ask'); }

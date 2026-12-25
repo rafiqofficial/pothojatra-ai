@@ -4,22 +4,23 @@ const assert = require('node:assert');
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = path.join(__dirname, '..');
 const ctx = { module: undefined, performance: { now: () => 0 } }; vm.createContext(ctx);
-for (const f of ['phrases', 'clips', 'engine', 'street', 'money', 'intents', 'listen']) vm.runInContext(fs.readFileSync(`${root}/js/${f}.js`, 'utf8'), ctx);
-vm.runInContext('this.X = { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, COCO_BN, decodeBoxes, mergeDets, clearLanes, createNoteReader, noteWindow, createEndpointer };', ctx);
-const { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, decodeBoxes, mergeDets, clearLanes, createNoteReader, noteWindow, createEndpointer } = ctx.X;
+for (const f of ['phrases', 'clips', 'thresholds', 'engine', 'street', 'money', 'intents', 'listen']) vm.runInContext(fs.readFileSync(`${root}/js/${f}.js`, 'utf8'), ctx);
+vm.runInContext('this.X = { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, COCO_BN, decodeBoxes, mergeDets, clearLanes, createNoteReader, noteWindow, createEndpointer, createQuickGo };', ctx);
+const { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, decodeBoxes, mergeDets, clearLanes, createNoteReader, noteWindow, createEndpointer, createQuickGo } = ctx.X;
 
 const box = (cx, h, bottom, w = h * 0.6) => ({ x1: cx - w / 2, x2: cx + w / 2, y1: bottom - h, y2: bottom });
 const det = (cls, cx, h, bottom, w) => ({ cls, score: 0.8, box: box(cx, h, bottom, w) });
 // scene(t) → সনাক্তকরণ; fps হারে চালিয়ে বলা কথা ফেরত
 function play(scene, ms, { fps = 6, verbosity = 'normal', busyMs = 1600 } = {}) {
   const said = []; let now = 0, busy = 0, ticks = 0;
-  const e = createEngine({ say: (x, o = {}) => { const ids = [].concat(x); said.push({ id: ids[0], go: ids.find((x) => /^(go_|wait_slow)/.test(x)) || null, t: now, ...o }); busy = now + busyMs * ids.length; }, isBusy: () => now < busy, tick: () => ticks++ });
+  const e = createEngine({ say: (x, o = {}) => { const ids = [].concat(x); said.push({ id: ids[0], go: ids.find((x) => /^(go_|wait_slow|search_on)/.test(x)) || null, t: now, ...o }); busy = now + busyMs * ids.length; }, isBusy: () => now < busy, tick: () => ticks++ });
   e.setVerbosity(verbosity);
   let res;
   // scene ফেরত দেয় বাক্সের তালিকা, অথবা { dets, clear }
-  for (; now <= ms; now += 1000 / fps) { const s = scene(now); res = Array.isArray(s) ? e.update(s, now) : e.update(s.dets || [], now, s.clear); }
+  for (; now <= ms; now += 1000 / fps) { const s = scene(now); res = Array.isArray(s) ? e.update(s, now) : e.update(s.dets || [], now, s.clear, s.scene); }
   return { said, ids: said.map((s) => s.id), e, res, ticks };
 }
+const lanes3 = (raw, lim) => { const { left, center, right } = clearLanes(raw, lim); return { left, center, right }; };
 const jitter = (i, a) => a * Math.sin(i * 12.9898);
 
 test('খালি দৃশ্যে চুপ, শুধু ১৫ সেকেন্ডে টিক', () => {
@@ -80,7 +81,7 @@ test('কম মাত্রায় শুধু বিপদ', () => {
 });
 test('প্রশ্নের উত্তর: দিকভেদে আসল নাম, না থাকলে none', () => {
   const { e } = play(() => [det('chair', 0.12, 0.4, 0.8, 0.2), det('car', 0.5, 0.3, 0.7, 0.3)], 1500);
-  assert.deepEqual([...e.query('left')], ['at_left_mid', 'what_chair']);
+  assert.deepEqual([...e.query('left')], ['chair_left_mid']);
   assert.deepEqual([...e.query('center')], ['car_mid', 'go_right']); // বামে চেয়ার, তাই ডানে
   assert.deepEqual([...e.query('right')], ['none_right']);
 });
@@ -119,7 +120,7 @@ test('সামনে কাছে রিকশা: বিপদ', () => {
 });
 test('held ফল নতুন দেখা নয়: এক ফ্রেমের ভুল থেকে কথা আসে না', () => {
   let i = 0;
-  const chair = det('chair', 0.5, 0.6, 0.95, 0.5);
+  const chair = det('couch', 0.5, 0.6, 0.95, 0.5);
   assert.deepEqual(play(() => (i++ === 0 ? [chair] : i === 2 ? [{ ...chair, held: true }] : []), 3000).ids, []);
   i = 0; // সত্যিকারের চেয়ার: এক ফ্রেম পরপর নতুন, মাঝে held
   assert.equal(play(() => [i++ % 2 ? { ...chair, held: true } : chair], 2000).ids[0], 'blocked_ahead');
@@ -145,7 +146,7 @@ test('টাকার নোট: কয়েকবার দেখে প্র
   const B = { x1: 0.1, y1: 0.1, x2: 0.5, y2: 0.4 }, B2 = { x1: 0.5, y1: 0.6, x2: 0.9, y2: 0.9 };
   const f = (...a) => a.map(([cls, score, box = B]) => ({ cls, score, box }));
   const read = (n, make) => { const r = createNoteReader(); let out = null, k = 0; while (k < n && !(out = r.add(make(k)))) k++; return [out, k + 1]; };
-  assert.deepEqual(read(12, () => [f(['500', 0.95]), f(['500', 0.95])]), ['500', 2]);       // স্পষ্ট: দুই ফ্রেমেই
+  assert.deepEqual(read(12, () => [f(['500', 0.95]), f(['500', 0.95])]), ['500', 3]);       // স্পষ্ট: তিন ফ্রেমেই
   assert.equal(read(12, () => [f(['500', 0.7]), f(['500', 0.75])])[0], '500');               // একটু ভাঁজ: কয়েক ফ্রেম লাগে
   assert.equal(read(1, () => [f(['500', 0.98])])[0], null);                                   // এক ঝলকে নয়
   assert.equal(read(20, (k) => [f([k % 2 ? '20' : '100', 0.85])])[0], null);                  // ২০ না ১০০ দোটানা
@@ -183,8 +184,8 @@ test('দিক: সামনে কাছে দাঁড়ানো রিক
   assert.equal(r.said.find((s) => s.danger).go, null);
 });
 test('দিক: সামনে আর দুই পাশে বাধা → "থামুন, পথ খুঁজুন", কোনো দিকে পাঠায় না', () => {
-  const r = play(() => [det('chair', 0.5, 0.6, 0.95, 0.3), det('chair', 0.12, 0.5, 0.9, 0.2), det('chair', 0.88, 0.5, 0.9, 0.2)], 15000);
-  assert.equal(r.ids[0], 'blocked_ahead'); assert.equal(r.said[0].go, 'go_search'); assert.equal(r.res.way, null);
+  const r = play(() => [det('couch', 0.5, 0.6, 0.95, 0.3), det('couch', 0.12, 0.5, 0.9, 0.2), det('couch', 0.88, 0.5, 0.9, 0.2)], 15000);
+  assert.equal(r.ids[0], 'blocked_ahead'); assert.equal(r.said[0].go, 'search_on'); assert.equal(r.res.way, null); // "সামনে বাধা, থামুন। আশপাশেও বাধা, …"
   assert.ok(!r.said.some((s) => ['go_left', 'go_right', 'go_middle'].includes(s.go)));
 });
 test('দিক: দুই পাশে বাধা, মাঝখান খালি → মাঝখান দিয়ে', () => {
@@ -220,7 +221,7 @@ test('একটা ফ্রেমের ভুল মাপে কথা আস
 test('পাশের একটু দূরের মানুষে পথ বন্ধ ধরা হয় না, গাড়িতে হয়; সব বন্ধ কিন্তু বাধা দূরে হলে ধীরে', () => {
   const near = { ...OPEN, center: 'near', right: 'near' }, man = det('person', 0.12, 0.45, 0.7, 0.1), car = det('car', 0.15, 0.5, 0.76, 0.25);
   assert.equal(play(() => ({ dets: [man], clear: near }), 1500).said[0].go, 'go_left');
-  assert.equal(play(() => ({ dets: [car], clear: near }), 1500).said[0].go, 'go_search');
+  assert.equal(play(() => ({ dets: [car], clear: near }), 1500).said[0].go, 'search_on');
   assert.equal(play(() => ({ clear: { left: 'near', center: 'mid', right: 'near' } }), 2500).said[0].go, 'wait_slow');
 });
 test('ভাঙা ফুটপাতে মাঝেমধ্যে বা কম নিশ্চিত "সিঁড়ি": চুপ; সত্যিকারের সিঁড়ি বলে', () => {
@@ -269,8 +270,38 @@ test('বলা দিকটা বন্ধ হয়ে গেলে নতু
   assert.ok(r.said.length <= 2, r.ids.join());
 });
 test('বাধা না সরলে দিকটা মাঝেমাঝে আবার বলে, চুপ করে দাঁড় করিয়ে রাখে না', () => {
-  const r = play(() => ({ clear: { ...OPEN, center: 'near', right: 'near' } }), 20000);
-  const g = r.said.filter((s) => s.go === 'go_left').length; assert.ok(g >= 3 && g <= 5, String(g));
+  const r = play(() => ({ clear: { ...OPEN, center: 'near', right: 'near' } }), 90000);
+  assert.deepEqual(r.said.map((s) => s.go), ['go_left', 'go_left', 'go_left']); // প্রথমবার + দুবার মনে করানো, তারপর চুপ
+  assert.ok(r.said[1].t - r.said[0].t >= 8000 && r.said[2].t - r.said[1].t >= 20000);
+});
+test('প্রশ্ন চালু থাকলে নিজে থেকে "ডানে বাধা, বামে বাধা" নয়: শুধু গাড়ির বিপদ আর একদম সামনে গর্ত; বন্ধ করলে আবার আগের মতো', () => {
+  const said = [], nudges = []; let now = 0, dets = [], clear = { ...OPEN, center: 'near', right: 'near' };
+  const e = createEngine({ say: (x) => said.push([].concat(x).join('+')), isBusy: () => false, tick: () => {}, nudge: () => nudges.push(now) });
+  const run = (ms) => { for (const end = now + ms; now < end; now += 160) e.update(dets, now, clear); };
+  e.setQuiet(true); run(20000);
+  assert.deepEqual(said, []); assert.equal(nudges.length, 1); // কথা নয়, একবার ছোট শব্দ
+  dets = [det('car', 0.5, 0.6, 0.95, 0.5)]; run(1500); assert.match(said[0], /^car_near/); assert.ok(!said[0].includes('go_'));
+  dets = [flat('hole', 0.5, 0.95)]; run(3000); assert.equal(said[1], 'hole_near');
+  dets = []; run(2000); said.length = 0;
+  e.setQuiet(false); run(1500); assert.equal(said[0], 'blocked_ahead+go_left');
+  // "আমাকে পথ দেখাও": উত্তরেই বলা হয়ে গেছে, তাই সাথে সাথে আবার নয়; ৯ সেকেন্ড পরে মনে করানো
+  e.setQuiet(true); run(1000); said.length = 0; e.setQuiet(false, true, now); e.noteSpoken(now); run(8000); assert.deepEqual(said, []); run(3000); assert.deepEqual(said, ['go_left']);
+});
+test('প্রশ্নের উত্তর: "সামনে কী?", "আগাবো?", "বামে চাপব?" কী আছে আর কী করবেন, দুটোই বলে', () => {
+  const ask = (clear, dets = []) => play(() => ({ dets, clear: { ...OPEN, ...clear } }), 2000).e;
+  assert.deepEqual([...ask({}).query('center')], ['go_ahead']); assert.deepEqual([...ask({}).advise()], ['go_ahead']);
+  let e = ask({ center: 'near', right: 'near' });
+  assert.deepEqual([...e.query('center')], ['blocked_ahead', 'go_left']); assert.deepEqual([...e.advise()], ['blocked_ahead', 'go_left']);
+  assert.deepEqual([...e.checkSide('left')], ['go_left']); assert.deepEqual([...e.checkSide('right')], ['obstacle_right_near', 'go_left']);
+  e = ask({ left: 'near' }); assert.deepEqual([...e.checkSide('left')], ['obstacle_left_near', 'go_on']);
+  assert.deepEqual([...ask({}, [det('person', 0.5, 0.2, 0.6, 0.08)]).query('center')], ['person_far', 'go_on']);
+  // একটু আগে সামনে গর্ত ছিল: "সোজা এগোন" নয়
+  e = play((t) => ({ dets: t < 2000 ? [flat('hole', 0.5, 0.9)] : [], clear: OPEN }), 4500).e; assert.deepEqual([...e.advise(4500)], ['none_center']);
+});
+test('ঘরের ভেতর: রিকশা, গর্তের নাম আসে না; কিছু থাকলে শুধু "বাধা"', () => {
+  const see = (scene) => play(() => ({ dets: [det('rickshaw', 0.5, 0.6, 0.95, 0.5), flat('hole', 0.5, 0.95)], clear: { ...OPEN, center: 'near', tight: { ...OPEN, center: 'near' } }, scene }), 6000).ids;
+  assert.ok(see(0.95).length > 0 && see(0.95).every((x) => !/rickshaw|hole|car/.test(x)), see(0.95).join());
+  assert.ok(see(0.05).some((x) => /rickshaw/.test(x)));
 });
 test('শুরুতে সামনে খোলা থাকলে একবার "ছড়ি দিয়ে দেখে সোজা এগোন"', () => {
   assert.deepEqual(play(() => ({ clear: OPEN }), 14000).ids, ['go_ahead']);
@@ -278,11 +309,25 @@ test('শুরুতে সামনে খোলা থাকলে একব�
 test('দিক: কোথাও "পিছু", "মিটার" বা "নিরাপদ" নেই', () => {
   for (const p of Object.values(PHRASES)) assert.ok(!/পিছু হ|পিছিয়ে|মিটার দূর|পথ নিরাপদ|পরিষ্কার/.test(p.text), p.text);
 });
+test('দিক: পুরো বাক্য ৩০ সেকেন্ডে একবার, মাঝে ছোট করে', () => {
+  const q = createQuickGo(30000), say = (ids, t) => [...q(ids, t)].join('+');
+  assert.equal(say(['person_near', 'go_left'], 0), 'person_near+go_left');
+  assert.equal(say(['pole_near', 'go_right'], 5000), 'pole_near+right_now');
+  assert.equal(say('go_middle', 20000), 'middle_now');
+  assert.equal(say('go_left', 31000), 'go_left');
+  assert.equal(say('go_search', 32000), 'go_search');
+});
+test('ডাস্টবিন: নাম আর দিক জোড়া দিয়ে বলে, পাশ দিয়ে পাঠায়', () => {
+  const r = play(() => [det('dustbin', 0.5, 0.45, 0.92, 0.25)], 2000);
+  assert.equal(r.said[0].id, 'dustbin_near'); assert.ok(['go_left', 'go_right'].includes(r.said[0].go));
+  assert.equal(PHRASES.dustbin_near.text, 'একদম সামনে ডাস্টবিন');
+});
 test('একটাই কণ্ঠ: প্রতিটি বাক্যের Enzo ক্লিপ আছে, অন্য কোনো কণ্ঠের ফাইল নেই', () => {
   const have = new Set(CLIPS.ai);
   // রেকর্ড বাকি বাক্যের বদলি ক্লিপ থাকতেই হবে
-  for (const p of Object.values(PHRASES)) if (p.instead && !have.has(p.file)) for (const id of p.instead) assert.ok(have.has(PHRASES[id].file), id);
-  const files = [...new Set(Object.values(PHRASES).filter((p) => !p.instead || have.has(p.file)).map((p) => p.file))].sort();
+  const clips = (id) => (PHRASES[id].parts ? PHRASES[id].parts.flatMap(clips) : PHRASES[id].instead && !have.has(PHRASES[id].file) ? PHRASES[id].instead.flatMap(clips) : [PHRASES[id].file]);
+  for (const id in PHRASES) for (const f of clips(id)) assert.ok(have.has(f), id + ': ' + f);
+  const files = [...new Set(Object.values(PHRASES).filter((p) => !p.parts && (!p.instead || have.has(p.file))).map((p) => p.file))].sort();
   assert.deepEqual(fs.readdirSync(`${root}/audio/ai`).filter((f) => f.endsWith('.mp3')).sort(), files);
   assert.deepEqual([...CLIPS.ai].sort(), files); assert.deepEqual(Object.keys(CLIPS), ['ai']);
   for (const f of files) assert.ok(fs.statSync(`${root}/audio/ai/${f}`).size > 3000, f);
@@ -295,7 +340,7 @@ test('নানাভাবে করা প্রশ্ন (একটানা 
   const T = {
     center: ['সামনে কী আছে', 'আমার সামনে কিছু আছে নাকি', 'সামনে কি দেখতে পাচ্ছো', 'সামনে কোনো বাধা আছে', 'সামনে গর্ত আছে কি', 'আগে কী আছে বলো'],
     left: ['বামে কী আছে', 'আমার বাম পাশে কে আছে', 'বাম দিকটা দেখো', 'বাঁ দিকে কী'], right: ['ডানে কি', 'ডাইনে কী আছে', 'ডান পাশটা খালি আছে'],
-    guide: ['কোন দিকে যাব', 'এখন কোনদিকে যাবো', 'কোন দিক দিয়ে হাঁটব', 'আমি কি সোজা যাব', 'আমি কি যেতে পারি', 'কই যামু', 'পথ দেখাও', 'রাস্তা খালি আছে'],
+    guide: ['কোন দিকে যাব', 'এখন কোনদিকে যাবো', 'কোন দিক দিয়ে হাঁটব', 'আমি কি সোজা যাব', 'আমি কি যেতে পারি', 'কই যামু', 'রাস্তা খালি আছে'],
     money: ['এটা কত টাকার নোট', 'কত টাকা', 'এই নোটটা কত', 'টাকাটা দেখো'], what: ['এটা কী', 'এইটা কী জিনিস', 'ওটা কি'],
     around: ['আশেপাশে কী আছে', 'চারপাশে কি আছে বলো'], people: ['সামনে মানুষ আছে', 'কেউ আছে', 'কয়জন মানুষ'], vehicle: ['গাড়ি আসছে কি', 'কোনো রিকশা আছে'],
     cross: ['রাস্তা পার হব', 'রাস্তাটা পার হওয়া যাবে'], again: ['আবার বলো', 'কী বললে', 'আবার বলেন তো'], footpath: ['ফুটপাত কোথায়'],
@@ -303,6 +348,26 @@ test('নানাভাবে করা প্রশ্ন (একটানা 
     ask_off: ['প্রশ্ন বন্ধ করো', 'এই সিস্টেমটি অফ করুন', 'এই প্রশ্নটা করা এখন বন্ধ করতে চাই', 'বন্ধ করো', 'এখন বন্ধ করো', 'অফ করো'], stop: ['অ্যাপ বন্ধ করো'],
   };
   for (const [want, qs] of Object.entries(T)) for (const q of qs) assert.equal(intentOf(q, true), want, q);
+});
+test('প্রশ্নের সময়: আগাবো?, বামে চাপব?, পথ দেখাও, বন্ধ করো (নানাভাবে বলা)', () => {
+  const T = {
+    ask_off: ['প্রশ্ন বন্ধ করো', 'বন্ধ করো', 'বন্ধ কর', 'এখন বন্ধ করো', 'অফ করো', 'আচ্ছা বন্ধ করো', 'ঠিক আছে এবার বন্ধ করো', 'প্রশ্ন করা বন্ধ করো', 'এই সিস্টেমটি অফ করুন', 'আর প্রশ্ন নাই', 'আর লাগবে না', 'প্রশ্ন শেষ', 'থামো', 'বন্ধ হও', 'বন্ধ করে দাও', 'আর শুনতে হবে না', 'মাইক বন্ধ করো', 'প্রশ্ন অফ করো', 'বন্ধ', 'এই অ্যাপের প্রশ্ন বন্ধ করো', 'এই প্রশ্নটা করা এখন বন্ধ করতে চাই আমি'],
+    lead: ['আমাকে এখন পথ দেখাও', 'আমাকে গাইড করো', 'তুমি আমাকে এখন গাইড করো', 'আচ্ছা ঠিক আছে তুমি আমার সাথে বলিও', 'পথ দেখাও', 'রাস্তা দেখাও', 'দিক নির্দেশনা দাও', 'তুমি বলতে থাকো', 'নিজে থেকে বলো', 'আগের মতো বলো', 'আমাকে পথ বলে দাও', 'আবার শুরু করো', 'আমাকে নিয়ে চলো'],
+    guide: ['কোন দিকে যাব', 'আগাবো কিনা', 'সামনে যাবো কিনা', 'আমি কি আগাবো', 'সামনে যাব', 'সামনে আগানো যাবে', 'কী করব কিছুই বুঝতেছি না', 'কি করব', 'আমি কিছু বুঝতে পারছি না', 'ডানে যাব না বামে যাব', 'বামে চাপবো নাকি ডানে চাপবো', 'আমি কি এগোতে পারি', 'সোজা যাব', 'এখন কি হাঁটব', 'আমি কি থামব', 'রাস্তা খালি আছে', 'এখন কী করি', 'কোনদিকে চাপব', 'আমি আটকে গেছি', 'যাওয়া যাবে'],
+    go_left: ['বামে চাপবো', 'বামে চাপব কি', 'আমি কি বামে যাব', 'বাম দিকে যাওয়া যাবে', 'বামে সরব'],
+    go_right: ['ডানে চাপবো', 'ডানে আমি কি চাপবো', 'ডান দিকে যেতে পারি', 'ডানে সরব নাকি'],
+    center: ['সামনে কী', 'সামনে কি আছে', 'সামনে কিছু আছে', 'সামনে খালি আছে', 'সামনে কোনো বাধা আছে', 'বাধা কত দূরে আছে'],
+    left: ['বামে কী আছে', 'বাম দিকে কি'],
+    right: ['ডানে কি আছে', 'ডান পাশে কী দেখছো'],
+    find: ['চেয়ারটা কোথায়', 'বসার জায়গা আছে', 'আমার ফোনটা কোথায়', 'ডাস্টবিন কোথায়'],
+    quiet: ['চুপ করো', 'এখন কথা বলো না', 'আর বলতে হবে না'],
+    less: ['কম কথা বলো'],
+    stop: ['অ্যাপ বন্ধ করো', 'পথযাত্রা বন্ধ করো'],
+    cross: ['রাস্তা পার হব', 'রাস্তাটা পার হওয়া যাবে', 'আমি রাস্তা পার হতে চাই'],
+    again: ['আবার বলো', 'শুনতে পাইনি কী বললে'],
+    none: ['ভাই সামনে যান', 'ডানে চাপেন মামা', 'আজকে অনেক গরম পড়ছে', 'বাম পাশে রাখেন', 'তুমি কালকে আসবা না', 'এই মামা যাবেন মিরপুর', 'সামনে নামব', 'চেয়ারটা নিয়ে আসো', 'কাল বাজার থেকে মাছ কিনে আনছি', 'আমার ছেলেটা স্কুলে গেছে সকালে', 'এই চা গরম এই চা গরম', 'আজকে কয়টা বাজে', 'দোকানটা বন্ধ হয়ে গেছে', 'এখন দোকান বন্ধ', 'ভাই বামে যাবেন', 'সামনে যাবেন নাকি মামা', 'ডানে যান', 'রাস্তাটা বন্ধ কেন'],
+  };
+  for (const [want, qs] of Object.entries(T)) for (const q of qs) assert.equal(intentOf(q, true) || 'none', want, q);
 });
 test('আশপাশের মানুষের কথা প্রশ্ন নয়', () => {
   for (const q of ['ভাই সামনে যান', 'ডানে চাপেন মামা', 'আজকে অনেক গরম পড়ছে', 'বাম পাশে রাখেন', 'তুমি কালকে আসবা না', 'এই মামা যাবেন মিরপুর', 'সামনে নামব', '']) assert.equal(intentOf(q, true), null, q);
@@ -334,8 +399,16 @@ test('"পথ খোলা?" মাপ → তিন ভাগ: নাম ছা
   const lim = [1, 1.4, 1.8, 2.3, 3, 4, 5, 7];
   const raw = (dist) => Float32Array.from({ length: 128 }, (_, i) => (dist[i >> 3] < lim[i % 8] ? 0.9 : 0.1));
   const row = (...parts) => parts.flatMap(([n, d]) => Array(n).fill(d));
-  assert.deepEqual({ ...clearLanes(raw(row([16, 9])), lim) }, { left: 'none', center: 'none', right: 'none' });
-  assert.deepEqual({ ...clearLanes(raw(row([5, 9], [6, 1.6], [5, 2])), lim) }, { left: 'none', center: 'near', right: 'mid' });
-  assert.deepEqual({ ...clearLanes(raw(row([5, 1.2], [6, 2.6], [5, 9])), lim) }, { left: 'near', center: 'mid', right: 'none' });
+  assert.deepEqual(lanes3(raw(row([16, 9])), lim), { left: 'none', center: 'none', right: 'none' });
+  assert.deepEqual(lanes3(raw(row([5, 9], [6, 1.6], [5, 2])), lim), { left: 'none', center: 'near', right: 'mid' });
+  assert.deepEqual(lanes3(raw(row([5, 1.2], [6, 2.6], [5, 9])), lim), { left: 'near', center: 'mid', right: 'none' });
   assert.equal(clearLanes(raw(row([7, 9], [1, 1.2], [8, 9])), lim).center, 'none');
+});
+test('নতুন জিনিস: গাছ দূর থেকে বড় দেখালেও দূরেই, আর নামের ক্লিপ না থাকলে "বাধা"', () => {
+  // গাছের মাথা ছবির উপর পর্যন্ত, গোড়া দূরে: "একদম সামনে গাছ" বলা যাবে না
+  assert.ok(!play(() => [det('tree', 0.5, 0.6, 0.62, 0.4)], 4000).ids.some((x) => /tree_(near|mid)/.test(x)));
+  assert.equal(play(() => [det('tree', 0.5, 0.9, 0.93, 0.4)], 2000).ids[0], 'tree_near');
+  assert.equal(play(() => [det('dustbin', 0.5, 0.5, 0.95, 0.3)], 2000).ids[0], 'dustbin_near');
+  assert.deepEqual([...PHRASES.name_dustbin.instead], ['name_obstacle']);
+  assert.deepEqual([...PHRASES.dustbin_left_near.parts], ['at_left_near', 'name_dustbin']);
 });

@@ -99,7 +99,7 @@ p, h1, h2 { margin: 0; }
 .caption {
   position: absolute; z-index: 3; top: calc(10px + var(--st)); left: calc(12px + var(--sl)); right: calc(12px + var(--sr));
   min-height: 82px; display: flex; align-items: center; gap: 14px; padding: 12px 20px;
-  border-radius: 28px; background: rgba(58, 16, 51, .9); pointer-events: none; transition: background-color .16s linear;
+  border-radius: 28px; background: rgba(58, 16, 51, .9); pointer-events: none; transition: background-color .45s;
 }
 #last-why { font: 600 19px/1.25 var(--display); color: #FFD0AE; }
 #last-why:empty { display: none; }
@@ -113,44 +113,38 @@ p, h1, h2 { margin: 0; }
 .caption[data-dir='stop'] .cap-stop { display: block; }
 .caption[data-kind='danger'] { background: var(--red); }
 .caption[data-kind='danger'] .cap-dir, .caption[data-kind='danger'] #last-why { color: var(--white); }
-.go-arrow {
-  position: absolute; z-index: 3; left: 0; right: 0; margin: auto; width: min(68vw, 300px); bottom: calc(var(--dock) + 64px); pointer-events: none;
-  fill: none; stroke: #fff; stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 3px 10px rgba(42, 10, 38, .55));
-}
-.go-arrow path { display: none; }
-.run[data-go='left'] .g-left, .run[data-go='right'] .g-right, .run[data-go='center'] .g-center { display: block; }
-
 .zones { position: absolute; inset: 0 0 var(--dock); z-index: 2; display: flex; }
 .zone {
   flex: 1; border: 0; padding: 0; background: transparent; position: relative;
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
+/* নিচের তিন ঘর: বামে, সামনে, ডানে; কিছু থাকলে তার নাম */
 .zone span {
-  position: absolute; left: 0; right: 0; bottom: 14px; text-align: center;
-  font: 700 21px/1.2 var(--display); text-shadow: 0 1px 6px rgba(0, 0, 0, .9);
+  position: absolute; left: 4px; right: 4px; bottom: 10px; min-height: 64px; padding: 7px 4px; border-radius: 22px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: rgba(58, 16, 51, .72); color: var(--muted); font: 600 17px/1.2 var(--display); transition: background-color .45s, color .45s;
 }
+.zone:first-child span { left: calc(12px + var(--sl)); } .zone:last-child span { right: calc(12px + var(--sr)); }
+.zone i { font: 700 20px/1.15 var(--display); color: var(--ink); }
+.zone i.long { font-size: 16px; } /* মোটরসাইকেল, বৈদ্যুতিক খুঁটি */
+.zone i:empty { display: none; }
+.zone[data-on='true'] span { background: rgba(255, 176, 112, .96); color: var(--night-2); }
 .zone:focus-visible { outline-offset: -8px; border-radius: 30px; }
-.zone.asked { background: rgba(255, 138, 76, .22); }
+.zone.asked span { background: var(--white); color: var(--ink); transition: none; }
 
-/* তিন ভাগ: ফুটপাতের দিশা-টাইলের ভাষায়। দাগ = এদিকে চলুন, দানা = বাধা। খালি ভাগ মানে নিরাপদ নয়, তাই সবুজ নেই। */
-.lanes { position: absolute; z-index: 1; inset: 0 0 var(--dock); display: flex; pointer-events: none; }
-.lane { flex: 1; position: relative; transition: background-color .12s linear; }
-.lane + .lane { border-left: 2px solid rgba(255, 255, 255, .5); }
-.lane i { position: absolute; inset: auto 0 52px; height: 56%; opacity: 0; transition: opacity .12s linear; -webkit-mask-image: linear-gradient(transparent, #000 70%); mask-image: linear-gradient(transparent, #000 70%); }
-.tile-dots { background: radial-gradient(circle, currentColor 0 7px, transparent 8px) center / 26px 26px; color: var(--white); }
-.tile-bars { background: linear-gradient(90deg, transparent 32%, currentColor 32% 68%, transparent 68%) center / 33.34% 100%; color: var(--white); }
-.lane[data-state='mid'] { background: rgba(255, 138, 76, .3); }
-.lane[data-state='near'] { background: rgba(255, 138, 76, .62); }
-.lane[data-state='stop'] { background: rgba(212, 42, 22, .6); }
-.lane[data-state='near'] .tile-dots, .lane[data-state='stop'] .tile-dots { opacity: .95; }
-.lane[data-state='mid'] .tile-dots { opacity: .5; }
-.lane[data-go='true'] .tile-bars { opacity: .5; }
+/* সাদা পথরেখা (js/lanes.js): ছড়ির সাদা, আস্তে বাঁকে, কখনো ঝলকায় না */
+.lanes { position: absolute; z-index: 1; inset: 30% 0 calc(var(--dock) + 84px); pointer-events: none; }
+.lanes svg { width: 100%; height: 100%; }
+.way { stroke-width: 2.5; stroke-linejoin: round; }
+.way-stop { fill: var(--white); stroke: rgba(58, 16, 51, .4); stroke-width: 2; opacity: 0; transform: scaleX(.3); transform-origin: 195px 277px; transition: opacity .4s, transform .5s cubic-bezier(.2, .8, .3, 1); }
+.lanes[data-way='stop'] .way-stop { opacity: .95; transform: none; }
 
+/* ৩ সেকেন্ড চেপে ধরলে SOS: মাঝের গোলটা নিচ থেকে ভরে ওঠে */
 .hold-meter {
-  position: absolute; inset: 0; z-index: 4; pointer-events: none; display: grid; place-items: center;
-  background: var(--red); clip-path: inset(100% 0 0); opacity: .9;
+  position: absolute; z-index: 4; inset: 0 0 var(--dock); margin: auto; width: 230px; height: 230px; border-radius: 50%; pointer-events: none;
+  display: grid; place-items: center; background: var(--red); clip-path: inset(100% 0 0);
 }
-.hold-meter b { font: 700 110px/1 var(--display); }
+.hold-meter b { font: 700 78px/1 var(--display); }
 .run.holding .hold-meter { clip-path: inset(0); transition: clip-path 2.4s linear .6s; }
 
 .dock {
@@ -242,15 +236,17 @@ p, h1, h2 { margin: 0; }
 /* আপনি কি ঠিক আছেন? */
 .check {
   position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center;
-  padding: calc(34px + var(--st)) 20px calc(20px + var(--sb)); background: var(--red); color: var(--white);
+  padding: calc(34px + var(--st)) 20px calc(20px + var(--sb)); background: var(--night); color: var(--white); transition: background-color .6s;
 }
+/* শান্ত রঙে শুরু; শুধু শেষ ১০ সেকেন্ড লাল */
+.check.late { background: var(--red); }
 .check h2 { font: 700 clamp(36px, 10.6vw, 46px)/1.08 var(--display); max-width: 9em; }
 .check p { font: 600 20px/1.35 var(--display); max-width: 20em; }
 .check-dial { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; }
 .check-dial svg { width: 100%; height: 100%; max-height: 300px; fill: none; stroke-width: 13; stroke-linecap: round; transform: rotate(-90deg); }
-.check-dial .t { stroke: rgba(255, 255, 255, .3); } .check-dial .v { stroke: #fff; stroke-dasharray: 1; }
+.check-dial .t { stroke: rgba(255, 255, 255, .3); } .check-dial .v { stroke: var(--sun); stroke-dasharray: 1; transition: stroke .6s; } .check.late .v { stroke: #fff; }
 .check-dial b { position: absolute; font: 700 clamp(84px, 28vw, 120px)/1 var(--display); padding-top: .12em; }
-.check-ok { width: 100%; max-width: 620px; min-height: 168px; border: 0; border-radius: 36px; background: var(--white); color: #A81D0C; font: 700 40px/1.1 var(--display); }
+.check-ok { width: 100%; max-width: 620px; min-height: 168px; border: 0; border-radius: 36px; background: var(--white); color: var(--night); font: 700 40px/1.1 var(--display); }
 .steps { list-style: bengali; margin: 6px 0; padding-left: 24px; font-size: 17px; } .steps li { margin: 8px 0; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -268,12 +264,11 @@ p, h1, h2 { margin: 0; }
 
 @media (max-height: 700px) {
   .start { min-height: 92px; } .tile { min-height: 62px; } .home-foot { font-size: 14px; } .home > .scene { margin-top: -44px; }
-  .go-arrow { width: 180px; }
   .check-ok { min-height: 120px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .home { overflow-y: auto; } .home > .scene { flex: none; height: 200px; margin-top: 0; }
-  :root { --dock: calc(164px + var(--sb)); } .go-arrow { display: none; } .check-dial { display: none; }
+  :root { --dock: calc(164px + var(--sb)); } .lanes { display: none; } .check-dial { display: none; }
 }
 @media (max-width: 385px) {
   .dock-main { grid-template-columns: 88px 1fr 88px; gap: 8px; } .chips { gap: 6px; } .chip { font-size: 15px; padding: 0 5px; }

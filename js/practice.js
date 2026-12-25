@@ -13,7 +13,7 @@
   ];
   const sections = [
     ['সামনে (মাঝের অংশ)', (id) => /^(person|car|bigvehicle|motorcycle|bicycle|rickshaw|cng|van|dog|cow|animal|pole|stairs|hole|obstacle)_(near|mid|far)$/.test(id) || id === 'blocked_ahead'],
-    ['কোন দিকে যাবেন', (id) => /^(go_|stop_now|wait_slow|sides_both|obstacle_gone)/.test(id)],
+    ['কোন দিকে যাবেন', (id) => /^(go_|stop_now|search_on|wait_slow|sides_both|obstacle_gone)/.test(id)],
     ['কাছে চলে আসা গাড়ি', (id) => /_coming$/.test(id)],
     ['বামে / ডানে', (id) => /_(left|right)_/.test(id) && !id.startsWith('at_')],
     ['প্রশ্নের উত্তর', (id) => /^(at_|none_|ask_|footpath_)/.test(id)],
@@ -42,7 +42,7 @@
     // যে মডেল অ্যাপে নেই, তার কথা এখানে দেখানো হয় না
     const absent = (id) => (!OUR_MODELS.includes('taka') && /^(note_|money_)/.test(id))
       || (!OUR_MODELS.includes('street') && /^(what_)?(rickshaw|cng|van|pole|pillar|hole|stairs|footpath)(_|$)/.test(id))
-      || /^(what_)?(stall|barrier|bump)(_|$)|^what_obstacle$/.test(id); // মডেল এগুলো এখনো ভালো চেনে না, তাই বলাও হয় না
+      || /^(what_|name_)?(stall|barrier|bump|dustbin|bucket|box|cone|sign|tree)(_|$)|^what_obstacle$/.test(id); // মডেল এগুলো এখনো ভালো চেনে না, তাই বলাও হয় না
     const used = new Set(Object.keys(PHRASES).filter(absent));
     for (const [title, test] of sections) {
       const ids = Object.keys(PHRASES).filter((id) => !used.has(id) && test(id));

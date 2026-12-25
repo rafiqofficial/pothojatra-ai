@@ -1,4 +1,4 @@
-// পথযাত্রা AI — প্রোটোটাইপ: ক্যামেরা → COCO-SSD → সিদ্ধান্ত ইঞ্জিন → অডিও
+// পথযাত্রা AI — প্রোটোটাইপ: ক্যামেরা → দুটো ছোট মডেল → সিদ্ধান্ত ইঞ্জিন → অডিও
 'use strict';
 
 const $ = (id) => document.getElementById(id);
@@ -14,12 +14,11 @@ const SMALL_WIDTH = 320;
 
 let asking = false;  // মুখে প্রশ্ন শোনা চালু (js/ask.js)
 let sosOpen = false; // SOS পর্দা খোলা থাকলে সাধারণ কথা/টিক চুপ, বিপদ চলবে
-let model = null;               // COCO-SSD: মানুষ, গাড়ি, পশু, আসবাব
 let modelError = null;
 let running = false;
 let boxesOn = false;
 let wakeLock = null;
-let clipInfo = { found: 0, total: Object.keys(PHRASES).length };
+let clipInfo = { found: 0, total: Object.values(PHRASES).filter((p) => !p.parts).length };
 
 // সেটিংস (ফোনে মনে থাকে)
 let verbosity = localStorage.getItem('verbosity');
@@ -47,21 +46,23 @@ const sctx = smallCanvas.getContext('2d');
 let lastSpoken = null;   // { id, at, present, decision }
 let lastResult = null;   // ইঞ্জিনের শেষ ফল
 let lastAllDets = [];    // শেষ ফ্রেমের সব সনাক্তকরণ (সীমার আগে) — "এটা কী?" ও debug-এর জন্য
+const quickGo = createQuickGo();
 const engine = createEngine({
   say: (id, opts) => {
     // নোট ধরা থাকলে নোটটাই ক্যামেরার সামনের "বাধা": তখন শুধু বিপদের কথা
     if ((sosOpen || Money.busy()) && !(opts && opts.danger)) return;
-    Sound.say(id, opts);
+    Sound.say(quickGo(id, performance.now()), opts);
     const ids = [].concat(id), last = ids[ids.length - 1], go = GO_SHORT[last] ? last : null;
     const why = ids[0] === go ? '' : PHRASES[ids[0]].text;
     lastSpoken = { id: ids[0], at: Date.now(), present: lastResult ? lastResult.present.slice() : [] };
     perf.lastLatency = performance.now() - perf.frameStart;
-    caption(go ? GO_SHORT[go] : why, dirOfPhrase(go || ids[0]), opts && opts.level >= 2 ? 'danger' : '', go ? why : '');
+    caption(go ? GO_SHORT[go] : why, dirOfPhrase(go || ids[0]), opts && opts.danger ? 'danger' : '', go ? why : '');
   },
   // নোট দেখার কয়েক সেকেন্ড সাধারণ কথা থামে (নোটের ছবির মুখকে "মানুষ" বলত); বিপদের কথা থামে না
   isBusy: () => Sound.isBusy() || Money.busy(),
   hold: () => Ask.hearing() || Money.busy(),
   tick: () => { if (!sosOpen && !asking) Sound.tick(); },
+  nudge: () => { if (!sosOpen) Sound.tick(); }, // প্রশ্নের সময় সামনে কিছু একদম কাছে: কথা নয়, ছোট শব্দ
 });
 
 const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
@@ -70,6 +71,7 @@ const GO_SHORT = {
   go_left: 'একটু বামে চাপুন', go_right: 'একটু ডানে চাপুন', go_middle: 'মাঝখান দিয়ে সোজা',
   go_ahead: 'ছড়ি দিয়ে দেখে সোজা এগোন', go_on: 'ছড়ি দিয়ে দেখে সোজা এগোন',
   go_search: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন', wait_slow: 'থামুন, ধীরে এগোন',
+  search_on: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন', stop_now: 'থামুন',
 };
 
 // ---------- উপরের বড় লেখা: শেষ কথা আর তার দিক ----------
@@ -79,16 +81,12 @@ function dirOfPhrase(id) {
   if (/_right(_|$)/.test(id)) return 'right';
   return /_(near|mid|far|coming)$|^blocked_ahead$|^crowd_|^none_center$|_center_/.test(id) ? 'center' : 'none';
 }
-let calmTimer = null, arrowTimer = null;
+let calmTimer = null;
 function caption(text, dir = 'none', kind = '', why = '') {
   $('last-msg').textContent = text;
   $('last-why').textContent = why;
   $('caption').dataset.dir = text.includes('থামুন') ? 'stop' : dir; // থামতে বলে সামনের তীর দেখানো চলবে না
   $('caption').dataset.kind = kind;
-  // বড় তীর: শুধু "কোন দিকে চাপবেন" বলার সময়, ৫ সেকেন্ড
-  const arrow = Object.values(GO_SHORT).includes(text) && dir !== 'none';
-  clearTimeout(arrowTimer);
-  if (arrow) { $('run-screen').dataset.go = dir; arrowTimer = setTimeout(() => { delete $('run-screen').dataset.go; }, 5000); } else delete $('run-screen').dataset.go;
   clearTimeout(calmTimer);
   // বিপদের লাল রং পুরনো হলে সরে যায়, লেখা থাকে
   if (kind === 'danger' && text !== 'সাহায্য দরকার') calmTimer = setTimeout(() => { $('caption').dataset.kind = ''; }, 4000);
@@ -119,7 +117,7 @@ if ('serviceWorker' in navigator) {
   // অফলাইন প্রস্তুতি: ফোনে আসলে কী জমা আছে তা দেখে বলা (অনুমান নয়)
   const checkOffline = async () => {
     if (!('caches' in window)) return;
-    const need = ['models/coco-ssd-f16/model.json', 'models/coco-ssd-f16/weights-3of3.bin', 'vendor/tf.min.js', 'index.html',
+    const need = ['vendor/tf.min.js', 'index.html',
       ...OUR_MODELS.map((m) => `models/${m}/weights-1.bin`)];
     const ok = (await Promise.all(need.map((u) => caches.match(u, { ignoreSearch: true })))).every(Boolean);
     const clips = CLIPS.ai.map((f) => 'audio/ai/' + f);
@@ -137,18 +135,18 @@ if ('serviceWorker' in navigator) {
 Sound.prefetch();
 
 // ---------- মডেল লোড (রিপোর ভেতর থেকে, কোনো CDN নয়) ----------
+// Street: ঢাকার রাস্তা আর "পথ খোলা?" মাপ; General: মানুষ, গাড়ি, পশু, ঘরের জিনিস, ডাস্টবিন… (js/street.js)।
+// একটা না খুললেও অন্যটা দিয়ে চলে; দুটোই না খুললে ভুল জানানো হয়।
+const canSee = () => Street.ready() || General.ready();
 (async function loadModel() {
   try {
     await tf.ready();
-    model = await cocoSsd.load({ base: 'lite_mobilenet_v2', modelUrl: 'models/coco-ssd-f16/model.json' });
-    const warm = tf.zeros([300, 300, 3], 'int32'); // প্রথম অনুমান ধীর — আগেই একবার চালাই
-    await model.detect(warm);
-    warm.dispose();
-    // রাস্তার মডেল না খুললেও বাকি অ্যাপ চলবে
-    if (OUR_MODELS.includes('street')) await Street.load().catch((e) => console.warn('রাস্তার মডেল খোলেনি', e));
+    await Street.load().catch((e) => console.warn('রাস্তার মডেল খোলেনি', e));
+    await General.load().catch((e) => console.warn('সাধারণ মডেল খোলেনি', e));
+    if (!canSee()) throw new Error('কোনো মডেল খোলেনি');
     $('load-status').textContent = 'চাপলেই ক্যামেরা চালু হবে';
     $('btn-start').disabled = false;
-    if (OUR_MODELS.includes('taka')) Money.warm(); // যাতে "কত টাকা?" প্রশ্নে দেরি না হয়
+    if (OUR_MODELS.includes('taka')) await Money.warm(); // যাতে "কত টাকা?" প্রশ্নে দেরি না হয়
   } catch (e) {
     modelError = e;
     $('load-status').textContent = 'বস্তু চেনার মডেল খোলেনি। অ্যাপ বন্ধ করে আবার খুলুন।'; console.error(e);
@@ -175,7 +173,7 @@ $('btn-start').addEventListener('click', async () => {
     $('btn-start').disabled = false;
     return;
   }
-  if (!model) {
+  if (!canSee()) {
     Sound.say(modelError ? 'model_error' : 'loading');
     $('btn-start').disabled = false;
     return;
@@ -281,7 +279,9 @@ function answer(ids, dir = 'none') {
   Sound.say(ids);
   if (!/^ask_/.test([].concat(ids)[0])) Ask.remember(ids);
   engine.noteSpoken(performance.now());
-  caption([].concat(ids).map((id) => PHRASES[id].text).join('। '), dir);
+  // প্রশ্নটা কী শোনা গেছে সেটাও উপরে ছোট করে
+  const list = [].concat(ids), go = GO_SHORT[list[list.length - 1]], asked = Ask.heardText();
+  caption(list.slice(0, go ? -1 : undefined).map((id) => PHRASES[id].text).concat(go || []).join('। '), dirOfPhrase(go ? list[list.length - 1] : list[0]) === 'none' ? dir : dirOfPhrase(go ? list[list.length - 1] : list[0]), '', asked ? `“${asked}”` : '');
 }
 // "সামনে / বামে / ডানে কী আছে?"
 let longNoneAt = -Infinity;
@@ -289,7 +289,7 @@ function answerDir(dir) {
   if (!running) return;
   if (Sound.inDanger()) { setTimeout(() => answerDir(dir), 250); return; } // বিপদের কথা আগে শেষ হোক
   let ids = engine.query(dir);
-  // লম্বা সাবধানবাণী ১০ মিনিটে একবার, মাঝে ছোটটি
+  // সামনে কিছু চেনা নেই আর "পথ খোলা?" মাপও নেই: লম্বা সাবধানবাণী ১০ মিনিটে একবার, মাঝে ছোটটি
   if (ids[0] === 'none_center') {
     if (performance.now() - longNoneAt < 600000) ids = ['status_none'];
     else longNoneAt = performance.now();
@@ -300,7 +300,7 @@ function answerDir(dir) {
   answer(ids, dir);
 }
 
-// ---------- "এটা কী?": ক্যামেরার মাঝখানের সবচেয়ে বড় বস্তুর নাম (অফলাইন, COCO-SSD) ----------
+// ---------- "এটা কী?": ক্যামেরার মাঝখানের সবচেয়ে বড় বস্তুর নাম (অফলাইন) ----------
 // মাঝখানের অংশ (প্রস্থ ও উচ্চতার মাঝের ৩০%) ছুঁয়েছে এমন বস্তুর মধ্যে সবচেয়ে বড়টি।
 // কিছু না পেলে "চিনতে পারছি না"। শেষ ফ্রেমের আসল ফল থেকে — অনুমান বানানো হয় না।
 const WHAT_MIN_SCORE = 0.4;
@@ -409,23 +409,16 @@ function modelInput() {
 }
 
 // ---------- দুটো মডেল মিলিয়ে দেখা ----------
-// রাস্তার মডেল প্রতি ফ্রেমে; COCO-SSD এক ফ্রেম পরপর, মাঝের ফ্রেমে তার আগের ফল "held" হয়ে থাকে
-// (ইঞ্জিন সেটাকে নতুন দেখা বলে গোনে না)। একই জিনিস দুটো মডেলই ধরলে রাস্তার মডেলেরটা থাকে।
-let cocoDets = [], cocoTurn = 0;
+// রাস্তার মডেল প্রতি ফ্রেমে, সাধারণ মডেল এক ফ্রেম পরপর; মাঝের ফ্রেমে তার আগের ফল "held"
+// (ইঞ্জিন সেটাকে নতুন দেখা বলে গোনে না)। একই জিনিস দুটোই ধরলে রাস্তার মডেলেরটা থাকে।
+let generalDets = null, turn = 0;
 async function detectAll(input) {
   const street = Street.ready() ? await Street.detect(input.src, Thresholds.MODEL_MIN) : [];
-  // নোট দেখার কয়েক সেকেন্ড COCO-SSD থামে, যাতে নোট তাড়াতাড়ি পড়া যায় (রাস্তার মডেল গাড়ি দেখতে থাকে)
-  const fresh = !Street.ready() || (!Money.busy() && cocoTurn++ % 2 === 0);
-  if (fresh) {
-    cocoDets = (await model.detect(input.src, 20, Thresholds.MODEL_MIN)).map((p) => ({
-      cls: p.class,
-      score: p.score,
-      box: { x1: p.bbox[0] / input.w, y1: p.bbox[1] / input.h,
-             x2: (p.bbox[0] + p.bbox[2]) / input.w, y2: (p.bbox[1] + p.bbox[3]) / input.h },
-    }));
-  }
+  // নোট দেখার কয়েক সেকেন্ড সাধারণ মডেল থামে, যাতে নোট তাড়াতাড়ি পড়া যায় (রাস্তার মডেল গাড়ি দেখতে থাকে)
+  const fresh = General.ready() && (!Street.ready() || (!Money.busy() && turn++ % 2 === 0));
+  if (fresh) generalDets = await General.detect(input.src, Thresholds.MODEL_MIN);
   await Money.step(input.src, input.w, input.h);
-  return mergeDets(street, cocoDets, !fresh);
+  return mergeDets(street, generalDets, !fresh);
 }
 
 // পর্দার তিন ভাগ আর ইঞ্জিনের তিন ভাগ যেন একই হয়: পর্দায় ক্যামেরার ছবির যতটা দেখা যায় তার তিন ভাগের সীমানা।
@@ -469,14 +462,14 @@ async function loop() {
     // বস্তুভেদে নিশ্চয়তার সীমা (মূল + ফোনে শেখা বাড়তি অংশ)
     const dets = allDets.filter((d) => d.score >= Thresholds.of(d.cls));
     perf.belowThresh = allDets.filter((d) => CLASS_TO_GROUP[d.cls] && d.score < Thresholds.of(d.cls));
-    const res = engine.update(dets, now, Street.clear());
+    const res = engine.update(dets, now, Street.clear(), Street.scene());
     lastResult = res;
-    Lanes.show(res.lanes, res.way);
+    Lanes.show(res.names, res.way, res.clear, now);
     if (lastSpoken && res.spoke === lastSpoken.id && !lastSpoken.decision) {
       lastSpoken.present = res.present.slice();
       lastSpoken.decision = res.decision;
       lastSpoken.raw = dets.filter((d) => CLASS_TO_GROUP[d.cls]).map((d) => ({
-        cls: d.cls, score: +d.score.toFixed(2), zone: zoneOf(d.box, 1, GROUPS[CLASS_TO_GROUP[d.cls]].ground), dir: dirOf(d.box),
+        cls: d.cls, score: +d.score.toFixed(2), zone: zoneOf(d.box, 1, byFoot(CLASS_TO_GROUP[d.cls])), dir: dirOf(d.box),
         box: [d.box.x1, d.box.y1, d.box.x2, d.box.y2].map((v) => +v.toFixed(3)),
       }));
     }
@@ -522,7 +515,7 @@ function drawBoxes(dets) {
   for (const d of dets) {
     const dir = dirOf(d.box);
     const group = GROUPS[CLASS_TO_GROUP[d.cls]];
-    const zone = zoneOf(d.box, 1, group && group.ground);
+    const zone = zoneOf(d.box, 1, !!group && byFoot(CLASS_TO_GROUP[d.cls]));
     const used = group && d.score >= Thresholds.of(d.cls);
     if (!used && !statsOn) continue;   // উপেক্ষিত বস্তু শুধু debug চালু থাকলে (ধূসর)
     const color = !used ? '#9AA3AE' : dir === 'center' && zone === 'near' ? '#FF5A4C' : '#FF8A4C';

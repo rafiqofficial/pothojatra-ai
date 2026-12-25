@@ -1,8 +1,8 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
-importScripts('js/clips.js?v=15');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
-const APP = 'pothojatra-v15';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
-const HEAVY = 'pothojatra-heavy-v1';              // মডেল ও লাইব্রেরি (~১১ MB): অ্যাপ আপডেটে আবার নামে না
-const OURS = 'pothojatra-ours-v3';                // নিজেদের শেখানো মডেল (~৪ MB): নতুন করে শেখালে সংখ্যা বাড়ান
+importScripts('js/clips.js?v=16');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
+const APP = 'pothojatra-v16';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+const HEAVY = 'pothojatra-heavy-v1';              // লাইব্রেরি: অ্যাপ আপডেটে আবার নামে না
+const OURS = 'pothojatra-ours-v4';                // নিজেদের শেখানো মডেল (~৬ MB): নতুন করে শেখালে সংখ্যা বাড়ান
 const SPEECH = 'pothojatra-speech-v4';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
 const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শোনার প্যাক, js/ask.js নামায়
 const KEEP = [APP, HEAVY, OURS, SPEECH, VOICEPACK];
@@ -15,10 +15,7 @@ const APP_FILES = [
   ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'street', 'money', 'intents', 'listen', 'audio', 'lanes', 'app', 'ask', 'watch', 'sos', 'safety',
     'practice', 'feedback', 'asr-core', 'voice-worker', 'mic-worklet'].map((f) => `js/${f}.js`),
 ];
-const HEAVY_FILES = [
-  'vendor/tf.min.js', 'vendor/coco-ssd.min.js', 'models/coco-ssd-f16/model.json',
-  ...[1, 2, 3].map((i) => `models/coco-ssd-f16/weights-${i}of3.bin`),
-];
+const HEAVY_FILES = ['vendor/tf.min.js'];
 const OURS_FILES = OUR_MODELS.flatMap((m) => [`models/${m}/model.json`, `models/${m}/weights-1.bin`]);
 
 // ব্রাউজারের নিজের জমা (HTTP cache) এড়িয়ে সার্ভার থেকে, যাতে নতুন-পুরনো ফাইল মিশে না যায়
@@ -29,6 +26,11 @@ async function fill(name, files) {
   const missing = [];
   for (const f of files) if (!(await c.match(f))) missing.push(f);
   await c.addAll(missing.map(fresh));
+}
+// এই সংস্করণে আর লাগে না এমন ফাইল ফোন থেকে মোছা (জায়গা বাঁচাতে)
+async function prune(name, files) {
+  const c = await caches.open(name), keep = new Set(files.map((f) => new URL(f, self.location).pathname));
+  await Promise.all((await c.keys()).filter((r) => !keep.has(new URL(r.url).pathname)).map((r) => c.delete(r)));
 }
 async function fillSpeech() {
   const c = await caches.open(SPEECH);
@@ -50,14 +52,15 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))))
+      .then(() => prune(HEAVY, HEAVY_FILES)).then(() => prune(SPEECH, CLIPS.ai.map((f) => 'audio/ai/' + f)))
       .then(() => self.clients.claim())
   );
 });
 
 // ছোট অ্যাপ ফাইল (html/js/css): আগে নেটওয়ার্ক, না পেলে জমা, যাতে আপডেট সাথে সাথে দেখা যায়।
 // বড় ফাইল (মডেল, লাইব্রেরি, অডিও): আগে জমা, না থাকলে নেটওয়ার্ক। শুধু সফল উত্তর জমা হয়।
-const cacheFor = (path) => (/\/audio\/ai\//.test(path) ? SPEECH : /\/(models\/coco-ssd-f16|vendor\/(tf|coco))/.test(path) ? HEAVY
-  : /\/models\/(street|taka)\//.test(path) ? OURS : APP);
+const cacheFor = (path) => (/\/audio\/ai\//.test(path) ? SPEECH : /\/vendor\//.test(path) ? HEAVY
+  : /\/models\/(street|general|taka)\//.test(path) ? OURS : APP);
 function save(req, res) {
   if (res.ok && res.status === 200) {
     const copy = res.clone();

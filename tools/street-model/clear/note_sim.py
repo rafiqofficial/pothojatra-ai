@@ -1,5 +1,5 @@
 # আসল ব্যবহারের মতো: নোট একটু দূরে, কোনায়, বাঁকা, হাতে কাঁপা। একবার দেখা বনাম "আগে খোঁজো, তারপর কাছে গিয়ে দেখো"
-import json,sys,random,math,collections,numpy as np,cv2,onnxruntime as ort; from multiprocessing import Pool
+import os,json,sys,random,math,collections,numpy as np,cv2,onnxruntime as ort; from multiprocessing import Pool
 R='/root/train/'; Z=json.load(open(R+'bnitems.json')); CL=Z['cl']; IT=Z['items']; IM=np.load(R+'bn448.npy',mmap_mode='r'); N=json.load(open(R+'items.json'))['items']; NI=np.load(R+'img448.npy',mmap_mode='r'); NEG=[i for i,x in enumerate(N) if x['p']=='test'][::3]
 M=sys.argv[1]; K=int(sys.argv[2]); FW,FH=480,640; cv2.setNumThreads(1); S=None
 def run(im,H,W):
@@ -14,6 +14,11 @@ def run(im,H,W):
     return sc.max(0),b      # শ্রেণিভেদে সর্বোচ্চ, বাক্স
 def scene(i,rng):
     it=IT[i]; w0,h0=it['wh']; c,x0,y0,x1,y1=max(it['b'],key=lambda b:(b[3]-b[1])*(b[4]-b[2])); im=IM[i]; bg=cv2.resize(NI[rng.choice(NEG)],(FW,FH)); L=max((x1-x0)*w0,(y1-y0)*h0); k=FW*rng.uniform(.4,1.0)/L; a=math.radians(rng.uniform(-25,25)+rng.choice([0,0,0,90,180])); cx,cy=(x0+x1)/2*448,(y0+y1)/2*448; tx,ty=FW*rng.uniform(.28,.72),FH*rng.uniform(.28,.72); sx,sy=k*w0/448,k*h0/448
+    if os.environ.get('FOLD'):   # অর্ধেক ভাঁজ: নোটের লম্বা দিকের ৫০-৬৫% দেখা যায়, বাকিটা পেছনে
+        X0,Y0,X1,Y1=[int(v*448) for v in (x0,y0,x1,y1)]; f=rng.uniform(.5,.65); e=rng.random()<.5
+        if (x1-x0)*w0>=(y1-y0)*h0: q=int((X1-X0)*f); X0,X1=(X0,X0+q) if e else (X1-q,X1)
+        else: q=int((Y1-Y0)*f); Y0,Y1=(Y0,Y0+q) if e else (Y1-q,Y1)
+        im=np.ascontiguousarray(im[Y0:Y1,X0:X1]); cx,cy=(X1-X0)/2,(Y1-Y0)/2
     return im,bg,(cx,cy,sx,sy,a,tx,ty)
 def frame(sc,rng):
     im,bg,(cx,cy,sx,sy,a,tx,ty)=sc; a+=math.radians(rng.uniform(-6,6)); z=rng.uniform(.9,1.12); tx+=rng.uniform(-18,18); ty+=rng.uniform(-18,18); c,s=math.cos(a),math.sin(a); A=np.float32([[c*sx*z,-s*sy*z,0],[s*sx*z,c*sy*z,0]]); A[:,2]=[tx-A[0,0]*cx-A[0,1]*cy,ty-A[1,0]*cx-A[1,1]*cy]; o=bg.copy(); cv2.warpAffine(np.ascontiguousarray(im),A,(FW,FH),dst=o,flags=cv2.INTER_LINEAR if sx>.7 else cv2.INTER_AREA,borderMode=cv2.BORDER_TRANSPARENT)

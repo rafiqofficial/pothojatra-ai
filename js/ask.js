@@ -112,7 +112,9 @@ const Ask = (() => {
 
   // ---------- একটানা প্রশ্ন ----------
   // একবার চাপলে চালু, যতবার খুশি প্রশ্ন করা যায়। বন্ধ হয় পর্দার যেকোনো জায়গায় একবার ট্যাপ করলে, বা মুখে
-  // "বন্ধ করো" বললে। চলার সতর্কতা এর মধ্যেও চলে; অ্যাপ কথা বলার সময় মাইকের শব্দ ফেলে দেওয়া হয়।
+  // "বন্ধ করো" বললে। এ সময় অ্যাপ নিজে থেকে "ডানে বাধা, বামে বাধা" বলে না, শুধু প্রশ্নের উত্তর দেয় (গাড়ির বিপদ
+  // বাদে, js/engine.js: quiet)। "পথ দেখাও" বললে নিজে থেকে বলা আবার চালু হয়, "চুপ করো" বললে থামে।
+  // অ্যাপ কথা বলার সময় মাইকের শব্দ ফেলে দেওয়া হয়।
   const TAIL_MS = 350;          // অ্যাপের কথা শেষ হওয়ার পর ঘরের প্রতিধ্বনি থামার সময়
   const NEAR_SNR = 6;           // এতটা জোরে (মুখের কাছে) বলা অথচ বোঝা যায়নি → "বুঝতে পারিনি"
   const FAR_VOICE = 0.35;       // ব্যবহারকারীর গলার চেনা মাত্রার এর চেয়ে আস্তে = দূরের অন্য কেউ, বাদ
@@ -139,6 +141,7 @@ const Ask = (() => {
       node.port.onmessage = ({ data }) => heard(data);
       stream.getAudioTracks()[0].addEventListener('ended', () => off(true)); // ফোনকল বা অন্য অ্যাপ মাইক নিয়ে নিলে
       showMode(true);
+      engine.setQuiet(true);
       answer('ask_on');
     } catch (e) {
       console.warn('listen', e);
@@ -154,6 +157,7 @@ const Ask = (() => {
     l.stream.getTracks().forEach((t) => t.stop());
     Sound.releaseMicRoute();
     showMode(false);
+    setTimeout(() => { if (!live) engine.setQuiet(false); }, quiet ? 0 : 1100); // "বন্ধ হয়েছে" শেষ হওয়ার পর
     if (!quiet && running) answer('ask_off');
   }
   function showMode(yes) {
@@ -183,18 +187,35 @@ const Ask = (() => {
     if (intent) { myLevel = myLevel ? myLevel * 0.7 + seg.level * 0.3 : seg.level; ACTIONS[intent](); return; }
     // প্রশ্ন নয়: চুপ। শুধু মুখের কাছে জোরে বলা, প্রশ্নের মতো ছোট কথা হলে জানানো হয় যে বোঝা যায়নি
     const words = text.trim().split(/\s+/).length, now = performance.now();
-    if (seg.snr >= NEAR_SNR && words >= 2 && words <= 8 && soundsAsking(text) && now - lastFailAt > FAIL_GAP_MS) { lastFailAt = now; answer('ask_fail'); }
+    if (seg.snr >= NEAR_SNR && words >= 2 && words <= 8 && soundsAsking(text) && now - lastFailAt > FAIL_GAP_MS) {
+      lastFailAt = now;
+      answer(words >= 3 ? 'ask_unknown' : 'ask_fail'); // কথাটা বোঝা গেছে কিন্তু উত্তর জানা নেই, নাকি শোনাই যায়নি
+    }
   }
 
   // ---------- প্রশ্ন থেকে কাজ ----------
   const seen = (groups) => engine.nearest(groups);
+  const afterDanger = (f) => { if (Sound.inDanger()) setTimeout(() => { if (running) afterDanger(f); }, 250); else f(); }; // বিপদের কথা আগে শেষ হোক
   const ACTIONS = {
     ask_off: () => off(),
     sos: () => { off(true); openSos(null); },
     location: () => { off(true); openSos(null, { calm: true }); },
     money: () => (OUR_MODELS.includes('taka') ? Money.ask() : Sound.say('ask_fail')),
     footpath: () => answerFootpath(),
-    guide: () => answer(engine.guide(), 'center'),
+    // "আগাবো?", "কোন দিকে যাব?", "কী করব বুঝতেছি না": কী বাধা আর কোন দিকে
+    guide: () => afterDanger(() => answer(engine.advise(), 'center')),
+    go_left: () => afterDanger(() => answer(engine.checkSide('left'), 'left')),
+    go_right: () => afterDanger(() => answer(engine.checkSide('right'), 'right')),
+    // "আমাকে পথ দেখাও": এখনই দিক, আর এরপর থেকে নিজে থেকেই বলতে থাকে (প্রশ্নও করা যায়)
+    lead: () => afterDanger(() => { const ids = ['okay', ...engine.advise()]; engine.setQuiet(false, true); answer(ids, 'center'); }),
+    quiet: () => { engine.setQuiet(true); answer('okay'); },
+    find: () => afterDanger(() => {
+      const want = findTarget(Ask.last.text), d = lastAllDets.filter((x) => want.includes(x.cls) && x.score >= Math.max(0.4, Thresholds.of(x.cls) - 0.05)).sort((a, b) => b.score - a.score)[0];
+      if (!d && !General.knows(want[0]) && !Street.knows(want[0])) { answer('ask_unknown'); return; } // ডাস্টবিন, রাস্তার গাছ: মডেল চেনে না
+      if (!d) { answer(PHRASES['name_' + want[0]] ? ['name_' + want[0], 'not_seen'] : 'not_seen'); return; }
+      const dir = dirOf(d.box);
+      answer([atId(dir, zoneOf(d.box, 1, byFoot(CLASS_TO_GROUP[d.cls] || 'obstacle'))), whatId(d.cls)], dir);
+    }),
     // রাস্তা পার হওয়া: ক্যামেরা দূরের বা পাশের গাড়ি নিশ্চিত দেখে না, তাই কখনো "পার হোন" বলা হয় না
     cross: () => { const v = seen(['car', 'bigvehicle', 'motorcycle', 'bicycle', 'rickshaw', 'cng', 'van']); answer([...(v ? [v] : []), 'cross_help']); },
     vehicle: () => answer(seen(['car', 'bigvehicle', 'motorcycle', 'bicycle', 'rickshaw', 'cng', 'van']) || 'status_none'),
@@ -208,7 +229,7 @@ const Ask = (() => {
     },
     again: () => { if (lastAnswer) answer(lastAnswer); },
     what: whatIsThis,
-    quiet: () => setVerbosity('low'),
+    less: () => setVerbosity('low'),
     talk: () => setVerbosity('high'),
     stop: () => { off(true); $('btn-stop').click(); },
     help: () => answer('ask_help'),
@@ -225,5 +246,8 @@ const Ask = (() => {
   });
   stored().then((ok) => { state = ok ? 'stored' : 'none'; show(); });
 
-  return { on, off, hearing, active: () => !!live, remember: (ids) => { lastAnswer = ids; }, last: null, state: () => state, load };
+  // এইমাত্র শোনা প্রশ্ন (পর্দায় দেখানোর জন্য), একবারই
+  const heardText = () => { const t = Ask.last && !Ask.last.shown ? Ask.last.text : ''; if (Ask.last) Ask.last.shown = true; return t; };
+
+  return { on, off, hearing, heardText, active: () => !!live, remember: (ids) => { lastAnswer = ids; }, last: null, state: () => state, load };
 })();

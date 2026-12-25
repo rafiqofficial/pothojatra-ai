@@ -115,18 +115,13 @@
     </div>
     <pre id="stats" class="stats" aria-hidden="true" hidden></pre>
 
-    <div id="zones" class="zones">
-      <button class="zone" data-dir="left" aria-label="বামে কী আছে?"><span aria-hidden="true">বামে</span></button>
-      <button class="zone" data-dir="center" aria-label="সামনে কী আছে?"><span aria-hidden="true">সামনে</span></button>
-      <button class="zone" data-dir="right" aria-label="ডানে কী আছে?"><span aria-hidden="true">ডানে</span></button>
-    </div>
     <div id="lanes" class="lanes" aria-hidden="true"></div>
+    <div id="zones" class="zones">
+      <button class="zone" data-dir="left" aria-label="বামে কী আছে?"><span aria-hidden="true">বামে<i></i></span></button>
+      <button class="zone" data-dir="center" aria-label="সামনে কী আছে?"><span aria-hidden="true">সামনে<i></i></span></button>
+      <button class="zone" data-dir="right" aria-label="ডানে কী আছে?"><span aria-hidden="true">ডানে<i></i></span></button>
+    </div>
     <div id="hold-meter" class="hold-meter" aria-hidden="true"><b>SOS</b></div>
-
-    <!-- কোন দিকে চাপবেন: কথা বলার সময় ক্যামেরার উপর বড় তীর -->
-    <svg id="go-arrow" class="go-arrow" viewBox="0 0 300 260" aria-hidden="true">
-      <path class="g-left" d="M176 260Q180 130 96 34M50 86L88 22L156 50"/><path class="g-right" d="M124 260Q120 130 204 34M250 86L212 22L144 50"/><path class="g-center" d="M150 260V34M96 82L150 26L204 82"/>
-    </svg>
 
     <div class="dock">
       <div class="chips">
@@ -166,7 +161,7 @@
       <h2 id="h-ask">মুখে প্রশ্ন, ইন্টারনেট ছাড়া</h2>
       <button id="btn-voicepack" class="row"><span>প্রশ্ন শোনার প্যাক</span><span class="val"></span></button>
       <p id="voicepack-status" class="status" role="status"></p>
-      <p class="hint">একবার Wi-Fi-তে নামিয়ে নিন (প্রায় ৪৩ MB)। এরপর চলার সময় "প্রশ্ন করুন" একবার চাপুন, তারপর যতবার খুশি বলুন: "সামনে কী আছে?", "কোন দিকে যাব?", "এটা কত টাকার নোট?", "লোকেশন পাঠাও"। থামাতে পর্দার যেকোনো জায়গায় একবার চাপুন, বা বলুন "প্রশ্ন বন্ধ করো"। আপনার কথা ফোনের বাইরে যায় না।</p>
+      <p class="hint">একবার Wi-Fi-তে নামিয়ে নিন (প্রায় ৪৩ MB)। এরপর চলার সময় "প্রশ্ন করুন" একবার চাপুন, তারপর যতবার খুশি বলুন: "সামনে কী আছে?", "আগাবো?", "ডানে চাপব?", "কী করব বুঝতেছি না", "এটা কত টাকার নোট?"। প্রশ্ন চালু থাকলে অ্যাপ নিজে থেকে "ডানে বাধা, বামে বাধা" বলে না, শুধু আপনার প্রশ্নের উত্তর দেয়। শুধু গাড়ি একদম সামনে চলে এলে বা সামনে গর্ত মনে হলে নিজে থেকে সাবধান করে। আবার পথ বলতে শুরু করাতে বলুন "আমাকে পথ দেখাও"। প্রশ্ন থামাতে বলুন "বন্ধ করো", বা পর্দার যেকোনো জায়গায় একবার চাপুন। আপনার কথা ফোনের বাইরে যায় না।</p>
     </section>
 
     <section class="group" aria-labelledby="contacts-title">
@@ -278,7 +273,6 @@
   </section>
 
   <script src="vendor/tf.min.js"></script>
-  <script src="vendor/coco-ssd.min.js"></script>
   <script src="js/phrases.js"></script>
   <script src="js/clips.js"></script>
   <script src="js/thresholds.js"></script>
