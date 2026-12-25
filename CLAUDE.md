@@ -4,7 +4,7 @@ Assistive walking companion for visually impaired users in Bangladesh. Runs in A
 ## Stack
 - Plain HTML/CSS/JavaScript PWA, no heavy framework, HTTPS hosting.
 - On-device detection in the browser (start with COCO-SSD via TensorFlow.js; custom model later if time allows).
-- Bangla voice: pre-made clips. `audio/ai/` (AI voice, every phrase, made by `tools/ai-voice/generate.py`) is the default; `audio/` (human recordings) can be chosen in settings; speechSynthesis is the last fallback.
+- Bangla voice: pre-made clips. `audio/ai/` (AI voice "Enzo", every phrase, made by hand in Google AI Studio's free page and cut with `tools/ai-voice/split_recording.py`; the same page and voice must be used for any new phrase, then bump `SPEECH` in sw.js) is the default; `audio/` (human recordings) can be chosen in settings; speechSynthesis is the last fallback.
 - Own street model (`js/street.js`, `models/street/`, YOLOX-nano, ~1.8 MB) runs every frame next to COCO-SSD: rickshaw, CNG, pole, pillar, footpath, open manhole/hole, stairs. Measured results and limits: `tools/street-model/RESULTS.md`; classes that did not measure well are skipped in `js/street.js`. Never list something as recognised in the app or a pitch without a number in that file.
 - "Go straight" (`go_ahead`) is spoken only while a footpath is seen ahead, never just because nothing was recognised.
 - Banknotes (`js/money.js`, `models/taka/`) are experimental: an answer needs 3 agreeing frames at 0.85 or more, otherwise "can't tell". Do not lower the limit: a worn 20 is then read as 100. Never claim it detects fake notes.

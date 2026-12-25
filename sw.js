@@ -1,6 +1,6 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
 importScripts('js/clips.js');
-const APP = 'pothojatra-v12';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+const APP = 'pothojatra-v13';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
 const HEAVY = 'pothojatra-heavy-v1';              // মডেল ও লাইব্রেরি (~১১ MB): অ্যাপ আপডেটে আবার নামে না
 const OURS = 'pothojatra-ours-v2';                // নিজেদের শেখানো মডেল (~৪ MB): নতুন করে শেখালে সংখ্যা বাড়ান
 const SPEECH = 'pothojatra-speech-v4';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
@@ -32,7 +32,10 @@ async function fillSpeech() {
   const c = await caches.open(SPEECH);
   const files = CLIPS.ai.map((f) => 'audio/ai/' + f);
   for (let i = 0; i < files.length; i += 12) { // একটা ক্লিপ না নামলেও বাকিগুলো জমা হয়
-    await Promise.all(files.slice(i, i + 12).map(async (f) => { if (!(await c.match(f))) await c.add(f).catch(() => {}); }));
+    await Promise.all(files.slice(i, i + 12).map(async (f) => { if (await c.match(f)) return;
+      const res = await fetch(`${f}?v=${SPEECH.split('-v')[1]}`, { cache: 'reload' }).catch(() => null); // ?v: ব্রাউজারে জমা পুরনো কণ্ঠ যেন না আসে
+      if (res && res.ok) await c.put(f, res);
+    }));
   }
 }
 
