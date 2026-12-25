@@ -140,11 +140,11 @@ test('মডেলের কাঁচা উত্তর → বাক্স, �
 });
 test('টাকার নোট: তিন ফ্রেম মিললে তবেই বলে; দোটানায় বা একসাথে দুই নোটে বলে না', () => {
   const f = (...a) => a.map(([cls, score]) => ({ cls, score }));
-  assert.equal(decideNote([f(['500', 0.9]), f(['500', 0.8])]), null);
-  assert.equal(decideNote([f(['500', 0.9]), f(), f(['500', 0.8]), f(['500', 0.7])]), '500');
-  assert.equal(decideNote([f(['500', 0.9]), f(['20', 0.8]), f(['500', 0.8]), f(['20', 0.7]), f(['500', 0.7])]), null);
+  assert.equal(decideNote([f(['500', 0.9]), f(['500', 0.88])]), null);
+  assert.equal(decideNote([f(['500', 0.9]), f(), f(['500', 0.88]), f(['500', 0.86])]), '500');
+  assert.equal(decideNote([f(['500', 0.9]), f(['20', 0.88]), f(['500', 0.88]), f(['20', 0.86]), f(['500', 0.86])]), null);
   assert.equal(decideNote([1, 2, 3].map(() => f(['500', 0.9], ['100', 0.9]))), 'many');
-  assert.equal(decideNote([1, 2, 3, 4].map(() => f(['500', 0.5]))), null);
+  assert.equal(decideNote([1, 2, 3, 4].map(() => f(['500', 0.8]))), null);
 });
 test('নতুন প্রশ্ন', () => {
   for (const [q, a] of [['এখানে কত টাকার নোট', 'money'], ['ফুটপাত কোথায়', 'footpath'], ['ফুটপাত কোন দিকে', 'footpath'], ['সামনে কী আছে', 'center']]) assert.equal(intentOf(q), a);

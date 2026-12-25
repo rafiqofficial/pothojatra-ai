@@ -159,7 +159,7 @@ Object.assign(PHRASES, {
   none_center: { file: 'none_center.mp3', text: 'সামনে চেনা কোনো বাধা দেখছি না। তবে সব গর্ত, ড্রেন বা দেয়াল আমি চিনতে পারি না। ছড়ি দিয়ে দেখে ধীরে এগোন।', danger: false },
   // কণ্ঠে প্রশ্ন
   ask_fail:    { file: 'ask_fail.mp3',    text: 'বুঝতে পারিনি, আবার বলুন', danger: false },
-  ask_help:    { file: 'ask_help.mp3',    text: 'আপনি বলতে পারেন: সামনে কী আছে, বামে কী আছে, ডানে কী আছে, এটা কী, লোকেশন পাঠাও, অথবা সাহায্য।', danger: false },
+  ask_help:    { file: 'ask_help.mp3',    text: 'আপনি বলতে পারেন: সামনে কী আছে, বামে কী আছে, ডানে কী আছে, এটা কী, কত টাকার নোট, ফুটপাত কোথায়, লোকেশন পাঠাও, অথবা সাহায্য।', danger: false },
   // টাকার নোট
   money_wait:  { file: 'money_wait.mp3',  text: 'নোটটা মেলে ক্যামেরার সামনে ধরুন', danger: false },
   note_unknown: { file: 'note_unknown.mp3', text: 'নোটটা বুঝতে পারছি না। একটু দূরে ধরে আবার জিজ্ঞেস করুন।', danger: false },

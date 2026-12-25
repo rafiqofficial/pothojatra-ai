@@ -12,7 +12,7 @@
 | Hind Siliguri | শিরোনাম ও বোতামের ফন্ট | OFL-1.1 | github.com/itfoundry/hind-siliguri |
 | Noto Sans Bengali | লেখার ফন্ট | OFL-1.1 | github.com/notofonts/bengali |
 
-## নিজেদের শেখানো মডেল (`models/street`; টাকার নোটের মডেল এখনো অ্যাপে নেই, শেখানো চলছে)
+## নিজেদের শেখানো মডেল (`models/street`, `models/taka`)
 
 মডেলের গঠন আর শুরুর ওজন: YOLOX-nano (Apache-2.0, github.com/Megvii-BaseDetection/YOLOX)। শেখানোর কোড: `tools/street-model/`।
 শেখানো ও পরীক্ষার ছবি নিচের খোলা ডেটাসেট থেকে, CC BY 4.0 (creativecommons.org/licenses/by/4.0); Open Images-এর ছবিগুলো CC BY 2.0। ছবি ছোট করা হয়েছে, শ্রেণির নাম মেলানো হয়েছে, আর ম্যানহোলের ছবিতে গর্তের বাক্স আমরা বসিয়েছি।

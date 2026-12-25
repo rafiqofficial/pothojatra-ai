@@ -4,7 +4,7 @@
 
 // কয়েক ফ্রেমের ফল থেকে সিদ্ধান্ত। frames: প্রতি ফ্রেমের [{cls, score}]; null = এখনো নিশ্চিত নয়
 //  ফেরত: '500' | 'many' (একসাথে একাধিক রকম নোট) | null
-const NOTE_MIN = 0.6;      // এক ফ্রেমে এতটা নিশ্চিত হলে ভোট
+const NOTE_MIN = 0.85;     // এক ফ্রেমে এতটা নিশ্চিত হলে ভোট (মাপা: tools/street-model/RESULTS.md; কমালে পুরনো ২০ টাকাকে ১০০ বলার ভুল বাড়ে)
 const NOTE_VOTES = 3;      // একই নোটের এতগুলো ভোট চাই
 function decideNote(frames) {
   const votes = {};
@@ -28,8 +28,11 @@ const Money = (() => {
   // প্রশ্ন এলে শুরু; আসল কাজ হয় step()-এ, মূল লুপের ফাঁকে ফাঁকে, যাতে রাস্তার সতর্কতা বন্ধ না হয়
   function ask() {
     if (!running) return;
-    answer('money_wait', 'center');
+    answer('money_wait');
     job = { frames: [], until: Infinity };
+    // মডেল ২০ সেকেন্ডেও না খুললে ছেড়ে দেওয়া, নইলে সাধারণ সতর্কতা চুপ থেকে যেত
+    const mine = job;
+    setTimeout(() => { if (job === mine) { job = null; answer('model_error'); } }, 20000);
     load().then(() => { if (job) job.until = performance.now() + MAX_MS; })
       .catch((e) => { console.warn(e); job = null; answer('model_error'); });
   }
@@ -46,9 +49,9 @@ const Money = (() => {
   function finish(note) {
     if (!running) return;
     if (Sound.inDanger()) { setTimeout(() => finish(note), 250); return; }
-    answer(note ? 'note_' + note : 'note_unknown', 'center');
+    answer(note ? 'note_' + note : 'note_unknown');
   }
-  return { ask, step, cancel() { job = null; } };
+  return { ask, step, busy: () => !!job, cancel() { job = null; } };
 })();
 
 if (typeof module !== 'undefined') module.exports = { decideNote };

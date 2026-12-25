@@ -1,9 +1,8 @@
-// নিজেদের মডেলের উত্তর পড়া, দুই মডেলের ফল মেলানো, আর টাকার নোটের সিদ্ধান্ত
+// নিজেদের মডেলের উত্তর পড়া আর দুই মডেলের ফল মেলানো
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { decodeBoxes, mergeDets, inputShape } = require('../js/street.js');
-const { decideNote } = require('../js/money.js');
 
 const box = (x1, y1, x2, y2) => ({ x1, y1, x2, y2 });
 
@@ -32,13 +31,4 @@ test('দুই মডেল: রিকশাকে COCO সাইকেল ব�
   const r = mergeDets(street, coco, true);
   assert.deepEqual(r.map((d) => d.cls), ['rickshaw', 'person']);
   assert.equal(r[1].held, true); assert.equal(r[1].box.x1, 0.8);
-});
-test('টাকা: কয়েক ফ্রেম না মিললে উত্তর নয়, দুই রকম নোট একসাথে হলে আলাদা উত্তর', () => {
-  const f = (...n) => n.map(([cls, score]) => ({ cls, score }));
-  assert.equal(decideNote([f(['500', 0.9]), f(['500', 0.8])]), null);
-  assert.equal(decideNote([f(['500', 0.9]), f(['500', 0.8]), f(['500', 0.7])]), '500');
-  assert.equal(decideNote([f(['500', 0.9]), f(['50', 0.8]), f(['500', 0.7]), f(['500', 0.7])]), '500');
-  assert.equal(decideNote([f(['500', 0.9]), f(['50', 0.8]), f(['500', 0.7]), f(['50', 0.7]), f(['500', 0.7])]), null);
-  assert.equal(decideNote([1, 2, 3].map(() => f(['500', 0.9], ['100', 0.8]))), 'many');
-  assert.equal(decideNote([1, 2, 3].map(() => f(['500', 0.5]))), null);
 });

@@ -1,9 +1,9 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
 importScripts('js/clips.js');
-const APP = 'pothojatra-v11';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+const APP = 'pothojatra-v12';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
 const HEAVY = 'pothojatra-heavy-v1';              // মডেল ও লাইব্রেরি (~১১ MB): অ্যাপ আপডেটে আবার নামে না
-const OURS = 'pothojatra-ours-v1';                // নিজেদের শেখানো মডেল (~৪ MB): নতুন করে শেখালে সংখ্যা বাড়ান
-const SPEECH = 'pothojatra-speech-v2';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
+const OURS = 'pothojatra-ours-v2';                // নিজেদের শেখানো মডেল (~৪ MB): নতুন করে শেখালে সংখ্যা বাড়ান
+const SPEECH = 'pothojatra-speech-v3';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
 const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শোনার প্যাক, js/ask.js নামায়
 const KEEP = [APP, HEAVY, OURS, SPEECH, VOICEPACK];
 const APP_FILES = [

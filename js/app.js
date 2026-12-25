@@ -57,7 +57,8 @@ const engine = createEngine({
     perf.lastLatency = performance.now() - perf.frameStart;
     caption(go ? GO_SHORT[go] : why, dirOfPhrase(go || ids[0]), opts && (opts.danger || opts.urgent) ? 'danger' : '', go ? why : '');
   },
-  isBusy: () => Sound.isBusy(),
+  // নোট দেখার কয়েক সেকেন্ড সাধারণ কথা থামে (নোটের ছবির মুখকে "মানুষ" বলত); বিপদের কথা থামে না
+  isBusy: () => Sound.isBusy() || Money.busy(),
   tick: () => { if (!sosOpen && !asking) Sound.tick(); },
 });
 
@@ -193,7 +194,7 @@ $('btn-start').addEventListener('click', async () => {
 
 // ---------- বন্ধ ----------
 $('btn-stop').addEventListener('click', () => {
-  running = false;
+  running = false; Money.cancel();
   const s = video.srcObject;
   if (s) s.getTracks().forEach((t) => t.stop());
   video.srcObject = null;
