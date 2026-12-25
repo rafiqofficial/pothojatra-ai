@@ -12,6 +12,21 @@
 | Hind Siliguri | শিরোনাম ও বোতামের ফন্ট | OFL-1.1 | github.com/itfoundry/hind-siliguri |
 | Noto Sans Bengali | লেখার ফন্ট | OFL-1.1 | github.com/notofonts/bengali |
 
+## নিজেদের শেখানো মডেল (`models/street`, `models/taka`)
+
+মডেলের গঠন আর শুরুর ওজন: YOLOX-nano (Apache-2.0, github.com/Megvii-BaseDetection/YOLOX)। শেখানোর কোড: `tools/street-model/`।
+শেখানো ও পরীক্ষার ছবি নিচের খোলা ডেটাসেট থেকে, সবগুলো CC BY 4.0 (creativecommons.org/licenses/by/4.0)। ছবি ছোট করা হয়েছে, শ্রেণির নাম মেলানো হয়েছে, আর ম্যানহোলের ছবিতে গর্তের বাক্স আমরা বসিয়েছি।
+
+| ডেটাসেট | নির্মাতা | কোথায় ব্যবহার | DOI |
+|---|---|---|---|
+| Object Detection Dataset: Navigation Assistance for the Visually Impaired People using YOLOv11 | Md Ashikur Rahoman Ashik, Mehedi-Al Murteja, Md Shakil, Md. Rahmatullah Rony | রাস্তার মডেল | 10.17632/m68g3h7p87.1 |
+| BanglaRoad: A Multi-Environment Road Scene Dataset from Bangladesh | Shoriful Islam, Tanvir Hossain | রাস্তার মডেল | 10.17632/k7bpz99284.1 |
+| A Real-World Road Dataset For Manhole and Speed Breaker Detection in Bangladesh | Md Mijanur Rahman, Sadia Afroz Munni, Fahmia Marzana Mim, Umaia Islam Athay, Md Shoeb Akter Khan, Razin Hosssain Sagor | রাস্তার মডেল | 10.17632/7zzcmv2wz7.1 |
+| Obstacles Avoidance Assistance for Visually Impaired | Yi Xian Wang | রাস্তার মডেল | 10.17632/xwhnp82rhk.1 |
+| BD-BANKNOTES: A Multi-Series Annotated Dataset of Bangladeshi Banknotes | S M Mahbub Uddin Ahmed Mahbub, Mehrin Ahmed Chowdhury, Tazul Islam Riyan | টাকার মডেল | 10.17632/33vjwcrpjj.1 |
+| A Diverse Image Dataset for Bangladeshi Currency Recognition | Md Naimul Islam Nuhash, Sadia Akter, Mayen Uddin Mojumdar | টাকার মডেলের বাড়তি পরীক্ষা | 10.17632/3cv2sypkkh.1 |
+| Bangladeshi Banknote | Abu Bin Fahd | টাকার মডেলের বাড়তি পরীক্ষা | 10.17632/pw22dn2mmy.1 |
+
 মানুষের কণ্ঠের রেকর্ডিং (`audio/*.mp3`): টিম CodeX Cartel।
 
 AI কণ্ঠ যে ডেটায় শেখানো (IITM-এর বাংলা কণ্ঠ), তার আলাদা শর্ত উৎস রিপোতে লেখা নেই। বাণিজ্যিক ব্যবহারের আগে এটা যাচাই করতে হবে।
