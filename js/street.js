@@ -1,6 +1,6 @@
 // নিজেদের শেখানো দুটো ছোট মডেল (YOLOX-nano, প্রতিটি ~২ MB): খোলা ছবি দিয়ে শেখানো (CREDITS.md,
 // tools/street-model)। সব হিসাব ফোনেই, অফলাইনে।
-//  Street: ঢাকার রাস্তা — রিকশা, সিএনজি, ভ্যান, খুঁটি, ফুটপাত, খোলা ম্যানহোল, যা COCO-SSD চেনে না
+//  Street: ঢাকার রাস্তা — রিকশা, সিএনজি, ভ্যান, খুঁটি, ফুটপাত, খোলা ম্যানহোল, সিঁড়ি, যা COCO-SSD চেনে না
 //  Notes:  বাংলাদেশের টাকার নোট, পুরনো আর ২০২৫-২৬ সালের নতুন নকশা (js/money.js)
 'use strict';
 
@@ -94,7 +94,7 @@ function makeDetector(url, pixels, skip = []) {
   return { load, detect, ready: () => !!net };
 }
 // আলাদা রাখা ছবিতে মাপা ফল: tools/street-model/RESULTS.md
-const Street = makeDetector('models/street/model.json', 384 * 224, ['stairs', 'stall', 'obstacle', 'barrier', 'bump']);
+const Street = makeDetector('models/street/model.json', 384 * 224, ['stall', 'obstacle', 'barrier', 'bump']);
 const Notes = makeDetector('models/taka/model.json', 416 * 416);
 
 if (typeof module !== 'undefined') module.exports = { decodeBoxes, mergeDets, inputShape };

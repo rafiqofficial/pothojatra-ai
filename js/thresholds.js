@@ -11,7 +11,7 @@ const Thresholds = (() => {
     bed: 0.4, couch: 0.4, chair: 0.4, 'dining table': 0.4, bench: 0.4, toilet: 0.4,
     tv: 0.4, refrigerator: 0.4, oven: 0.4, microwave: 0.4, sink: 0.4,
     // রাস্তার মডেল (js/street.js): আলাদা রাখা ছবিতে মেপে বসানো, যাতে ভুল ডাক কম থাকে
-    rickshaw: 0.45, cng: 0.4, van: 0.45, pole: 0.4, pillar: 0.45, hole: 0.3, footpath: 0.4,
+    rickshaw: 0.45, cng: 0.4, van: 0.45, pole: 0.45, pillar: 0.45, hole: 0.3, stairs: 0.3, footpath: 0.4,
     'potted plant': 0.4, suitcase: 0.4, 'fire hydrant': 0.4, 'parking meter': 0.4,
   };
   const DEFAULT = 0.5;
