@@ -12,7 +12,7 @@ const VERB_BN = { low: 'কম', normal: 'স্বাভাবিক', high: '�
 const INPUT_BN = { large: 'বড় (640)', small: 'ছোট (320)' };
 const SMALL_WIDTH = 320;
 
-let asking = false;  // মুখে প্রশ্ন শোনার সময় সাধারণ কথা চুপ, বিপদ চলবে
+let asking = false;  // মুখে প্রশ্ন শোনা চালু (js/ask.js)
 let sosOpen = false; // SOS পর্দা খোলা থাকলে সাধারণ কথা/টিক চুপ, বিপদ চলবে
 let model = null;               // COCO-SSD: মানুষ, গাড়ি, পশু, আসবাব
 let modelError = null;
@@ -49,16 +49,18 @@ let lastResult = null;   // ইঞ্জিনের শেষ ফল
 let lastAllDets = [];    // শেষ ফ্রেমের সব সনাক্তকরণ (সীমার আগে) — "এটা কী?" ও debug-এর জন্য
 const engine = createEngine({
   say: (id, opts) => {
-    if ((sosOpen || asking) && !(opts && opts.danger)) return;
+    // নোট ধরা থাকলে নোটটাই ক্যামেরার সামনের "বাধা": তখন শুধু বিপদের কথা
+    if ((sosOpen || Money.busy()) && !(opts && opts.danger)) return;
     Sound.say(id, opts);
-    const ids = [].concat(id), go = ids[ids.length - 1].startsWith('go_') ? ids[ids.length - 1] : null;
+    const ids = [].concat(id), last = ids[ids.length - 1], go = GO_SHORT[last] ? last : null;
     const why = ids[0] === go ? '' : PHRASES[ids[0]].text;
     lastSpoken = { id: ids[0], at: Date.now(), present: lastResult ? lastResult.present.slice() : [] };
     perf.lastLatency = performance.now() - perf.frameStart;
-    caption(go ? GO_SHORT[go] : why, dirOfPhrase(go || ids[0]), opts && (opts.danger || opts.urgent) ? 'danger' : '', go ? why : '');
+    caption(go ? GO_SHORT[go] : why, dirOfPhrase(go || ids[0]), opts && opts.level >= 2 ? 'danger' : '', go ? why : '');
   },
   // নোট দেখার কয়েক সেকেন্ড সাধারণ কথা থামে (নোটের ছবির মুখকে "মানুষ" বলত); বিপদের কথা থামে না
   isBusy: () => Sound.isBusy() || Money.busy(),
+  hold: () => Ask.hearing() || Money.busy(),
   tick: () => { if (!sosOpen && !asking) Sound.tick(); },
 });
 
@@ -66,12 +68,13 @@ const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭�
 // পর্দার বড় লেখায় ছোট করে (কণ্ঠে সবসময় "ছড়ি দিয়ে দেখে" থাকে)
 const GO_SHORT = {
   go_left: 'একটু বামে চাপুন', go_right: 'একটু ডানে চাপুন', go_middle: 'মাঝখান দিয়ে সোজা',
-  go_ahead: 'ছড়ি দিয়ে দেখে সোজা এগোন', go_search: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন',
+  go_ahead: 'ছড়ি দিয়ে দেখে সোজা এগোন', go_on: 'ছড়ি দিয়ে দেখে সোজা এগোন',
+  go_search: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন', wait_slow: 'থামুন, ধীরে এগোন',
 };
 
 // ---------- উপরের বড় লেখা: শেষ কথা আর তার দিক ----------
 function dirOfPhrase(id) {
-  if (id === 'go_middle' || id === 'go_ahead') return 'center';
+  if (id === 'go_middle' || id === 'go_ahead' || id === 'go_on') return 'center';
   if (/_left(_|$)/.test(id)) return 'left';
   if (/_right(_|$)/.test(id)) return 'right';
   return /_(near|mid|far|coming)$|^blocked_ahead$|^crowd_|^none_center$|_center_/.test(id) ? 'center' : 'none';
@@ -98,14 +101,12 @@ function label(id, text, aria) {
   $(id).setAttribute('aria-label', aria || text);
 }
 
-const VOICE_BN = { ai: 'AI কণ্ঠ', recorded: 'মানুষের রেকর্ড' };
 function applySettings() {
   engine.setVerbosity(verbosity);
   label('btn-verbosity', VERB_BN[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity]);
   label('btn-verbosity-run', 'কথা ' + { low: '●○○', normal: '●●○', high: '●●●' }[verbosity], 'কথার মাত্রা: ' + VERB_BN[verbosity] + '। বদলাতে চাপুন');
   label('btn-stats', statsOn ? 'চালু' : 'বন্ধ', 'ডিবাগ লেখা: ' + (statsOn ? 'চালু' : 'বন্ধ'));
   label('btn-volume', VOL_BN[vol], 'ভলিউম: ' + VOL_BN[vol]);
-  label('btn-voice', VOICE_BN[Sound.voice()], 'কণ্ঠ: ' + VOICE_BN[Sound.voice()] + '। বদলাতে চাপুন');
   Sound.setVolume(VOL_GAIN[vol]);
   label('btn-input', INPUT_BN[inputSize], 'ক্যামেরার ছবির মাপ: ' + (inputSize === 'small' ? 'ছোট' : 'বড়'));
   $('stats').hidden = !(statsOn && running);
@@ -114,7 +115,7 @@ applySettings();
 
 // ---------- অফলাইনের জন্য service worker ----------
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW নিবন্ধন হয়নি', e));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('SW নিবন্ধন হয়নি', e));
   // অফলাইন প্রস্তুতি: ফোনে আসলে কী জমা আছে তা দেখে বলা (অনুমান নয়)
   const checkOffline = async () => {
     if (!('caches' in window)) return;
@@ -147,6 +148,7 @@ Sound.prefetch();
     if (OUR_MODELS.includes('street')) await Street.load().catch((e) => console.warn('রাস্তার মডেল খোলেনি', e));
     $('load-status').textContent = 'চাপলেই ক্যামেরা চালু হবে';
     $('btn-start').disabled = false;
+    if (OUR_MODELS.includes('taka')) Money.warm(); // যাতে "কত টাকা?" প্রশ্নে দেরি না হয়
   } catch (e) {
     modelError = e;
     $('load-status').textContent = 'বস্তু চেনার মডেল খোলেনি। অ্যাপ বন্ধ করে আবার খুলুন।'; console.error(e);
@@ -161,7 +163,7 @@ $('btn-start').addEventListener('click', async () => {
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, aspectRatio: { ideal: 4 / 3 } },
       audio: false,
     });
     video.srcObject = stream;
@@ -185,6 +187,7 @@ $('btn-start').addEventListener('click', async () => {
   caption('চলছে। যেদিকে জানতে চান সেদিকে ট্যাপ করুন।');
   engine.reset();
   engine.setVerbosity(verbosity);
+  fitLanes();
   perf.frameTimes = []; perf.detectMs = []; perf.lastLatency = null;
   Sound.say('app_started');
   running = true;
@@ -194,7 +197,7 @@ $('btn-start').addEventListener('click', async () => {
 
 // ---------- বন্ধ ----------
 $('btn-stop').addEventListener('click', () => {
-  running = false; Money.cancel();
+  running = false; Money.cancel(); Ask.off(true);
   const s = video.srcObject;
   if (s) s.getTracks().forEach((t) => t.stop());
   video.srcObject = null;
@@ -255,6 +258,7 @@ const endHold = (e) => {
   hold.pointerAt = performance.now();
   if (hold.fired || e.type !== 'pointerup' || dur >= TAP_MAX_MS || !hold.zone) return;
   const zone = hold.zone;
+  if (Ask.active()) { Ask.off(); return; }   // প্রশ্ন শোনা চললে একবার ট্যাপ = বন্ধ
   if (singleTapTimer) {
     clearTimeout(singleTapTimer); singleTapTimer = null;
     whatIsThis();
@@ -267,6 +271,7 @@ const endHold = (e) => {
 zones.addEventListener('click', (e) => {
   const z = e.target.closest('.zone');
   if (!z || performance.now() - hold.pointerAt < 800) return;
+  if (Ask.active()) { Ask.off(); return; }
   answerDir(z.dataset.dir);
 });
 
@@ -274,6 +279,7 @@ zones.addEventListener('click', (e) => {
 function answer(ids, dir = 'none') {
   Sound.stopAll();
   Sound.say(ids);
+  if (!/^ask_/.test([].concat(ids)[0])) Ask.remember(ids);
   engine.noteSpoken(performance.now());
   caption([].concat(ids).map((id) => PHRASES[id].text).join('। '), dir);
 }
@@ -283,9 +289,9 @@ function answerDir(dir) {
   if (!running) return;
   if (Sound.inDanger()) { setTimeout(() => answerDir(dir), 250); return; } // বিপদের কথা আগে শেষ হোক
   let ids = engine.query(dir);
-  // লম্বা সাবধানবাণী ২ মিনিটে একবার, মাঝে ছোটটি
+  // লম্বা সাবধানবাণী ১০ মিনিটে একবার, মাঝে ছোটটি
   if (ids[0] === 'none_center') {
-    if (performance.now() - longNoneAt < 120000) ids = ['status_none'];
+    if (performance.now() - longNoneAt < 600000) ids = ['status_none'];
     else longNoneAt = performance.now();
   }
   const z = zones.querySelector(`[data-dir="${dir}"]`);
@@ -326,11 +332,12 @@ function answerFootpath() {
 
 // ---------- সেটিংস ----------
 function cycleVerbosity() { setVerbosity(VERB_ORDER[(VERB_ORDER.indexOf(verbosity) + 1) % VERB_ORDER.length]); }
-function setVerbosity(v) {
+async function setVerbosity(v) {
   verbosity = v;
   localStorage.setItem('verbosity', verbosity);
   applySettings();
   Sound.stopAll();
+  try { await Sound.unlock(); } catch (e) { /* শব্দ না খুললেও সেটিং থাকবে */ }
   Sound.say('verbosity_' + verbosity);
 }
 $('btn-verbosity').addEventListener('click', cycleVerbosity);
@@ -343,13 +350,6 @@ $('btn-volume').addEventListener('click', async () => {
   Sound.say('volume_sample');
 });
 $('btn-verbosity-run').addEventListener('click', cycleVerbosity);
-$('btn-voice').addEventListener('click', async () => {
-  try { await Sound.unlock(); } catch (e) { /* শব্দ না খুললেও সেটিং থাকবে */ }
-  Sound.stopAll();
-  await Sound.setVoice(Sound.voice() === 'ai' ? 'recorded' : 'ai');
-  applySettings();
-  Sound.say(Sound.voice() === 'ai' ? 'voice_sample' : 'volume_sample');
-});
 $('btn-howto').addEventListener('click', async () => {
   try { await Sound.unlock(); await Sound.preload(); } catch (e) { /* ক্লিপ না পেলে যন্ত্রের কণ্ঠ */ }
   const again = Sound.isBusy();   // চলার মাঝে আবার চাপলে থামে
@@ -414,7 +414,8 @@ function modelInput() {
 let cocoDets = [], cocoTurn = 0;
 async function detectAll(input) {
   const street = Street.ready() ? await Street.detect(input.src, Thresholds.MODEL_MIN) : [];
-  const fresh = !Street.ready() || cocoTurn++ % 2 === 0;
+  // নোট দেখার কয়েক সেকেন্ড COCO-SSD থামে, যাতে নোট তাড়াতাড়ি পড়া যায় (রাস্তার মডেল গাড়ি দেখতে থাকে)
+  const fresh = !Street.ready() || (!Money.busy() && cocoTurn++ % 2 === 0);
   if (fresh) {
     cocoDets = (await model.detect(input.src, 20, Thresholds.MODEL_MIN)).map((p) => ({
       cls: p.class,
@@ -423,9 +424,20 @@ async function detectAll(input) {
              x2: (p.bbox[0] + p.bbox[2]) / input.w, y2: (p.bbox[1] + p.bbox[3]) / input.h },
     }));
   }
-  await Money.step(input.src);
+  await Money.step(input.src, input.w, input.h);
   return mergeDets(street, cocoDets, !fresh);
 }
+
+// পর্দার তিন ভাগ আর ইঞ্জিনের তিন ভাগ যেন একই হয়: পর্দায় ক্যামেরার ছবির যতটা দেখা যায় তার তিন ভাগের সীমানা।
+// (পর্দার বাইরে কাটা পড়া দুই পাশও বাম/ডান ভাগে গোনা হয়)
+function fitLanes() {
+  const W = video.clientWidth, H = video.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
+  if (!W || !H || !vw || !vh) return;
+  const seen = Math.min(1, W / (vw * Math.max(W / vw, H / vh)));
+  ENGINE_CFG.leftEdge = 0.5 - seen / 6;
+  ENGINE_CFG.rightEdge = 0.5 + seen / 6;
+}
+window.addEventListener('resize', fitLanes);
 
 // ---------- মূল লুপ ----------
 async function loop() {
@@ -457,9 +469,9 @@ async function loop() {
     // বস্তুভেদে নিশ্চয়তার সীমা (মূল + ফোনে শেখা বাড়তি অংশ)
     const dets = allDets.filter((d) => d.score >= Thresholds.of(d.cls));
     perf.belowThresh = allDets.filter((d) => CLASS_TO_GROUP[d.cls] && d.score < Thresholds.of(d.cls));
-    const res = engine.update(dets, now);
+    const res = engine.update(dets, now, Street.clear());
     lastResult = res;
-    Lanes.show(res.lanes);
+    Lanes.show(res.lanes, res.way);
     if (lastSpoken && res.spoke === lastSpoken.id && !lastSpoken.decision) {
       lastSpoken.present = res.present.slice();
       lastSpoken.decision = res.decision;
@@ -485,7 +497,7 @@ function showStats(res, n) {
   $('stats').textContent =
     `FPS ${perf.frameTimes.length} | detect গড় ${Math.round(avg)}ms, সর্বোচ্চ ${Math.round(max)}ms\n` +
     `ইনপুট ${perf.srcW}×${perf.srcH} | ${tf.getBackend()} | ক্লিপ ${clipInfo.found}/${clipInfo.total}\n` +
-    `দেখছি: ${res.present.join(', ') || '-'} | মানুষ ${res.people} | ভিড় ${res.crowd} (${n} বাক্স)\n` +
+    `দেখছি: ${res.present.join(', ') || '-'} | মানুষ ${res.people} | দিক ${res.way || 'থামুন'} (${n} বাক্স)\n` +
     `সিদ্ধান্ত: ${res.decision}\n` +
     (perf.belowThresh && perf.belowThresh.length
       ? `বাদ (কম নিশ্চিত): ${perf.belowThresh.map((d) => `${d.cls} ${d.score.toFixed(2)}<${Thresholds.of(d.cls).toFixed(2)}`).join(', ')}\n` : '') +

@@ -1,7 +1,7 @@
 .DS_Store
 _tmp_harness/
 node_modules/
-# আসল রেকর্ডিং আর ব্যাকআপ শুধু নিজের Mac-এ থাকে
+# Mac-এ থাকা পুরনো রেকর্ডিং আর ব্যাকআপ (অ্যাপে আর ব্যবহার হয় না)
 audio/*.m4a
 audio-backup/
 audio-preview/

@@ -149,6 +149,10 @@ Object.assign(PHRASES, {
   go_middle: { file: 'go_middle.mp3', text: 'ছড়ি দিয়ে দেখে মাঝখান দিয়ে সোজা হাঁটুন', danger: false },
   go_ahead:  { file: 'go_ahead.mp3',  text: 'সামনে চেনা বাধা নেই, ছড়ি দিয়ে দেখে সোজা এগোন', danger: false },
   go_search: { file: 'go_search.mp3', text: 'থামুন। আশপাশেও বাধা, ছড়ি দিয়ে পথ খুঁজুন', danger: false },
+  // আগের ক্লিপ থেকে কাটা ছোট অংশ (tools/ai-voice/cut_short.sh)
+  go_on:     { file: 'go_on.mp3',     text: 'ছড়ি দিয়ে দেখে সোজা এগোন', danger: false },
+  stop_now:  { file: 'stop_now.mp3',  text: 'থামুন', danger: false },
+  wait_slow: { file: 'wait_slow.mp3', text: 'থামুন, ধীরে এগোন', danger: false },
 });
 
 // অন্যান্য বাক্য
@@ -159,6 +163,8 @@ Object.assign(PHRASES, {
   none_center: { file: 'none_center.mp3', text: 'সামনে চেনা কোনো বাধা দেখছি না। তবে সব গর্ত, ড্রেন বা দেয়াল আমি চিনতে পারি না। ছড়ি দিয়ে দেখে ধীরে এগোন।', danger: false },
   // কণ্ঠে প্রশ্ন
   ask_fail:    { file: 'ask_fail.mp3',    text: 'বুঝতে পারিনি, আবার বলুন', danger: false },
+  ask_on:      { file: 'ask_on.mp3',      text: 'আপনি বলতে পারেন', danger: false },
+  ask_off:     { file: 'ask_off.mp3',     text: 'বন্ধ হয়েছে', danger: false },
   ask_help:    { file: 'ask_help.mp3',    text: 'আপনি বলতে পারেন: সামনে কী আছে, বামে কী আছে, ডানে কী আছে, এটা কী, কত টাকার নোট, ফুটপাত কোথায়, লোকেশন পাঠাও, অথবা সাহায্য।', danger: false },
   // টাকার নোট
   money_wait:  { file: 'money_wait.mp3',  text: 'নোটটা মেলে ক্যামেরার সামনে ধরুন', danger: false },
@@ -177,7 +183,6 @@ Object.assign(PHRASES, {
   hold_upright: { file: 'hold_upright.mp3', text: 'ফোনটা সোজা করে সামনের দিকে ধরুন', danger: false },
   // ব্যবহার শেখানো
   how_to:      { file: 'how_to.mp3',      text: 'পর্দার বাম দিকে ট্যাপ করলে বামে কী আছে শুনবেন। মাঝখানে ট্যাপ করলে সামনে কী আছে। ডান দিকে ট্যাপ করলে ডানে কী আছে। দুবার দ্রুত ট্যাপ করলে মাঝখানের জিনিসের নাম। আর তিন সেকেন্ড চেপে ধরলে এসওএস বার্তা তৈরি হবে।', danger: false },
-  voice_sample: { file: 'voice_sample.mp3', text: 'আমি এই কণ্ঠে কথা বলব', danger: false },
   // আশপাশের মানুষের জন্য (নিরাপত্তা চেকের অ্যালার্ম)
   help_public: { file: 'help_public.mp3', text: 'একটু শুনুন। আমি চোখে দেখি না। আমার সাহায্য দরকার।', danger: false },
   loc_ready:   { file: 'loc_ready.mp3',   text: 'লোকেশনের বার্তা তৈরি, পাঠাতে সেন্ড চাপুন', danger: false },
@@ -212,3 +217,7 @@ Object.assign(PHRASES, {
   verbosity_normal: { file: 'verbosity_normal.mp3', text: 'কথার মাত্রা: স্বাভাবিক', danger: false },
   verbosity_high:   { file: 'verbosity_high.mp3',   text: 'কথার মাত্রা: বেশি', danger: false },
 });
+// রেকর্ড বাকি এমন বাক্য: ক্লিপ না আসা পর্যন্ত instead-এর ক্লিপগুলো বাজে, যাতে সবসময় একটাই কণ্ঠ থাকে।
+// ক্লিপ audio/ai/-তে এলে (আর gen-phrases চালালে) নিজে থেকেই নতুনটা বাজবে।
+const LATER = (id, text, instead) => { PHRASES[id] = { file: id + '.mp3', text, danger: false, instead }; };
+LATER('cross_help', 'গাড়ির শব্দ শুনুন, কাউকে সাথে নিয়ে রাস্তা পার হোন', ['stop_now', 'none_center']);

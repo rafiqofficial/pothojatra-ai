@@ -1,4 +1,4 @@
-// মুখে প্রশ্ন: "সামনে কী আছে?", "বামে কী আছে?", "এটা কী?", "লোকেশন পাঠাও"। পুরোটাই ফোনে, ইন্টারনেট ছাড়া।
+// মুখে প্রশ্ন: "সামনে কী আছে?", "কোন দিকে যাব?", "এটা কত টাকার নোট?"। পুরোটাই ফোনে, ইন্টারনেট ছাড়া।
 // প্যাক (~৪৩ MB) একবার নামাতে হয়। প্যাক না থাকলেও পর্দার বামে/মাঝে/ডানে ট্যাপে একই উত্তর মেলে।
 'use strict';
 
@@ -22,7 +22,6 @@ const Ask = (() => {
     ['vendor/ort/ort-wasm-simd-threaded.mjs', 24738],
     ['vendor/ort/ort.wasm.min.js', 53796],
   ];
-  const MAX_MS = 6000, SILENCE_MS = 900, NO_SPEECH_MS = 3500;
   let worker = null, state = 'none';   // none | downloading | stored | loading | ready
   let seq = 0;
   const waiting = new Map();
@@ -107,53 +106,99 @@ const Ask = (() => {
     }
     return out;
   }
-  let stopListening = null, micReady = null;
+  let micReady = null;
   // মাইকের ছোট প্রোগ্রামটা আগেই খুলে রাখা, যাতে বোতাম চাপার পর দেরি না হয়
   const prepareMic = () => (micReady = micReady || Sound.context().audioWorklet.addModule('js/mic-worklet.js').catch((e) => { micReady = null; throw e; }));
-  // কথা শুরু হওয়ার পর একটু চুপ হলেই থামে। কথা না এলে null।
-  async function listen() {
+
+  // ---------- একটানা প্রশ্ন ----------
+  // একবার চাপলে চালু, যতবার খুশি প্রশ্ন করা যায়। বন্ধ হয় পর্দার যেকোনো জায়গায় একবার ট্যাপ করলে, বা মুখে
+  // "বন্ধ করো" বললে। চলার সতর্কতা এর মধ্যেও চলে; অ্যাপ কথা বলার সময় মাইকের শব্দ ফেলে দেওয়া হয়।
+  const TAIL_MS = 350;          // অ্যাপের কথা শেষ হওয়ার পর ঘরের প্রতিধ্বনি থামার সময়
+  const NEAR_SNR = 6;           // এতটা জোরে (মুখের কাছে) বলা অথচ বোঝা যায়নি → "বুঝতে পারিনি"
+  const FAR_VOICE = 0.35;       // ব্যবহারকারীর গলার চেনা মাত্রার এর চেয়ে আস্তে = দূরের অন্য কেউ, বাদ
+  const FAIL_GAP_MS = 12000;    // "বুঝতে পারিনি" এর চেয়ে ঘন ঘন নয়
+  let live = null;              // { stream, src, node, ep, busy, mutedUntil }
+  let lastFailAt = -Infinity, lastAnswer = null;
+  let myLevel = 0;              // বোঝা প্রশ্নগুলো কত জোরে বলা হয়েছিল (ব্যবহারকারীর গলার মাত্রা)
+
+  async function on() {
+    if (!running || live || asking) return;
+    if (state === 'stored') load();
+    if (state !== 'ready') { answer(state === 'loading' ? 'loading' : 'ask_not_ready'); return; }
+    asking = true;
     const ctx = Sound.context();
-    if (navigator.audioSession) { try { navigator.audioSession.type = 'play-and-record'; } catch (e) { /* পুরনো ব্রাউজার */ } }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     try {
+      if (navigator.audioSession) { try { navigator.audioSession.type = 'play-and-record'; } catch (e) { /* পুরনো ব্রাউজার */ } }
+      // autoGainControl বন্ধ: চালু থাকলে দূরের মানুষের কথাও জোরে শোনায়, তখন কে বলছে আলাদা করা যায় না
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+      if (!running || !asking) { stream.getTracks().forEach((t) => t.stop()); return; }
       await prepareMic();
       const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'mic');
       src.connect(node);
-      Sound.cue(2);
-      return await new Promise((resolve) => {
-        const chunks = [], t0 = performance.now();
-        // সময় মাপা হয় শব্দের নমুনা গুনে, ঘড়ি দিয়ে নয়: ক্যামেরার হিসাবে পাতা আটকে গেলে টুকরোগুলো একসাথে আসে
-        let heardN = 0, floor = 0.01, spoke = false, lastLoud = 0;
-        const end = () => { clearInterval(guard); stopListening = null; node.port.onmessage = null; src.disconnect(); node.disconnect(); resolve(spoke ? to16k(chunks, ctx.sampleRate) : null); };
-        const guard = setInterval(() => { if (performance.now() - t0 > MAX_MS + 4000) end(); }, 300);
-        stopListening = () => { spoke = spoke || chunks.length > 0; end(); };
-        node.port.onmessage = ({ data }) => {
-          const t = (heardN / ctx.sampleRate) * 1000;
-          heardN += data.length;
-          if (t < 180) return;             // নিজের "বলুন" সংকেত বাদ
-          chunks.push(data);
-          let e = 0;
-          for (const v of data) e += v * v;
-          e = Math.sqrt(e / data.length);
-          if (!spoke) floor = Math.min(0.05, floor * 0.98 + e * 0.02);
-          const loud = e > Math.max(0.012, floor * 2.5);
-          if (loud) { lastLoud = t; if (t > 250) spoke = true; }
-          $('btn-ask').style.setProperty('--level', Math.min(1, e * 8).toFixed(2));
-          if ((spoke && t - lastLoud > SILENCE_MS) || t > MAX_MS || (!spoke && t > NO_SPEECH_MS)) end();
-        };
-      });
-    } finally {
-      stream.getTracks().forEach((t) => t.stop());
-      Sound.releaseMicRoute();
+      live = { stream, src, node, ep: createEndpointer(ctx.sampleRate), busy: false, mutedUntil: 0, turn: 0 };
+      node.port.onmessage = ({ data }) => heard(data);
+      stream.getAudioTracks()[0].addEventListener('ended', () => off(true)); // ফোনকল বা অন্য অ্যাপ মাইক নিয়ে নিলে
+      showMode(true);
+      answer('ask_on');
+    } catch (e) {
+      console.warn('listen', e);
+      asking = false; live = null; Sound.releaseMicRoute();
+      answer('ask_no_mic');
     }
+  }
+  function off(quiet = false) {
+    asking = false;
+    if (!live) return;
+    const l = live; live = null;
+    l.node.port.onmessage = null; l.src.disconnect(); l.node.disconnect();
+    l.stream.getTracks().forEach((t) => t.stop());
+    Sound.releaseMicRoute();
+    showMode(false);
+    if (!quiet && running) answer('ask_off');
+  }
+  function showMode(yes) {
+    $('btn-ask').classList.toggle('listening', yes);
+    $('btn-ask').setAttribute('aria-pressed', String(yes));
+    $('run-screen').classList.toggle('asking', yes);
+    label('btn-ask', yes ? 'শুনছি' : 'প্রশ্ন করুন', yes ? 'প্রশ্ন শোনা চলছে। বন্ধ করতে পর্দায় একবার চাপুন' : 'মুখে প্রশ্ন করুন। একবার চাপলে যতবার খুশি প্রশ্ন করা যায়');
+  }
+
+  async function heard(chunk) {
+    if (!live) return;
+    const l = live, now = performance.now();
+    if (Sound.isBusy()) l.mutedUntil = now + TAIL_MS;
+    const seg = l.ep.feed(chunk, now < l.mutedUntil);
+    $('btn-ask').style.setProperty('--level', Math.min(1, l.ep.level * 8).toFixed(2));
+    if (!seg || l.busy || seg.level < myLevel * FAR_VOICE) return;
+    l.busy = true;
+    try {
+      const r = await recognize(to16k(seg.chunks, Sound.context().sampleRate));
+      if (live !== l) return;
+      const intent = r.type === 'text' ? intentOf(r.text, true) : null;
+      Ask.last = { text: r.text, ms: r.ms, intent, snr: +seg.snr.toFixed(1), len: Math.round(seg.ms) };
+      handle(intent, r.text || '', seg);
+    } finally { l.busy = false; }
+  }
+  function handle(intent, text, seg) {
+    if (intent) { myLevel = myLevel ? myLevel * 0.7 + seg.level * 0.3 : seg.level; ACTIONS[intent](); return; }
+    // প্রশ্ন নয়: চুপ। শুধু মুখের কাছে জোরে বলা, প্রশ্নের মতো ছোট কথা হলে জানানো হয় যে বোঝা যায়নি
+    const words = text.trim().split(/\s+/).length, now = performance.now();
+    if (seg.snr >= NEAR_SNR && words >= 2 && words <= 8 && soundsAsking(text) && now - lastFailAt > FAIL_GAP_MS) { lastFailAt = now; answer('ask_fail'); }
   }
 
   // ---------- প্রশ্ন থেকে কাজ ----------
+  const seen = (groups) => engine.nearest(groups);
   const ACTIONS = {
-    sos: () => openSos(null),
-    location: () => openSos(null, { calm: true }),
+    ask_off: () => off(),
+    sos: () => { off(true); openSos(null); },
+    location: () => { off(true); openSos(null, { calm: true }); },
     money: () => (OUR_MODELS.includes('taka') ? Money.ask() : Sound.say('ask_fail')),
     footpath: () => answerFootpath(),
+    guide: () => answer(engine.guide(), 'center'),
+    // রাস্তা পার হওয়া: ক্যামেরা দূরের বা পাশের গাড়ি নিশ্চিত দেখে না, তাই কখনো "পার হোন" বলা হয় না
+    cross: () => { const v = seen(['car', 'bigvehicle', 'motorcycle', 'bicycle', 'rickshaw', 'cng', 'van']); answer([...(v ? [v] : []), 'cross_help']); },
+    vehicle: () => answer(seen(['car', 'bigvehicle', 'motorcycle', 'bicycle', 'rickshaw', 'cng', 'van']) || 'status_none'),
+    people: () => answer(seen(['person']) || 'status_none'),
     left: () => answerDir('left'),
     right: () => answerDir('right'),
     center: () => answerDir('center'),
@@ -161,46 +206,18 @@ const Ask = (() => {
       const all = ['center', 'left', 'right'].flatMap((d) => { const q = engine.query(d); return q[0].startsWith('none_') ? [] : q; });
       answer(all.length ? all : ['status_none']);
     },
+    again: () => { if (lastAnswer) answer(lastAnswer); },
     what: whatIsThis,
     quiet: () => setVerbosity('low'),
     talk: () => setVerbosity('high'),
-    stop: () => $('btn-stop').click(),
+    stop: () => { off(true); $('btn-stop').click(); },
     help: () => answer('ask_help'),
   };
-  async function ask() {
-    if (!running) return;
-    if (stopListening) { stopListening(); return; }
-    if (asking) return;
-    if (state === 'stored') load();
-    if (state !== 'ready') { answer(state === 'loading' ? 'loading' : 'ask_not_ready'); return; }
-    asking = true;
-    Sound.stopAll();
-    const btn = $('btn-ask');
-    btn.classList.add('listening');
-    label('btn-ask', 'শুনছি…');
-    caption('শুনছি… বলুন');
-    let run = () => answer('ask_fail');
-    try {
-      const samples = await listen();
-      Sound.cue(1);
-      if (samples) {
-        caption('ভাবছি…');
-        const r = await recognize(samples);
-        const intent = r.type === 'text' ? intentOf(r.text) : null;
-        Ask.last = { text: r.text, ms: r.ms, intent };
-        if (intent) run = ACTIONS[intent];
-      }
-    } catch (e) {
-      console.warn('listen', e);
-      run = () => answer('ask_no_mic');
-    }
-    asking = false;
-    btn.classList.remove('listening');
-    label('btn-ask', 'প্রশ্ন করুন', 'মুখে প্রশ্ন করুন। যেমন: সামনে কী আছে?');
-    if (running) run();
-  }
+  // ব্যবহারকারী এই মুহূর্তে প্রশ্ন করছেন বা প্রশ্নটা বোঝা হচ্ছে (তখন সাধারণ কথা একটু অপেক্ষা করে; কাছের বাধা আর বিপদ নয়)
+  const hearing = () => !!live && (live.busy || live.ep.speaking());
 
-  $('btn-ask').addEventListener('click', ask);
+  $('btn-ask').addEventListener('click', () => (asking ? off() : on()));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') off(true); });
   $('btn-voicepack').addEventListener('click', download);
   $('btn-start').addEventListener('click', () => { // ক্যামেরা চালু হওয়ার পর পেছনে মডেল খোলা
     const w = setInterval(() => { if (running) { clearInterval(w); setTimeout(load, 1500); } }, 400);
@@ -208,5 +225,5 @@ const Ask = (() => {
   });
   stored().then((ok) => { state = ok ? 'stored' : 'none'; show(); });
 
-  return { ask, last: null, state: () => state, load };
+  return { on, off, hearing, active: () => !!live, remember: (ids) => { lastAnswer = ids; }, last: null, state: () => state, load };
 })();

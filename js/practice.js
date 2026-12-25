@@ -13,7 +13,7 @@
   ];
   const sections = [
     ['সামনে (মাঝের অংশ)', (id) => /^(person|car|bigvehicle|motorcycle|bicycle|rickshaw|cng|van|dog|cow|animal|pole|stairs|hole|obstacle)_(near|mid|far)$/.test(id) || id === 'blocked_ahead'],
-    ['কোন দিকে যাবেন', (id) => /^(go_|sides_both|obstacle_gone)/.test(id)],
+    ['কোন দিকে যাবেন', (id) => /^(go_|stop_now|wait_slow|sides_both|obstacle_gone)/.test(id)],
     ['কাছে চলে আসা গাড়ি', (id) => /_coming$/.test(id)],
     ['বামে / ডানে', (id) => /_(left|right)_/.test(id) && !id.startsWith('at_')],
     ['প্রশ্নের উত্তর', (id) => /^(at_|none_|ask_|footpath_)/.test(id)],
@@ -51,7 +51,7 @@
       ids.forEach((id) => {
         used.add(id);
         const p = PHRASES[id];
-        const how = Sound.hasClip(id) ? '' : ' (যন্ত্রের কণ্ঠ)';
+        const how = p.instead && !Sound.hasClip(id) ? ' (রেকর্ড বাকি)' : '';
         box.appendChild(button(p.text + how, p.text, () => { Sound.stopAll(); Sound.say(id, { danger: p.danger }); }));
       });
     }

@@ -51,7 +51,9 @@ p, h1, h2 { margin: 0; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
 
-#video, #overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; }
+/* ক্যামেরা যা দেখে তার প্রায় পুরোটাই পর্দায়: ছবি নিচের বোতামের উপর পর্যন্ত, নিচে লুকিয়ে যায় না */
+:root { --dock: calc(188px + var(--sb)); }
+#video, #overlay { position: fixed; inset: 0 0 auto; width: 100vw; height: calc(100vh - var(--dock)); height: calc(100dvh - var(--dock)); }
 #video { object-fit: cover; background: #000; }
 #overlay { pointer-events: none; z-index: 1; }
 
@@ -93,10 +95,7 @@ p, h1, h2 { margin: 0; }
 
 /* ================= চলা ================= */
 .run { position: fixed; inset: 0; z-index: 2; }
-.run::before {
-  content: ''; position: absolute; inset: auto 0 0; height: 40%; pointer-events: none;
-  background: linear-gradient(transparent, rgba(42, 10, 38, .62) 60%, rgba(42, 10, 38, .9));
-}
+.run::before { content: ''; position: absolute; inset: auto 0 0; height: var(--dock); background: var(--night); }
 .caption {
   position: absolute; z-index: 3; top: calc(10px + var(--st)); left: calc(12px + var(--sl)); right: calc(12px + var(--sr));
   min-height: 82px; display: flex; align-items: center; gap: 14px; padding: 12px 20px;
@@ -115,39 +114,37 @@ p, h1, h2 { margin: 0; }
 .caption[data-kind='danger'] { background: var(--red); }
 .caption[data-kind='danger'] .cap-dir, .caption[data-kind='danger'] #last-why { color: var(--white); }
 .go-arrow {
-  position: absolute; z-index: 3; left: 0; right: 0; margin: auto; width: min(68vw, 300px); bottom: calc(262px + var(--sb)); pointer-events: none;
+  position: absolute; z-index: 3; left: 0; right: 0; margin: auto; width: min(68vw, 300px); bottom: calc(var(--dock) + 64px); pointer-events: none;
   fill: none; stroke: #fff; stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 3px 10px rgba(42, 10, 38, .55));
 }
 .go-arrow path { display: none; }
-.lanes { transition: opacity .16s linear; } .run[data-go] .lanes { opacity: .3; } .run[data-go] .zone span { opacity: 0; }
 .run[data-go='left'] .g-left, .run[data-go='right'] .g-right, .run[data-go='center'] .g-center { display: block; }
 
-.zones { position: absolute; inset: 0; z-index: 2; display: flex; }
+.zones { position: absolute; inset: 0 0 var(--dock); z-index: 2; display: flex; }
 .zone {
   flex: 1; border: 0; padding: 0; background: transparent; position: relative;
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
 .zone span {
-  position: absolute; left: 0; right: 0; bottom: calc(176px + var(--sb)); text-align: center;
-  font: 700 19px/1.2 var(--display); text-shadow: 0 1px 6px rgba(0, 0, 0, .9);
+  position: absolute; left: 0; right: 0; bottom: 14px; text-align: center;
+  font: 700 21px/1.2 var(--display); text-shadow: 0 1px 6px rgba(0, 0, 0, .9);
 }
 .zone:focus-visible { outline-offset: -8px; border-radius: 30px; }
 .zone.asked { background: rgba(255, 138, 76, .22); }
 
-/* পায়ের সামনের পথ: তিন ভাগ। শুধু চেনা বাধা দেখায়; খালি ভাগ মানে নিরাপদ নয়, তাই সবুজ নেই। */
-.lanes { position: absolute; z-index: 1; left: 0; width: 100%; height: 230px; bottom: calc(204px + var(--sb)); pointer-events: none; }
-.lane path { transition: fill .16s linear, fill-opacity .16s linear; }
-.lane .slab { fill: #fff; fill-opacity: .07; stroke: #fff; stroke-opacity: .5; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.lane .rib { fill: #fff; fill-opacity: .4; }
-.lane .dots { opacity: 0; }
-.lane[data-state='far'] .slab { fill: var(--sun); fill-opacity: .22; }
-.lane[data-state='mid'] .slab { fill: var(--sun); fill-opacity: .55; }
-.lane[data-state='near'] .slab { fill: var(--sun); fill-opacity: .92; }
-.lane[data-state='stop'] .slab { fill: var(--red); fill-opacity: .95; }
-.lane[data-state='near'] .rib, .lane[data-state='stop'] .rib { opacity: 0; }
-.lane[data-state='near'] .dots, .lane[data-state='stop'] .dots { opacity: 1; }
-.lane[data-state='near'] .dots { fill: #7A2350; }
-.lane[data-state='stop'] .dots { fill: #fff; }
+/* তিন ভাগ: ফুটপাতের দিশা-টাইলের ভাষায়। দাগ = এদিকে চলুন, দানা = বাধা। খালি ভাগ মানে নিরাপদ নয়, তাই সবুজ নেই। */
+.lanes { position: absolute; z-index: 1; inset: 0 0 var(--dock); display: flex; pointer-events: none; }
+.lane { flex: 1; position: relative; transition: background-color .12s linear; }
+.lane + .lane { border-left: 2px solid rgba(255, 255, 255, .5); }
+.lane i { position: absolute; inset: auto 0 52px; height: 56%; opacity: 0; transition: opacity .12s linear; -webkit-mask-image: linear-gradient(transparent, #000 70%); mask-image: linear-gradient(transparent, #000 70%); }
+.tile-dots { background: radial-gradient(circle, currentColor 0 7px, transparent 8px) center / 26px 26px; color: var(--white); }
+.tile-bars { background: linear-gradient(90deg, transparent 32%, currentColor 32% 68%, transparent 68%) center / 33.34% 100%; color: var(--white); }
+.lane[data-state='mid'] { background: rgba(255, 138, 76, .3); }
+.lane[data-state='near'] { background: rgba(255, 138, 76, .62); }
+.lane[data-state='stop'] { background: rgba(212, 42, 22, .6); }
+.lane[data-state='near'] .tile-dots, .lane[data-state='stop'] .tile-dots { opacity: .95; }
+.lane[data-state='mid'] .tile-dots { opacity: .5; }
+.lane[data-go='true'] .tile-bars { opacity: .5; }
 
 .hold-meter {
   position: absolute; inset: 0; z-index: 4; pointer-events: none; display: grid; place-items: center;
@@ -163,11 +160,11 @@ p, h1, h2 { margin: 0; }
 .chips { display: flex; gap: 8px; }
 .chip {
   flex: 1 1 auto; min-height: 50px; padding: 0 8px; border: 0; border-radius: 99px; white-space: nowrap;
-  background: rgba(58, 16, 51, .78); font: 600 16px/1.2 var(--display);
+  background: var(--night-3); font: 600 16px/1.2 var(--display);
 }
 .chip[aria-pressed='true'] { background: var(--white); color: var(--ink); }
 .dock-main { display: grid; grid-template-columns: 88px 1fr 88px; gap: 12px; }
-.dock-btn { min-height: 88px; padding: 0; border: 0; border-radius: 44px; background-color: var(--night); font: 700 24px/1.15 var(--display); }
+.dock-btn { min-height: 88px; padding: 0; border: 0; border-radius: 44px; background-color: var(--night-3); font: 700 24px/1.15 var(--display); }
 .dock-btn.sos-tile { background: var(--red); font-size: 28px; }
 .dock-btn b { font-weight: 800; }
 .dock-btn.ask { background: var(--sun); color: var(--ink); display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -271,16 +268,19 @@ p, h1, h2 { margin: 0; }
 
 @media (max-height: 700px) {
   .start { min-height: 92px; } .tile { min-height: 62px; } .home-foot { font-size: 14px; } .home > .scene { margin-top: -44px; }
-  .lanes { height: 160px; } .go-arrow { width: 200px; }
+  .go-arrow { width: 180px; }
   .check-ok { min-height: 120px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .home { overflow-y: auto; } .home > .scene { flex: none; height: 200px; margin-top: 0; }
-  .lanes, .go-arrow { display: none; } .check-dial { display: none; }
+  :root { --dock: calc(164px + var(--sb)); } .go-arrow { display: none; } .check-dial { display: none; }
 }
 @media (max-width: 385px) {
   .dock-main { grid-template-columns: 88px 1fr 88px; gap: 8px; } .chips { gap: 6px; } .chip { font-size: 15px; padding: 0 5px; }
   .tile { font-size: 19px; padding: 8px 10px; }
   .dock-btn.ask { font-size: 21px; gap: 6px; white-space: nowrap; }
   .dock-btn.ask svg { width: 30px; height: 30px; }
+}
+@media (max-width: 345px) {
+  .dock-main { grid-template-columns: 76px 1fr 76px; gap: 6px; } .dock-btn { min-height: 76px; } .dock-btn.ask { font-size: 19px; gap: 4px; } .dock-btn.ask svg { width: 26px; height: 26px; }
 }

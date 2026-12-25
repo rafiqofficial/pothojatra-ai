@@ -67,34 +67,71 @@ function inputShape(w, h, pixels) {
   return [side(Math.sqrt(pixels * h / w)), side(Math.sqrt(pixels * w / h))];
 }
 
+// ---------- "পথ খোলা?" ----------
+// মডেলের দ্বিতীয় উত্তর: ছবিকে ১৬টা খাড়া ফালিতে ভাগ করে প্রতি ফালিতে কত কাছে কিছু আছে, নাম না জেনেই।
+// raw: ১৬ × limits.length সম্ভাবনা ("এই দূরত্বের ভেতরে কিছু আছে")। limits: দূরত্বের সীমা (আনুমানিক, শেখানোর সময়কার)।
+// ফেরত: { left, center, right } প্রতিটি 'near' | 'mid' | 'none'। দূরত্ব আন্দাজ, তাই মিটারে কখনো বলা হয় না।
+const CLEAR_CFG = {
+  sure: 0.5,
+  // [প্রথম ফালি, শেষ ফালি, দূরত্বের সীমা]: অন্তত ২টা ফালি মিললে
+  center: { near: [[5, 10, 1.8], [4, 11, 1]], mid: [[5, 10, 3]] },
+  left: { near: [[0, 4, 1.4]], mid: [[0, 4, 2.3]] },
+  right: { near: [[11, 15, 1.4]], mid: [[11, 15, 2.3]] },
+};
+function clearLanes(raw, limits, cfg = CLEAR_CFG) {
+  const hit = ([a, b, lim]) => {
+    const j = limits.indexOf(lim);
+    let n = 0;
+    for (let k = a; k <= b; k++) if (raw[k * limits.length + j] > cfg.sure) n++;
+    return n >= 2;
+  };
+  const lane = (c) => (c.near.some(hit) ? 'near' : c.mid.some(hit) ? 'mid' : 'none');
+  return { left: lane(cfg.left), center: lane(cfg.center), right: lane(cfg.right) };
+}
+
 // skip: যে শ্রেণিগুলো মডেল আলাদা রাখা ছবিতে ভালো চেনেনি, সেগুলো অ্যাপে নেওয়া হয় না
 function makeDetector(url, pixels, skip = []) {
-  let net = null, classes;
+  let net = null, classes, limits = null, lanes = null;
   async function load() {
     const m = await tf.loadGraphModel(url);
     classes = m.metadata.classes;
+    limits = m.metadata.clear || null;
     net = m;
-    const [H, W] = inputShape(9, 16, pixels);
+    const [H, W] = inputShape(3, 4, pixels);
     await detect(tf.zeros([H, W, 3], 'int32'), 1); // প্রথম অনুমান ধীর, আগেই একবার চালানো
   }
-  // src: ভিডিও, ক্যানভাস বা টেনসর; ফল ০–১ মাপে
-  async function detect(src, minScore) {
-    let H, W;
+  // src: ভিডিও, ক্যানভাস বা টেনসর; ফল ০–১ মাপে। win: [x, y, মাপ] দিলে শুধু ওই চৌকো অংশ (ফলও ওই অংশের মাপে)
+  async function detect(src, minScore, win = null) {
+    let H, W, y0 = 0, part = 1;
     const out = tf.tidy(() => {
-      const px = src instanceof tf.Tensor ? src : tf.browser.fromPixels(src);
+      let px = src instanceof tf.Tensor ? src : tf.browser.fromPixels(src);
+      if (win) px = px.slice([win[1], win[0], 0], [win[2], win[2], 3]);
+      const [h, w] = px.shape;
+      if (limits && h / w > 1.4) { // ৯:১৬ ক্যামেরা: মাঝের ৩:৪ অংশ, দূরত্বের মাপ ওই মাপেই শেখানো
+        const keep = Math.round((w * 4) / 3), top = (h - keep) >> 1;
+        px = px.slice([top, 0, 0], [keep, w, 3]); y0 = top / h; part = keep / h;
+      }
       [H, W] = inputShape(px.shape[1], px.shape[0], pixels);
+      const upright = limits && H === 352 && W === 256; // আড়াআড়ি ফোনে দূরত্বের মাপ চলে না
       // দ্বিগুণ মাপে এনে ২×২ গড়: সরাসরি ছোট করলে খুঁটির মতো সরু জিনিস হারায়
-      return net.execute(tf.image.resizeBilinear(px, [2 * H, 2 * W]).expandDims().avgPool(2, 2, 'valid'));
+      const x = tf.image.resizeBilinear(px, [2 * H, 2 * W]).expandDims().avgPool(2, 2, 'valid');
+      const r = net.execute(x, upright ? ['boxes', 'clear'] : ['boxes']);
+      // দুটো উত্তর একসাথে জোড়া দিয়ে একবারে পড়া: দুবার পড়লে ফোনে দ্বিগুণ অপেক্ষা
+      return upright ? tf.concat([r[0].flatten(), r[1].flatten()]) : (Array.isArray(r) ? r[0] : r).flatten();
     });
     if (src instanceof tf.Tensor) src.dispose();
     const raw = await out.data();
     out.dispose();
-    return decodeBoxes(raw, H, W, classes, minScore).filter((d) => !skip.includes(d.cls));
+    const n = (H * W / 64 + H * W / 256 + H * W / 1024) * (5 + classes.length);
+    lanes = raw.length > n ? clearLanes(raw.subarray(n), limits) : null;
+    const dets = decodeBoxes(raw, H, W, classes, minScore).filter((d) => !skip.includes(d.cls));
+    if (y0) for (const d of dets) { d.box.y1 = y0 + d.box.y1 * part; d.box.y2 = y0 + d.box.y2 * part; }
+    return dets;
   }
-  return { load, detect, ready: () => !!net };
+  return { load, detect, ready: () => !!net, clear: () => lanes };
 }
 // আলাদা রাখা ছবিতে মাপা ফল: tools/street-model/RESULTS.md
 const Street = makeDetector('models/street/model.json', 384 * 224, ['stall', 'obstacle', 'barrier', 'bump']);
 const Notes = makeDetector('models/taka/model.json', 416 * 416);
 
-if (typeof module !== 'undefined') module.exports = { decodeBoxes, mergeDets, inputShape };
+if (typeof module !== 'undefined') module.exports = { clearLanes, decodeBoxes, mergeDets, inputShape };

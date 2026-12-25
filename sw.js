@@ -1,8 +1,8 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
-importScripts('js/clips.js');
-const APP = 'pothojatra-v13';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+importScripts('js/clips.js?v=15');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
+const APP = 'pothojatra-v15';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
 const HEAVY = 'pothojatra-heavy-v1';              // মডেল ও লাইব্রেরি (~১১ MB): অ্যাপ আপডেটে আবার নামে না
-const OURS = 'pothojatra-ours-v2';                // নিজেদের শেখানো মডেল (~৪ MB): নতুন করে শেখালে সংখ্যা বাড়ান
+const OURS = 'pothojatra-ours-v3';                // নিজেদের শেখানো মডেল (~৪ MB): নতুন করে শেখালে সংখ্যা বাড়ান
 const SPEECH = 'pothojatra-speech-v4';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
 const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শোনার প্যাক, js/ask.js নামায়
 const KEEP = [APP, HEAVY, OURS, SPEECH, VOICEPACK];
@@ -12,7 +12,7 @@ const APP_FILES = [
   'fonts/galada-bengali.woff2', 'fonts/galada-latin.woff2',
   'fonts/noto-sans-bengali-bengali.woff2', 'fonts/noto-sans-bengali-latin.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'street', 'money', 'intents', 'audio', 'lanes', 'app', 'ask', 'watch', 'sos', 'safety',
+  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'street', 'money', 'intents', 'listen', 'audio', 'lanes', 'app', 'ask', 'watch', 'sos', 'safety',
     'practice', 'feedback', 'asr-core', 'voice-worker', 'mic-worklet'].map((f) => `js/${f}.js`),
 ];
 const HEAVY_FILES = [
@@ -21,12 +21,14 @@ const HEAVY_FILES = [
 ];
 const OURS_FILES = OUR_MODELS.flatMap((m) => [`models/${m}/model.json`, `models/${m}/weights-1.bin`]);
 
+// ব্রাউজারের নিজের জমা (HTTP cache) এড়িয়ে সার্ভার থেকে, যাতে নতুন-পুরনো ফাইল মিশে না যায়
+const fresh = (f) => new Request(f, { cache: 'reload' });
 // আগে থেকে জমা থাকলে আর নামায় না
 async function fill(name, files) {
   const c = await caches.open(name);
   const missing = [];
   for (const f of files) if (!(await c.match(f))) missing.push(f);
-  await c.addAll(missing);
+  await c.addAll(missing.map(fresh));
 }
 async function fillSpeech() {
   const c = await caches.open(SPEECH);
@@ -40,7 +42,7 @@ async function fillSpeech() {
 }
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(APP_FILES)), fill(HEAVY, HEAVY_FILES), fill(OURS, OURS_FILES), fillSpeech()])
+  e.waitUntil(Promise.all([caches.open(APP).then((c) => c.addAll(APP_FILES.map(fresh))), fill(HEAVY, HEAVY_FILES), fill(OURS, OURS_FILES), fillSpeech()])
     .then(() => self.skipWaiting()));
 });
 
@@ -70,7 +72,8 @@ self.addEventListener('fetch', (e) => {
   if (req.cache === 'no-store') return; // ask.js নিজে নামায় ও জমা রাখে
   const small = req.mode === 'navigate' || /\/(js|css)\/|\.html$|\.webmanifest$|\/$/.test(url.pathname);
   if (small) {
-    e.respondWith(fetch(req).then((res) => save(req, res))
+    // no-cache: বদলেছে কি না সার্ভারকে জিজ্ঞেস করা, না বদলালে আবার নামে না
+    e.respondWith((req.mode === 'navigate' ? fetch(req) : fetch(req.url, { cache: 'no-cache' })).then((res) => save(req, res))
       .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
   } else {
     e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => save(req, res))));

@@ -24,9 +24,9 @@
 | A Real-World Road Dataset For Manhole and Speed Breaker Detection in Bangladesh | Md Mijanur Rahman, Sadia Afroz Munni, Fahmia Marzana Mim, Umaia Islam Athay, Md Shoeb Akter Khan, Razin Hosssain Sagor | রাস্তার মডেল | 10.17632/7zzcmv2wz7.1 |
 | Obstacles Avoidance Assistance for Visually Impaired | Yi Xian Wang | রাস্তার মডেল | 10.17632/xwhnp82rhk.1 |
 | Open Images V7 (সিঁড়ির ৪,৬১৩টি ছবি; তালিকা `tools/street-model/oi-ids.txt`) | চিহ্ন: Google LLC (CC BY 4.0); ছবি: Flickr-এর আলাদা আলাদা আলোকচিত্রী (CC BY 2.0) | রাস্তার মডেল | storage.googleapis.com/openimages/web |
+| SANPO (Google Research; মাপা দূরত্বসহ হাঁটার ভিডিওর ছবি, CC BY 4.0) | Sagar M. Waghmare, Kimberly Wilber, Dave Hawkey ও অন্যরা | রাস্তার মডেলের "পথ খোলা?" অংশ | arxiv.org/abs/2309.12172 |
 | BD-BANKNOTES: A Multi-Series Annotated Dataset of Bangladeshi Banknotes | S M Mahbub Uddin Ahmed Mahbub, Mehrin Ahmed Chowdhury, Tazul Islam Riyan | টাকার মডেল | 10.17632/33vjwcrpjj.1 |
 | A Diverse Image Dataset for Bangladeshi Currency Recognition | Md Naimul Islam Nuhash, Sadia Akter, Mayen Uddin Mojumdar | টাকার মডেল | 10.17632/3cv2sypkkh.1 |
 | Bangladeshi Banknote | Abu Bin Fahd | টাকার মডেলের বাড়তি পরীক্ষা | 10.17632/pw22dn2mmy.1 |
 
-মানুষের কণ্ঠের রেকর্ডিং (`audio/*.mp3`): টিম CodeX Cartel।
-
+ঢাকার ছবিতে দূরত্বের আন্দাজ (শুধু শেখানোর সময়, অ্যাপে নেই): Depth Anything V2 Small, Apache-2.0, github.com/DepthAnything/Depth-Anything-V2।

@@ -1,5 +1,5 @@
 // অডিও: তৈরি ক্লিপ (Web Audio API), না থাকলে speechSynthesis।
-// দুই কণ্ঠ: 'ai' = audio/ai/ (সব বাক্য), 'recorded' = audio/ (মানুষের রেকর্ড; যেটা নেই সেটা ai থেকে)।
+// একটাই কণ্ঠ: Enzo (audio/ai/), সব বাক্যের ক্লিপ আছে। বাছার সুযোগ নেই।
 // বিপদে: বিপ অ্যালার্ম + (Android-এ) কম্পন, এবং চলমান কথা থামিয়ে দেয়।
 'use strict';
 
@@ -8,7 +8,7 @@ const Sound = (() => {
   const buffers = {};      // id → AudioBuffer অথবা null (ক্লিপ নেই)
   let current = null;      // এখন বাজছে এমন AudioBufferSourceNode (পরপর হলে শেষেরটি)
   let queued = [];         // পরপর বাজার জন্য সাজানো ক্লিপ
-  let voice = localStorage.getItem('voice') === 'recorded' ? 'recorded' : 'ai';
+  localStorage.removeItem('voice'); // আগের সংস্করণে বাছা পুরনো কণ্ঠ আর মানা হয় না
   let bnVoice = null;
   let busyUntil = 0;       // বিপ বাজার সময় ব্যস্ত থাকা
   // আটকে যাওয়া ঠেকাতে: প্রতিটি কথার একটি শেষ সময়সীমা। অডিও থেমে গেলেও
@@ -59,19 +59,29 @@ const Sound = (() => {
   let fetched = null;
   const urlFor = (id) => {
     const f = PHRASES[id].file;
-    if (voice === 'recorded' && CLIPS.recorded.includes(f)) return 'audio/' + f;
     return CLIPS.ai.includes(f) ? 'audio/ai/' + f : null;
   };
+  // রেকর্ড বাকি বাক্যের বদলে যা বাজবে (phrases.js, instead)
+  const clipIds = (id) => (PHRASES[id].instead && !urlFor(id) ? PHRASES[id].instead.flatMap(clipIds) : [id]);
+  // একটা ক্লিপ নামানো; নেট একবার হোঁচট খেলে আরেকবার চেষ্টা
+  async function grab(id) {
+    const url = urlFor(id);
+    for (let n = 0; url && n < 2; n++) {
+      try { const res = await fetch(url); if (res.ok) return await res.arrayBuffer(); } catch (e) { /* আবার */ }
+    }
+    return null;
+  }
+  // একটা ক্লিপ তৈরি করা। "শুরু" চাপার আগে (যেমন সেটিংসে ভলিউম) কথা বলতে লাগে, যাতে যন্ত্রের কণ্ঠ না আসে।
+  async function ready(id, data) {
+    if (buffers[id] !== undefined) return;
+    const raw = data === undefined ? await grab(id) : data;
+    let buf = null;
+    try { if (raw) buf = await ctx.decodeAudioData(raw.slice(0)); } catch (e) { /* ভাঙা ফাইল */ }
+    if (!buffers[id]) buffers[id] = buf;
+  }
   function prefetch() {
     if (!fetched) {
-      fetched = Promise.all(Object.keys(PHRASES).map(async (id) => {
-        const url = urlFor(id);
-        if (!url) return [id, null];
-        try {
-          const res = await fetch(url);
-          return [id, res.ok ? await res.arrayBuffer() : null];
-        } catch (e) { return [id, null]; }
-      }));
+      fetched = Promise.all(Object.keys(PHRASES).map(async (id) => [id, await grab(id)]));
     }
     return fetched;
   }
@@ -81,11 +91,7 @@ const Sound = (() => {
   async function preload() {
     const ids = Object.keys(PHRASES);
     const raw = await prefetch();
-    await Promise.all(raw.map(async ([id, data]) => {
-      if (buffers[id] !== undefined) return;        // আগেই তৈরি
-      if (!data) { buffers[id] = null; return; }
-      try { buffers[id] = await ctx.decodeAudioData(data.slice(0)); } catch (e) { buffers[id] = null; }
-    }));
+    await Promise.all(raw.map(([id, data]) => ready(id, data)));
     return { found: ids.filter((id) => buffers[id]).length, total: ids.length };
   }
 
@@ -94,6 +100,7 @@ const Sound = (() => {
   let lastPlay = null;     // ডিবাগের জন্য: শেষ কোন বাক্য, কীভাবে বাজল
 
   function stopAll() {
+    turn++;
     if (dangerTimer) { clearTimeout(dangerTimer); dangerTimer = null; }
     busyUntil = 0;
     queued.forEach((s) => { try { s.stop(); } catch (e) { /* আগেই থেমেছে */ } });
@@ -205,8 +212,17 @@ const Sound = (() => {
 
   // এক বা একাধিক বাক্য পরপর (মাঝে ছোট বিরতি)। সবগুলোর ক্লিপ থাকলে ক্লিপ, নইলে পুরোটা যন্ত্রের কণ্ঠে।
   const SEQ_GAP = 0.09;
-  function playClip(idOrIds) {
-    const ids = [].concat(idOrIds);
+  const WAIT_MS = { urgent: 1000, other: 6000 }; // তৈরি না থাকা ক্লিপের জন্য সর্বোচ্চ অপেক্ষা (মিলিসেকেন্ড), তারপর যন্ত্রের কণ্ঠ
+  let turn = 0;            // অপেক্ষার মধ্যে নতুন কথা এলে বা থামালে পুরনোটা আর বাজে না
+  function playClip(idOrIds, limit = WAIT_MS.other) {
+    const ids = [].concat(idOrIds), mine = ++turn;
+    const wait = ctx ? ids.filter((id) => buffers[id] === undefined) : [];
+    if (!wait.length) { playNow(ids); return; }
+    busyUntil = performance.now() + limit;
+    Promise.race([Promise.all(wait.map((id) => ready(id))), new Promise((r) => setTimeout(r, limit))])
+      .then(() => { if (mine === turn) { busyUntil = 0; playNow(ids); } });
+  }
+  function playNow(ids) {
     if (ctx && ids.every((id) => buffers[id])) {
       wake();
       let t = ctx.currentTime;
@@ -226,15 +242,6 @@ const Sound = (() => {
     }
     speakTTS(ids.map((id) => PHRASES[id].text).join('। '));
     lastPlay = { id: ids.join('+'), how: 'যন্ত্রের কণ্ঠ', at: performance.now() };
-  }
-
-  // কণ্ঠ বদল: নতুন কণ্ঠের ক্লিপ নামিয়ে তৈরি করা
-  async function setVoice(v) {
-    voice = v;
-    localStorage.setItem('voice', v);
-    fetched = null;
-    for (const id in buffers) delete buffers[id];
-    if (ctx) await preload(); else prefetch();
   }
 
   // অ্যালার্ম ফোনের স্পিকারে নেওয়ার চেষ্টা (ইয়ারফোন লাগানো থাকলে)।
@@ -270,12 +277,13 @@ const Sound = (() => {
   // id বলা। danger=true হলে আগের সব থামিয়ে বিপ + কম্পন, তারপর কথা।
   function say(id, { danger = false, urgent = false } = {}) {
     if (![].concat(id).every((x) => PHRASES[x])) return;
+    id = [].concat(id).flatMap(clipIds);
     if (urgent && !danger) {
       // জরুরি কিন্তু বিপদ নয় (সামনে বাধা): চলমান কথা থামিয়ে সাথে সাথে, ছোট কম্পন
       if (dangerTimer) return; // বিপদের বিপ চলছে — সেটা আগে
       stopAll();
       if ('vibrate' in navigator) navigator.vibrate(200);
-      playClip(id);
+      playClip(id, WAIT_MS.urgent);
       return;
     }
     if (danger) {
@@ -284,15 +292,14 @@ const Sound = (() => {
       if ('vibrate' in navigator) navigator.vibrate([300, 100, 300, 100, 600]);
       const ms = beep();
       busyUntil = performance.now() + ms;
-      dangerTimer = setTimeout(() => { dangerTimer = null; playClip(id); }, ms);
+      dangerTimer = setTimeout(() => { dangerTimer = null; playClip(id, WAIT_MS.urgent); }, ms);
       return;
     }
     playClip(id);
   }
 
   return {
-    unlock, prefetch, preload, say, stopAll, isBusy, tick, cue, siren, loudspeaker, releaseMicRoute, setVoice,
-    voice: () => voice,
+    unlock, prefetch, preload, say, stopAll, isBusy, tick, cue, siren, loudspeaker, releaseMicRoute,
     inDanger: () => performance.now() < dangerUntil && isBusy(),
     context: () => ctx,
     setVolume(v) { volume = v; if (out) out.gain.value = v; },

@@ -1,82 +1,80 @@
-// সিদ্ধান্ত ইঞ্জিন: কী বলা হবে, কখন বলা হবে।
-// নিয়ম (CLAUDE.md): নীরবতাই স্বাভাবিক; শুধু পরিবর্তনে কথা; ৩ সেকেন্ডে একটির বেশি নয়;
-// বিপদ সবকিছু থামিয়ে দেয়; ভিড়ের নিয়ম + ১০ সেকেন্ড কুলডাউন; দূরত্ব শুধু অঞ্চলে।
+// সিদ্ধান্ত ইঞ্জিন: কী বলা হবে, কখন বলা হবে, কোন দিকে যেতে বলা হবে।
 //
-// ট্র্যাকিং: প্রতিটি বস্তুকে ফ্রেম থেকে ফ্রেমে আলাদা করে অনুসরণ করা হয় (বাক্সের মিল দিয়ে)।
-//  - পরপর appearFrames ফ্রেমে দেখা গেলে "আছে"; পরপর goneFrames ফ্রেমে না দেখা গেলে "চলে গেছে"।
-//  - অঞ্চল (কাছে/মাঝারি/দূরে) বদলাতে পরপর zoneFrames ফ্রেম লাগে।
-//  - দিক (বাম/সামনে/ডান): বস্তুর বেশিরভাগ মাঝের ভাগে থাকলে, অথবা বস্তু মাঝের ভাগের
-//    অর্ধেকের বেশি ঢাকলে "সামনে" (চওড়া খাট বাম দিকে থাকলেও মাঝখান ঢাকলে সামনে)। না হলে
-//    বস্তুর মাঝখান কোন দিকে তা দিয়ে বাম/ডান। সীমানায় overlap (hysteresis), আর বদল মানা হয়
-//    পরপর dirFrames ফ্রেমে, অথবা অন্তত ২ ফ্রেম dirMinMs ধরে নতুন দিক দেখলে (ধীর ফোনেও দেরি < ১ সে)।
+// পুরো ক্যামেরার ছবি তিন ভাগ: বাম | মাঝখান | ডান। কোনো ভাগের যেকোনো জায়গায় (উপরে, নিচে) বাধা এলেই সেই
+// ভাগ "বন্ধ"। বাধা আসে দুই উৎস থেকে:
+//  ১) নাম-জানা জিনিস (COCO-SSD আর রাস্তার মডেলের বাক্স)
+//  ২) "পথ খোলা?" মাপ (js/street.js, clear): নাম না জানলেও সামনে কত কাছে কিছু আছে। দেয়াল, দোকান, বালতি,
+//     একদম গায়ের কাছে চলে আসা মানুষ এখান থেকেই ধরা পড়ে। নাম নিশ্চিত না হলে শুধু "বাধা" বলা হয়।
 //
-// কথা: একবারে শুধু একটি "মূল বস্তু" (সবচেয়ে কাছের, সমান হলে সামনেরটা)।
-//  - মূল বস্তু বদলায় যখন সেটি চলে যায়, বা অন্য বস্তু পরপর focusFrames ফ্রেম বেশি জরুরি থাকে।
-//    বিপদ (সামনে + কাছে + যানবাহন) সাথে সাথে মূল বস্তু হয়।
-//  - মূল বস্তু নিয়ে আবার বলা হয় শুধু যখন সেটি আরও কাছে আসে বা তার দিক বদলায়।
-//  - মূল বস্তু নিয়ে বলার কিছু না থাকলে আর secondaryQuietMs চুপ থাকলে, এখনো না-বলা
-//    পরের বস্তুটি (কাছে/মাঝারি) বলা হয় — যাতে পাশের খাট-চেয়ার বাদ না পড়ে।
-//  - বাম আর ডান দুই পাশেই বাধা (কাছে/মাঝারি), সামনে কাছে কিছু নেই → "দুই পাশে বাধা, ধীরে চলুন"।
-//  - বাধার পাশ দিয়ে যাওয়ার দিক (wayAround): যে পাশে চেনা কিছু নেই শুধু সেদিকে, গাড়ির দিকে কখনো নয়,
-//    ফুটপাত দেখা গেলে শুধু ফুটপাতের দিকে। প্রতিবার "ছড়ি দিয়ে দেখে" বলা হয়, "নিরাপদ" বলা হয় না।
-//  - সামনে কাছে কোনো বাধা (আসবাব/বড় জিনিস, ফ্রেমের বড় অংশ ঢাকলেও) → "সামনে বাধা, থামুন":
-//    চলমান সাধারণ কথা থামিয়ে সাথে সাথে বলা হয় (বিপ নয় — বিপ শুধু যানবাহনের জন্য)।
+// কী বলা হয় (উপরেরটা আগে):
+//  ১) সামনে কাছে বা ধেয়ে আসা যানবাহন → বিপ + "থামুন" (সব থামিয়ে)
+//  ২) সামনে কাছে যেকোনো বাধা → কী বাধা + কোন দিকে চাপবেন (চলমান সাধারণ কথা থামিয়ে, সাথে সাথে)
+//  ৩) পাশ থেকে গাড়ি কাছে আসছে
+//  ৪) সামনে একটু দূরে বাধা → কী বাধা + কোন দিকে
+//  ৫) আগের বলা দিকটা বন্ধ হয়ে গেলে, বা বাধা তখনো সামনে থাকলে → আবার দিক
+//  ৬) দুই পাশে বাধা → "মাঝখান দিয়ে"; এক পাশে কাছে বাধা → অন্য পাশে চাপতে বলা
+//  ৭) সামনের বাধা কেটে গেলে → "ছড়ি দিয়ে দেখে সোজা এগোন"
+//  ৮) কিছু না থাকলে ১৫ সেকেন্ডে একটা নরম "টিক"
 //
-// কাছে চলে আসা: যানবাহনের বাক্স কত দ্রুত বড় হচ্ছে তা থেকে "ধাক্কার আগে আনুমানিক সময়" বের হয়
-//  (বাক্সের মাপ ÷ মাপ বাড়ার হার; মিটার জানা লাগে না)। approachTau সেকেন্ডের কম হলে, দূরে থাকতেই
-//  সতর্ক করা হয়। একই গাড়ির জন্য বিপদের কথা dangerTrackMs-এর মধ্যে দুবার নয়।
+// কোন দিকে: যে ভাগ খোলা শুধু সেদিকে; কাছের বা এগিয়ে আসা গাড়ির দিকে কখনো নয়; ফুটপাত দেখা গেলে শুধু ফুটপাতের দিকে।
+//  তিন ভাগই বন্ধ হলে দিক বানিয়ে বলা হয় না: "থামুন"। "নিরাপদ", মিটার, "পিছিয়ে যান" কখনো নয়।
 //
-// বিরক্তি কমানো: একই সাধারণ কথা (সামনে কাছের বাধা বা বিপদ ছাড়া) বারবার এলে ফাঁক বাড়ে:
-//  ৮ → ১৬ → ৩২ সেকেন্ড; এক মিনিট না বললে আবার ৮।
+// নাম: এক ফ্রেমের ভুল নাম বলা হয় না। প্রতিটি বস্তুর জন্য ফ্রেমে ফ্রেমে ভোট জমে; সিঁড়ি আর খুঁটির
+//  বেশি ভোট লাগে (রাস্তায় পরীক্ষায় ভাঙা ফুটপাতকে সিঁড়ি আর বালতিকে খুঁটি বলেছিল)।
 //
-// নীরবতা: "পথ পরিষ্কার" কখনো বলা হয় না (মডেল দেয়াল, দরজা, অনেক গর্ত আর সিঁড়ি দেখে না)।
-//  - আগে বলা বস্তু সব চলে গেলে ২ সেকেন্ড পরে একবার "বাধা সরে গেছে"।
-//  - কিছু না পেলে প্রতি ১৫ সেকেন্ডে একটি নরম "টিক" (কথা নয়) — অ্যাপ চলছে বোঝাতে।
+// বিরক্তি কমানো: একই ভাগে একই বাধা থাকলে আবার বলা হয় না, শুধু আরও কাছে এলে বা দিক বদলালে। একই সাধারণ
+//  কথা বারবার এলে ফাঁক ৮ → ১৬ → ৩২ সেকেন্ড। সাধারণ দুটো কথার মাঝে অন্তত ৩ সেকেন্ড।
 'use strict';
 
+const LANE_DIRS = ['left', 'center', 'right'];
 const ENGINE_CFG = {
   leftEdge: 1 / 3,         // এর বামে = বাম
   rightEdge: 2 / 3,        // এর ডানে = ডান; মাঝখানে = সামনে
   dirMargin: 0.05,         // বাম↔ডান বদলাতে মাঝরেখা পেরিয়ে এতটা যেতে হবে
   corridor: 0.5,           // বস্তুর এতটা মাঝের ভাগে, বা মাঝের ভাগের এতটা ঢাকলে = সামনে
+  corridorNear: 0.3,       // কাছের জিনিস মাঝের ভাগের এতটা ঢাকলেই সামনে (কাছে শরীর বেশি জায়গা নেয়)
   corridorMargin: 0.12,    // সামনে↔পাশ বদলাতে corridor-এর দুপাশে এই overlap
+  cover: 0.35,             // বস্তু কোনো ভাগের এতটা ঢাকলে সেই ভাগ বন্ধ
   dirMinMs: 300,           // ২ ফ্রেম এতক্ষণ ধরে নতুন দিক দেখালেও বদল মানা হয়
-  secondaryQuietMs: 5000,  // এতক্ষণ চুপ থাকলে পরের না-বলা বস্তু বলা হয়
+  dirFrames: 3,
   appearFrames: 2,
   goneFrames: 3,
   zoneFrames: 2,
-  dirFrames: 3,            // দিক বদল নিশ্চিত হতে
-  focusFrames: 3,          // মূল বস্তু বদলাতে (বিপদ ছাড়া)
+  clearUp: 2, clearDown: 3, // "পথ খোলা?" মাপ: বন্ধ মানতে ২ ফ্রেম, খোলা মানতে ৩ ফ্রেম
   matchIoU: 0.15,          // আগের ফ্রেমের বাক্সের সাথে এতটা মিললে একই বস্তু
   matchDist: 0.2,          // অথবা মাঝখানের দূরত্ব এর কম হলে
+  renameIoU: 0.5,          // নাম আলাদা হলেও এতটা মিললে একই বস্তু (মডেল নাম বদলেছে)
   minGapMs: 3000,
   repeatMs: 8000,
   dangerRepeatMs: 4000,
+  dangerTrackMs: 2500,
+  urgentRepeatMs: 5000,    // সামনে কাছের একই বাধার কথা আবার বলার আগে
+  crowdSome: 2,            // সামনে ২-৪ জন: "কয়েকজন মানুষ"
+  crowdMany: 5,
   crowdCooldownMs: 10000,
-  crowdSome: 3,
-  crowdMany: 6,
-  // দিক বলা ("একটু বামে চাপুন")। সব মান আন্দাজে, রাস্তায় হেঁটে ঠিক করতে হবে
+  nameWaitMs: 350,         // একটু দূরের নামহীন বাধা: নাম চেনার জন্য এতটুকু অপেক্ষা
+  goAgainMs: 6000,         // বাধা তখনো সামনে, একই দিক আবার বলার আগে
+  goFlipMs: 4000,          // উল্টো দিকে পাঠানোর আগে (আগের দিকটা খোলা থাকলে সেটাই থাকে)
+  searchAgainMs: 9000,
+  laneFreeMs: 1500,        // এতক্ষণ খোলা থাকলে পাশের ভাগের "বলা হয়েছে" মুছে যায়
+  clearMs: 900,            // সামনে এতক্ষণ খোলা থাকলে "সোজা এগোন"
+  aheadGapMs: 6000,
+  sideQuietMs: 5000,       // পাশে একটু দূরের জিনিস: এতক্ষণ চুপ থাকলে তবেই
   pathKeepMs: 1500,        // ফুটপাত শেষ দেখার পর এতক্ষণ মনে রাখা
   pathMin: 0.5,            // ফুটপাত দেখা গেলে পাশের অন্তত এতটা ফুটপাত হতে হবে
-  nudgeRepeatMs: 8000,     // একই দিকে আবার চাপতে বলার আগে
-  nudgeFlipMs: 5000,       // উল্টো দিকে চাপতে বলার আগে
-  nudgeKeepMs: 15000,      // এর পরে আর "সোজা এগোন" বলা হয় না
-  afterStopMs: 3000,       // "থামুন"-এর পর বাধা থাকলে পথ বলা
-  stopRepeatMs: 9000,
-  clearMs: 1200,           // সামনে এতক্ষণ কিছু না থাকলে "সোজা এগোন"
-  goneMs: 2000,            // "বাধা সরে গেছে": এতক্ষণ কিছু না থাকা চাই
-  tickMs: 15000,           // কিছু না থাকলে এত পরপর টিক
-  blockedRepeatMs: 6000,   // "সামনে বাধা, থামুন" আবার বলার আগে
+  footMs: 8000,            // গর্ত/সিঁড়ির কথা বলার পর এতক্ষণ "সোজা এগোন" নয় (পায়ের কাছে থাকতে পারে)
+  tickMs: 15000,
   nearArea: 0.35,          // বাক্স ফ্রেমের এতটা ঢাকলে "কাছে"
   smooth: 0.65,            // বাক্সের কাঁপুনি কমানো: নতুন মাপের ওজন
   zoneSlack: 0.88,         // দূরের অঞ্চলে ফিরতে সীমার এতটা নিচে নামতে হবে (কাছে↔মাঝারি দোলা বন্ধ)
   approachTau: 3,          // সেকেন্ড: এর মধ্যে পৌঁছে যাবে মনে হলে "কাছে চলে আসছে"
-  approachMinMs: 600,      // অন্তত এতক্ষণ ধরে বড় হতে দেখা চাই
-  approachMinSize: 0.12,   // খুব ছোট (অনেক দূরের) বাক্সে মাপ ভরসাযোগ্য নয়
-  approachSideMs: 12000,   // পাশের "কাছে চলে আসছে" আবার বলার আগে
-  dangerTrackMs: 2500,
+  approachMinMs: 600,
+  approachMinSize: 0.12,
+  approachSideMs: 12000,
   habitWindowMs: 60000,
 };
+// নাম নিশ্চিত হতে কত ভোট (প্রতি ফ্রেমে পুরনো ভোট ২০% কমে, নতুন ভোট ১), আর কত score-এর ভোট পুরো ধরা হয়
+const NAME_VOTES = { default: [1.6, 0], stairs: [2.9, 0.5], pole: [2.4, 0.45] };
 
 // দূরত্ব-অঞ্চল: বাক্সের উচ্চতা ও নিচের প্রান্ত (০–১) থেকে আনুমানিক। মাঠে মান ঠিক করতে হবে।
 // ground: খুঁটি, সিঁড়ি, গর্তের মতো মাটিতে লাগানো জিনিস। খুঁটি লম্বা বলে দূর থেকেও বড় দেখায়, গর্ত
@@ -112,10 +110,14 @@ function timeToReach(hist, key = 'h', cfg = ENGINE_CFG) {
 // বস্তু হাঁটার পথ (মাঝের ভাগ) কতটা জুড়ে আছে: ০–১
 //  = সর্বোচ্চ(বস্তুর কত অংশ মাঝের ভাগে, মাঝের ভাগের কত অংশ বস্তু ঢেকেছে)
 function corridorShare(box, cfg = ENGINE_CFG) {
-  const L = cfg.leftEdge, R = cfg.rightEdge;
-  const ov = Math.max(0, Math.min(box.x2, R) - Math.max(box.x1, L));
-  const w = Math.max(1e-6, box.x2 - box.x1);
-  return Math.max(ov / w, ov / (R - L));
+  const w = Math.max(1e-6, box.x2 - box.x1), ov = laneCover(box, 'center', cfg) * (cfg.rightEdge - cfg.leftEdge);
+  return Math.max(ov / w, ov / (cfg.rightEdge - cfg.leftEdge));
+}
+// কোনো ভাগের কত অংশ বস্তু ঢেকেছে
+function laneCover(box, d, cfg = ENGINE_CFG) {
+  const a = d === 'left' ? 0 : d === 'center' ? cfg.leftEdge : cfg.rightEdge;
+  const b = d === 'left' ? cfg.leftEdge : d === 'center' ? cfg.rightEdge : 1;
+  return Math.max(0, Math.min(box.x2, b) - Math.max(box.x1, a)) / (b - a);
 }
 
 // প্রথমবারের দিক (overlap ছাড়া): 'left' | 'center' | 'right'
@@ -145,26 +147,7 @@ function phraseId(group, dir, zone) {
   return dir === 'center' ? `${group}_${zone}` : `${group}_${dir}_${zone}`;
 }
 
-const ZONE_RANK = { near: 3, mid: 2, far: 1 };
-
-// কথার মাত্রা অনুযায়ী কোন বার্তা বলা যাবে
-//  কম:       শুধু বিপদ + অনেক ভিড় (+ টিক)
-//  স্বাভাবিক: + সামনে কাছে/মাঝারি, বাম/ডানে কাছে/মাঝারি, দুই পাশে বাধা, ভিড়, বাধা সরে গেছে
-//  বেশি:      + সামনে দূরে
-function allowedByVerbosity(level, kind, zone, danger, dir = 'center') {
-  if (danger) return true;
-  if (kind === 'crowd_many' || kind === 'blocked') return true;
-  if (level === 'low') return false;
-  if (kind === 'crowd_some' || kind === 'gone' || kind === 'sides' || kind === 'coming') return true;
-  if (dir !== 'center') return zone !== 'far'; // বাম/ডানে দূরে কখনো নয় (বাক্যও নেই)
-  if (zone === 'far') return level === 'high';
-  return true;
-}
-
-// অগ্রাধিকার: কাছের আগে; একই দূরত্বে সামনেরটা আগে
-function priority(dir, zone) {
-  return ZONE_RANK[zone] * 2 + (dir === 'center' ? 1 : 0);
-}
+const ZONE_RANK = { none: 0, far: 1, mid: 2, near: 3 };
 
 function iou(a, b) {
   const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
@@ -178,75 +161,79 @@ function centerDist(a, b) {
 }
 
 // detections: [{cls, score, box:{x1,y1,x2,y2} (০–১)}]
-// hooks: { say(id, {danger}), isBusy(), tick() }
+// hooks: { say(id | [id, ...], {danger, urgent}), isBusy(), tick() }
 function createEngine(hooks, cfg = ENGINE_CFG) {
   let st;
   let nextId = 1;
   function freshState() {
     return {
       verbosity: st ? st.verbosity : 'normal',
-      tracks: [],               // সব অনুসৃত বস্তু
-      focusId: null,            // মূল বস্তুর id
-      focusCandId: null, focusCandCount: 0,
-      lastSpeakAt: -Infinity,
+      tracks: [],
+      lanes: Object.fromEntries(LANE_DIRS.map((d) => [d, { zone: 'none', group: null, track: null, since: 0, freeSince: 0 }])),
+      told: { left: null, center: null, right: null }, // কোন ভাগে শেষ কী বলা হয়েছে: { rank, group, at }
+      clear: null,              // নামহীন বাধার মাপ, একটু মসৃণ করে: { left: {zone, cand, n}, ... }
+      startAt: null,
+      lastSpeakAt: -Infinity, lastRank: 0, // শেষ কথা কখন, কত জরুরি ছিল
       lastSoundAt: null,        // শেষ কথা বা টিক (প্রথম ফ্রেমে শুরু)
       lastSaidAt: {},
       habit: {},                // কথা → সম্প্রতি কতবার বলা হয়েছে
-      lastSeenAt: -Infinity,    // শেষ কখন কোনো চেনা বস্তু (কাঁচা) দেখা গেছে
-      announcedSince: false,    // শেষ "সরে গেছে"-র পর কোনো বস্তুর কথা বলা হয়েছে কি
-      footSaid: false,          // গর্ত/সিঁড়ির কথা বলা হয়েছে: ছবি থেকে গেলেও পায়ের কাছে থাকতে পারে
-      groundSaid: false,        // তার মধ্যে গর্ত/সিঁড়ি/খুঁটি ছিল কি (থাকলে "সরে গেছে" বলা হয় না)
-      crowdRaw: 'none', crowdSeen: 0, crowdMiss: 0, crowd: 'none',
-      crowdAnnounced: 'none', lastCrowdAt: -Infinity,
-      sidesBoth: false, sidesBothSince: 0, sidesAnnounced: false,
+      go: null,                 // শেষ বলা দিক: { dir: 'left'|'right'|'middle'|'search', at }
+      guiding: false,           // সামনে বাধার কথা বলা হয়েছে, কেটে গেলে "সোজা এগোন" বলতে হবে
+      footAt: -Infinity,        // গর্ত/সিঁড়ির কথা শেষ কখন বলা বা দেখা হয়েছে
+      sidesTold: false,
+      crowdAt: -Infinity,
       decision: '-',
       path: null,               // ফুটপাত কোন ভাগে কতটা (left/center/right, ০–১), না দেখলে null
       pathAt: -Infinity,
-      stop: null,               // শেষ "থামুন"-এর পর পথ বলা বাকি: { at }
-      nudge: null,              // শেষ "একটু বামে/ডানে চাপুন": { dir, at }
-      clearSince: null,         // সামনে কাছে/মাঝারি কিছু নেই কখন থেকে
     };
   }
   st = freshState();
 
-  // ---------- ট্র্যাকিং ----------
+  // ---------- ট্র্যাকিং: প্রতিটি বস্তু ফ্রেম থেকে ফ্রেমে আলাদা করে অনুসরণ ----------
   function track(dets, now) {
     const obs = [];
     for (const d of dets) {
       const group = CLASS_TO_GROUP[d.cls];
-      if (group) obs.push({ group, cls: d.cls, box: d.box, held: d.held });
+      if (group) obs.push({ group, cls: d.cls, score: d.score ?? 1, box: d.box, held: d.held });
     }
-    // একই দলের আগের বস্তুর সাথে মেলানো (সবচেয়ে ভালো মিল আগে)
     const pairs = [];
     obs.forEach((o, oi) => st.tracks.forEach((t, ti) => {
-      if (t.group !== o.group) return;
-      const s = iou(t.box, o.box);
-      const dist = centerDist(t.box, o.box);
-      if (s >= cfg.matchIoU || dist <= cfg.matchDist) pairs.push({ oi, ti, score: s - dist });
+      const s = iou(t.box, o.box), dist = centerDist(t.box, o.box), same = t.group === o.group;
+      if (same ? s >= cfg.matchIoU || dist <= cfg.matchDist : s >= cfg.renameIoU) pairs.push({ oi, ti, score: s - dist + (same ? 0.5 : 0) });
     }));
     pairs.sort((a, b) => b.score - a.score);
     const usedO = new Set(), usedT = new Set();
     for (const p of pairs) {
       if (usedO.has(p.oi) || usedT.has(p.ti)) continue;
       usedO.add(p.oi); usedT.add(p.ti);
-      if (obs[p.oi].held) continue; // অন্য মডেলের আগের ফ্রেমের ফল: বস্তুটা "এখনো আছে", নতুন দেখা নয়
-      st.tracks[p.ti].cls = obs[p.oi].cls;
-      updateTrack(st.tracks[p.ti], obs[p.oi].box, now);
+      if (!obs[p.oi].held) updateTrack(st.tracks[p.ti], obs[p.oi], now); // held: আগের ফ্রেমের ফল, "এখনো আছে", নতুন দেখা নয়
     }
     st.tracks.forEach((t, ti) => { if (!usedT.has(ti)) missTrack(t); });
     obs.forEach((o, oi) => {
       if (usedO.has(oi) || o.held) return;
-      const t = { id: nextId++, group: o.group, cls: o.cls, box: null, hist: [], coming: 0, dangerAt: -Infinity, seen: 0, miss: 0, present: false,
-        zone: null, zoneCand: null, zoneCount: 0, dir: null, dirCand: null, dirCount: 0, dirCandAt: 0, announced: null };
-      updateTrack(t, o.box, now);
+      const t = { id: nextId++, group: o.group, cls: o.cls, votes: {}, sure: false, box: null, hist: [], coming: 0, dangerAt: -Infinity, seen: 0, miss: 0, present: false,
+        zone: null, zoneCand: null, zoneCount: 0, dir: null, dirCand: null, dirCount: 0, dirCandAt: 0 };
+      updateTrack(t, o, now);
       st.tracks.push(t);
     });
     st.tracks = st.tracks.filter((t) => !t.dead);
-    return obs.length;
   }
 
-  function updateTrack(t, raw, now) {
-    const a = cfg.smooth;
+  // নামের ভোট: সবচেয়ে বেশি ভোটের নাম, যথেষ্ট ভোট আর স্পষ্ট এগিয়ে থাকলে তবেই নিশ্চিত
+  function vote(t, o) {
+    for (const g in t.votes) t.votes[g].n *= 0.8;
+    const v = (t.votes[o.group] ||= { n: 0, cls: o.cls });
+    const [need, full] = NAME_VOTES[o.group] || NAME_VOTES.default;
+    const b = o.box, thin = o.group !== 'pole' || b.y2 - b.y1 >= 2 * (b.x2 - b.x1); // খুঁটি লম্বা আর সরু হতেই হবে
+    v.n += o.score >= full && thin ? 1 : 0.3; v.cls = o.cls; v.need = need;
+    const [top, next] = Object.entries(t.votes).sort((x, y) => y[1].n - x[1].n);
+    t.group = top[0]; t.cls = top[1].cls;
+    t.sure = top[1].n >= top[1].need && (!next || top[1].n >= 1.5 * next[1].n);
+  }
+
+  function updateTrack(t, o, now) {
+    const raw = o.box, a = cfg.smooth;
+    vote(t, o);
     const box = t.box ? {
       x1: t.box.x1 + a * (raw.x1 - t.box.x1), y1: t.box.y1 + a * (raw.y1 - t.box.y1),
       x2: t.box.x2 + a * (raw.x2 - t.box.x2), y2: t.box.y2 + a * (raw.y2 - t.box.y2),
@@ -259,18 +246,16 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       // ছবির কিনারায় কাটা পড়লে সেই মাপ আর বাড়ে না: উচ্চতা পুরো দেখা গেলে উচ্চতা, নইলে চওড়া দিয়ে মাপা
       const key = raw.y2 < 0.985 || raw.x1 <= 0.015 || raw.x2 >= 0.985 ? 'h' : 'w';
       t.coming = Math.max(h, w) >= cfg.approachMinSize && timeToReach(t.hist, key, cfg) <= cfg.approachTau ? t.coming + 1 : 0;
-    }
+    } else { t.hist = []; t.coming = 0; }
     const rawZone = zoneWithSlack(box, t.zone, cfg, GROUPS[t.group].ground);
     if (!t.present) {
       if (t.seen >= cfg.appearFrames) { t.present = true; t.zone = rawZone; t.dir = dirOf(box, cfg); }
       return;
     }
-    // অঞ্চল
     if (rawZone !== t.zone) {
       if (rawZone === t.zoneCand) t.zoneCount++; else { t.zoneCand = rawZone; t.zoneCount = 1; }
       if (t.zoneCount >= cfg.zoneFrames) { t.zone = rawZone; t.zoneCand = null; t.zoneCount = 0; }
     } else { t.zoneCand = null; t.zoneCount = 0; }
-    // দিক (overlap + পরপর ৩ ফ্রেম, অথবা ২ ফ্রেম ≥ dirMinMs)
     const rawDir = dirWithHysteresis(box, t.dir, cfg);
     if (rawDir !== t.dir) {
       if (rawDir === t.dirCand) t.dirCount++; else { t.dirCand = rawDir; t.dirCount = 1; t.dirCandAt = now; }
@@ -285,316 +270,290 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     if ((t.present && t.miss >= cfg.goneFrames) || (!t.present && t.miss >= 2)) t.dead = true;
   }
 
-  function updateCrowd(dets) {
-    const people = dets.filter((d) => d.cls === 'person').length;
-    const raw = people >= cfg.crowdMany ? 'many' : people >= cfg.crowdSome ? 'some' : 'none';
-    if (raw === st.crowdRaw) st.crowdSeen++; else { st.crowdRaw = raw; st.crowdSeen = 1; }
-    if (raw === 'none') {
-      st.crowdMiss++;
-      if (st.crowdMiss >= cfg.goneFrames) st.crowd = 'none';
-    } else {
-      st.crowdMiss = 0;
-      if (st.crowdSeen >= cfg.appearFrames) st.crowd = raw;
+  // ---------- তিন ভাগের অবস্থা ----------
+  // বলার মতো বস্তু: নাম নিশ্চিত, অথবা নাম অনিশ্চিত কিন্তু কিছু একটা আছে ("বাধা")। অনিশ্চিত সিঁড়ি/গর্ত বাদ:
+  //  উঁচু-নিচু ফুটপাতকে বারবার সিঁড়ি বলত।
+  const usable = (t) => t.present && (t.sure || !GROUPS[t.group].ground);
+  const nameOf = (t) => (t.sure ? t.group : GROUPS[t.group].vehicle ? t.group : 'obstacle');
+  function inLane(t, d) {
+    if (t.dir === d) return true;
+    const c = laneCover(t.box, d, cfg);
+    return t.zone === 'near' && d === 'center' ? c >= cfg.corridorNear : t.zone !== 'far' && c >= cfg.cover;
+  }
+  const isComing = (t) => t.coming >= 2;
+  function smoothClear(clear) {
+    if (!clear) { st.clear = null; return; }
+    st.clear ||= Object.fromEntries(LANE_DIRS.map((d) => [d, { zone: 'none', cand: null, n: 0 }]));
+    for (const d of LANE_DIRS) {
+      const s = st.clear[d], z = clear[d] || 'none';
+      if (z === s.zone) { s.cand = null; s.n = 0; continue; }
+      const up = ZONE_RANK[z] > ZONE_RANK[s.zone];
+      // "কাছে"র পথে "মাঝারি"ও গোনা হয়, যাতে দুই মানের মাঝে দুললে দেরি না হয়
+      if (s.cand !== null && (ZONE_RANK[s.cand] > ZONE_RANK[s.zone]) === up) { s.n++; if (up ? ZONE_RANK[z] < ZONE_RANK[s.cand] : ZONE_RANK[z] > ZONE_RANK[s.cand]) s.cand = z; } else { s.cand = z; s.n = 1; }
+      if (s.n >= (up ? cfg.clearUp : cfg.clearDown)) { s.zone = s.cand; s.cand = null; s.n = 0; }
     }
-    return people;
   }
-
-  // ---------- মূল বস্তু বাছাই ----------
-  const isComing = (t) => t.coming >= 2 && t.zone !== 'near';
-  const isDanger = (t) => t.dir === 'center' && GROUPS[t.group].vehicle && (t.zone === 'near' || isComing(t));
-  // সামনে কাছে থামার মতো জিনিস (বাধা, খুঁটি, সিঁড়ি); গর্ত হলে মাঝারি দূরত্বেই
-  const isBlocked = (t) => t.dir === 'center' && !!GROUPS[t.group].stop && (t.zone === 'near' || (t.group === 'hole' && t.zone === 'mid'));
-  const idFor = (t) => (isBlocked(t) && t.group === 'obstacle' ? 'blocked_ahead'
-    : isDanger(t) && isComing(t) ? `${t.group}_coming` : phraseId(t.group, t.dir, t.zone));
-  function ranked() {
-    return st.tracks
-      .filter((t) => t.present && !(st.crowd !== 'none' && t.group === 'person'))
-      .sort((a, b) =>
-        (isDanger(b) - isDanger(a)) ||
-        (isBlocked(b) - isBlocked(a)) ||
-        (priority(b.dir, b.zone) - priority(a.dir, a.zone)) ||
-        (GROUPS[b.group].vehicle - GROUPS[a.group].vehicle) ||
+  // নামের অগ্রাধিকার: একই দূরত্বে যানবাহন, গর্ত, মানুষ আগে; সিঁড়ি/খুঁটি পরে; নামহীন শেষে
+  const NAME_RANK = (t) => { const g = nameOf(t); return GROUPS[g].vehicle ? 5 : g === 'hole' ? 4 : g === 'person' ? 3 : g === 'obstacle' ? 0 : GROUPS[g].ground ? 1 : 2; };
+  function updateLanes(now) {
+    const list = st.tracks.filter(usable);
+    for (const d of LANE_DIRS) {
+      const L = st.lanes[d];
+      const here = list.filter((t) => inLane(t, d)).sort((a, b) => (ZONE_RANK[b.zone] - ZONE_RANK[a.zone]) || (NAME_RANK(b) - NAME_RANK(a)) ||
         ((b.box.x2 - b.box.x1) * (b.box.y2 - b.box.y1) - (a.box.x2 - a.box.x1) * (a.box.y2 - a.box.y1)));
+      const top = here[0] || null, cz = st.clear ? st.clear[d].zone : 'none';
+      let zone = top ? top.zone : 'none', t = top;
+      if (ZONE_RANK[cz] > ZONE_RANK[zone]) {
+        // মাপ বলছে আরও কাছে কিছু আছে: সেই ভাগে মাঝারি দূরত্বে চেনা কিছু থাকলে সেটাই, নইলে নামহীন "বাধা"
+        t = here.find((x) => x.zone !== 'far' && !GROUPS[x.group].ground) || null;
+        zone = cz;
+      }
+      const was = ZONE_RANK[L.zone] >= 2, is = ZONE_RANK[zone] >= 2;
+      if (is && !was) L.since = now;
+      if (!is && was) L.freeSince = now;
+      L.zone = zone; L.track = t; L.group = t ? nameOf(t) : ZONE_RANK[zone] ? 'obstacle' : null;
+      if (!is && now - L.freeSince >= cfg.laneFreeMs) st.told[d] = null;
+    }
   }
+  const rank = (d) => ZONE_RANK[st.lanes[d].zone];
+  // ভাগটা সত্যিই বন্ধ? "পথ খোলা?" মাপ চালু থাকলে পাশের একটু দূরের (৩-৫ মিটার) মানুষ বা জিনিসে ভাগ বন্ধ ধরা
+  //  হয় না: নইলে রাস্তায় প্রায় সব সময় "থামুন" বলত। কাছে এলে, বা গাড়ি হলে বন্ধ।
+  const blocked = (d) => rank(d) >= 3 || (rank(d) === 2 && (d === 'center' || !st.clear || ZONE_RANK[st.clear[d].zone] >= 2 || !!GROUPS[st.lanes[d].group]?.vehicle || GROUPS[st.lanes[d].group]?.ground === true));
+  const people = () => st.tracks.filter((t) => t.present && t.group === 'person' && t.zone !== 'far').length;
 
-  function chooseFocus(list) {
-    const top = list[0] || null;
-    const cur = st.tracks.find((t) => t.id === st.focusId && t.present && list.includes(t));
-    if (!top) { st.focusId = null; st.focusCandId = null; return null; }
-    if (!cur || isDanger(top)) { st.focusId = top.id; st.focusCandId = null; return top; }
-    if (top.id === cur.id) { st.focusCandId = null; return cur; }
-    if (top.id === st.focusCandId) st.focusCandCount++; else { st.focusCandId = top.id; st.focusCandCount = 1; }
-    if (st.focusCandCount >= cfg.focusFrames) { st.focusId = top.id; st.focusCandId = null; return top; }
-    return cur;
-  }
-
-  // ---------- কোন দিকে চাপবেন ----------
+  // ---------- কোন দিকে ----------
   // ফুটপাতের বাক্স ছবির নিচের অর্ধেকে কোন ভাগ কতটা ঢাকে
   function updatePath(dets, now) {
     const f = dets.filter((d) => d.cls === 'footpath' && !d.held && d.box.y2 > 0.6);
     if (f.length) {
-      const cover = (a, b) => Math.min(1, Math.max(...f.map((d) => (Math.min(b, d.box.x2) - Math.max(a, d.box.x1)) / (b - a)), 0));
-      const raw = { left: cover(0, 1 / 3), center: cover(1 / 3, 2 / 3), right: cover(2 / 3, 1) };
+      const raw = Object.fromEntries(LANE_DIRS.map((d) => [d, Math.min(1, Math.max(...f.map((x) => laneCover(x.box, d, cfg))))]));
       if (st.path) for (const k in raw) raw[k] = st.path[k] + 0.4 * (raw[k] - st.path[k]);
       st.path = raw; st.pathAt = now;
     } else if (now - st.pathAt > cfg.pathKeepMs) st.path = null;
   }
-  // একটা পাশ খোলা মনে করা হয় যদি সেখানে কাছে/মাঝারি কোনো চেনা বাধা না থাকে, আর যানবাহন (রাস্তা) না থাকে
-  // যদি না ফুটপাত সেই পাশেও দেখা যায়। ফুটপাত দেখা গেলে শুধু ফুটপাতের দিকেই চাপতে বলা হয়।
   function sideOpen(d) {
-    const here = st.tracks.filter((t) => t.present && t.dir === d);
-    if (here.some((t) => t.zone !== 'far')) return false;
+    if (blocked(d)) return false;
     if (st.path) return st.path[d] >= cfg.pathMin;
-    return !here.some((t) => GROUPS[t.group].vehicle);
+    return !st.tracks.some((t) => t.present && t.dir === d && t.coming > 0); // ওদিক থেকে গাড়ি আসছে
   }
-  // 'left' | 'right' | null। t = যে বস্তু এড়াতে হবে
-  function wayAround(t) {
+  // দূরে গাড়ি দেখা যাচ্ছে = ওদিকে সম্ভবত রাস্তা: অন্য পাশ খোলা থাকলে সেটাই ভালো
+  const roadSide = (d) => st.tracks.some((t) => t.present && t.dir === d && GROUPS[t.group].vehicle);
+  // সামনে বন্ধ থাকলে কোন পাশ দিয়ে: 'left' | 'right' | null
+  function wayAround(now) {
     const l = sideOpen('left'), r = sideOpen('right');
-    if (t.dir === 'left') return r ? 'right' : null;
-    if (t.dir === 'right') return l ? 'left' : null;
     if (l && r) {
+      if (st.go && now - st.go.at < cfg.goAgainMs && (st.go.dir === 'left' || st.go.dir === 'right')) return st.go.dir; // দিক বারবার উল্টানো নয়
       if (st.path && Math.abs(st.path.left - st.path.right) > 0.25) return st.path.left > st.path.right ? 'left' : 'right';
-      return (t.box.x1 + t.box.x2) / 2 > 0.5 ? 'left' : 'right';
+      const rl = roadSide('left'), rr = roadSide('right');
+      if (rl !== rr) return rl ? 'right' : 'left';
+      const t = st.lanes.center.track;
+      return t && (t.box.x1 + t.box.x2) / 2 < 0.5 ? 'right' : 'left'; // রাস্তা সাধারণত ডানে নাকি বামে জানা নেই; বাধা যেদিকে ঘেঁষা তার উল্টো
     }
     return l ? 'left' : r ? 'right' : null;
   }
-  // দিক বারবার উল্টানো ঠেকানো: একটু আগে উল্টো দিক বলা হয়ে থাকলে চুপ
-  function nudgeFor(t, now) {
-    if (st.verbosity === 'low' && t.dir !== 'center') return null;
-    const d = wayAround(t);
-    if (!d) return null;
-    if (st.nudge && now - st.nudge.at < (st.nudge.dir === d ? cfg.nudgeRepeatMs : cfg.nudgeFlipMs)) return null;
-    return d;
-  }
+  // এখনকার পরামর্শ: 'center' | 'left' | 'right' | null (কোনো দিকই খোলা নয়)
+  const wayNow = (now) => (rank('center') < 2 ? 'center' : wayAround(now));
 
-  function speak(id, now, danger, urgent = false, go = null) {
-    hooks.say(go ? [id, 'go_' + go] : id, { danger, urgent });
-    if (go === 'left' || go === 'right') st.nudge = { dir: go, at: now };
-    st.lastSpeakAt = now;
-    st.lastSoundAt = now;
-    st.habit[id] = now - (st.lastSaidAt[id] ?? -Infinity) < cfg.habitWindowMs ? (st.habit[id] || 0) + 1 : 1;
-    st.lastSaidAt[id] = now;
-    if (GROUPS[id.split('_')[0]]?.ground) st.groundSaid = true;
-    if (/^(hole|stairs)_/.test(id)) st.footSaid = true;
+  // ---------- বলা ----------
+  function speak(ids, now, level, opts = {}) {
+    ids = ids.filter(Boolean);
+    // আগের কম জরুরি কথা চলতে থাকলে সেটা থামিয়ে
+    if (level > 0 && !opts.danger && (hooks.isBusy() || now - st.lastSpeakAt < cfg.minGapMs)) opts = { ...opts, urgent: true };
+    opts = { ...opts, level };
+    hooks.say(ids.length > 1 ? ids : ids[0], opts);
+    for (const id of ids) {
+      st.habit[id] = now - (st.lastSaidAt[id] ?? -Infinity) < cfg.habitWindowMs ? (st.habit[id] || 0) + 1 : 1;
+      st.lastSaidAt[id] = now;
+      if (/^go_(left|right|middle|search)$/.test(id)) st.go = { dir: id.slice(3), at: now };
+      if (id === 'wait_slow') st.go = { dir: 'search', at: now };
+      if (/^(hole|stairs)_/.test(id)) st.footAt = now;
+      if (/^crowd_/.test(id)) st.crowdAt = now;
+    }
+    st.lastSpeakAt = st.lastSoundAt = now; st.lastRank = level;
+    return ids.join('+');
   }
-  // একই সাধারণ কথা আবার বলার আগে কতক্ষণ: সামনে কাছে হলে সবসময় repeatMs, নইলে ধীরে ধীরে বাড়ে
-  function repeatGap(id, t) {
-    if (t.dir === 'center' && t.zone === 'near') return cfg.repeatMs;
-    return cfg.repeatMs * 2 ** Math.min(2, Math.max(0, (st.habit[id] || 0) - 1));
-  }
+  const since = (id, now) => now - (st.lastSaidAt[id] ?? -Infinity);
+  const repeatGap = (id) => cfg.repeatMs * 2 ** Math.min(2, Math.max(0, (st.habit[id] || 0) - 1));
 
-  function update(dets, now) {
-    if (st.lastSoundAt === null) st.lastSoundAt = now;
-    const people = updateCrowd(dets);
+  function update(dets, now, clear = null) {
+    if (st.lastSoundAt === null) st.lastSoundAt = st.startAt = now;
     updatePath(dets, now);
-    const nObs = track(dets, now);
-    if (nObs > 0) st.lastSeenAt = now;
-    const list = ranked();
-    const focus = chooseFocus(list);
+    track(dets, now);
+    smoothClear(clear);
+    updateLanes(now);
+    const C = st.lanes.center, cr = rank('center'), low = st.verbosity === 'low';
+    const nPeople = people();
+    // level: ৩ বিপদ, ২ সামনে কাছে, ১ সামনে একটু দূরে, ০ বাকি সব। বেশি জরুরি কথা কম জরুরিকে থামাতে পারে।
+    const hold = !!hooks.hold && hooks.hold(); // ব্যবহারকারী কথা বলছেন: কাছের বাধা আর বিপদ ছাড়া অপেক্ষা
+    const can = (level) => !hold && ((now - st.lastSpeakAt >= cfg.minGapMs && !hooks.isBusy()) || (level >= 1 && level > st.lastRank));
+    let spoke = null, decision = null;
+    const way = cr >= 2 ? wayAround(now) : null;
+    // কোনো পাশ খোলা নেই: সামনে মানুষ, বা বাধাটা এখনো একটু দূরে হলে "থামুন, ধীরে এগোন"; একদম কাছে হলে ছড়ি দিয়ে পথ খোঁজা
+    const goId = () => (way ? 'go_' + way : C.group === 'person' || (C.zone === 'mid' && C.group !== 'hole') ? 'wait_slow' : 'go_search');
+    if (['hole', 'stairs'].includes(C.group) && cr >= 2) st.footAt = now;
+    const mark = (d) => { st.told[d] = { rank: rank(d), group: st.lanes[d].group, at: now }; };
+    // সামনের বাধার নাম। ২-৪ জন মানুষ একসাথে থাকলে "কয়েকজন মানুষ", ৫+ হলে "অনেক ভিড়"
+    const whatAhead = () => {
+      if (C.group === 'person' && nPeople >= cfg.crowdSome && now - st.crowdAt >= cfg.crowdCooldownMs) return nPeople >= cfg.crowdMany ? 'crowd_many' : 'crowd_some';
+      return C.group === 'obstacle' && C.zone === 'near' ? 'blocked_ahead' : phraseId(C.group, 'center', C.zone);
+    };
 
-    const canNormal = () => now - st.lastSpeakAt >= cfg.minGapMs && !hooks.isBusy();
-    let spoke = null;
-    let decision = 'নীরব';
-
-    // মূল বস্তু নিয়ে কিছু বলার আছে কি: নতুন, আরও কাছে, বা দিক বদলেছে
-    let want = null;
-    if (focus) {
-      const a = focus.announced;
-      if (!a || ZONE_RANK[focus.zone] > ZONE_RANK[a.zone] || focus.dir !== a.dir || (isDanger(focus) && !a.danger)) {
-        want = { id: idFor(focus), danger: isDanger(focus), blocked: isBlocked(focus) };
-      } else if (ZONE_RANK[focus.zone] < ZONE_RANK[a.zone]) {
-        a.zone = focus.zone; // দূরে সরে গেছে — চুপচাপ মনে রাখি
+    // ১) বিপদ: সামনে কাছে বা ধেয়ে আসা যানবাহন
+    const v = C.track && GROUPS[C.track.group].vehicle ? C.track : st.tracks.find((t) => t.present && t.dir === 'center' && GROUPS[t.group].vehicle && isComing(t));
+    if (v && ((v === C.track && C.zone === 'near') || isComing(v))) {
+      const id = isComing(v) && v.zone !== 'near' ? `${v.group}_coming` : `${v.group}_near`;
+      if (since(id, now) >= cfg.dangerRepeatMs && now - v.dangerAt >= (v.dangerAt > 0 ? cfg.goAgainMs : cfg.dangerTrackMs)) {
+        // দাঁড়ানো গাড়ি হলে সাথে সাথে দিকও; ধেয়ে এলে শুধু "থামুন"
+        spoke = speak([id, !isComing(v) && way ? 'go_' + way : null], now, 3, { danger: true }); decision = 'বিপদ: ' + spoke;
+        v.dangerAt = now; mark('center'); st.guiding = true;
       }
     }
 
-    // ১) বিপদ: অপেক্ষা নেই
-    if (want && want.danger) {
-      if (now - (st.lastSaidAt[want.id] ?? -Infinity) >= cfg.dangerRepeatMs && now - focus.dangerAt >= cfg.dangerTrackMs) {
-        speak(want.id, now, true); spoke = want.id; decision = 'বিপদ: ' + want.id;
-        focus.dangerAt = now;
-        st.stop = { at: now };
-        st.announcedSince = true;
-      } else decision = 'বিপদ (একটু আগেই বলা হয়েছে)';
-      focus.announced = { zone: focus.zone, dir: focus.dir, danger: true };
-      want = null;
+    // ২) সামনে কাছে বাধা (গর্ত হলে একটু দূরে থাকতেই)
+    const T = st.told.center;
+    if (!spoke && cr >= 2 && !(v && now - v.dangerAt < cfg.minGapMs) && (C.zone === 'near' || C.group === 'hole')) {
+      const fresh = !T || T.rank < 3 || (T.group !== C.group && C.group !== 'obstacle' && now - T.at >= cfg.minGapMs);
+      const id = whatAhead();
+      if (fresh && since(id, now) >= (T ? cfg.urgentRepeatMs : cfg.minGapMs)) {
+        const stop = C.group === 'person' && !way;
+        spoke = speak([id, id === 'crowd_many' && !way ? null : stop ? 'wait_slow' : goId()], now, 2, { urgent: true }); decision = 'থামুন: ' + spoke;
+        mark('center'); st.told.center.rank = 3; st.guiding = true;
+      }
     }
 
-    // ১ক) পাশ থেকে যানবাহন কাছে চলে আসছে (তথ্য, বিপদের বিপ নয়)
-    if (!spoke) {
-      const t = list.find((x) => x.dir !== 'center' && x.zone !== 'far' && x.coming >= 2);
+    // ৩) পাশ থেকে যানবাহন কাছে চলে আসছে (তথ্য, বিপদের বিপ নয়)
+    if (!spoke && !low) {
+      const t = st.tracks.find((x) => x.present && x.dir !== 'center' && x.zone !== 'far' && isComing(x));
       const id = t && `${t.group}_${t.dir}_coming`;
-      if (t && allowedByVerbosity(st.verbosity, 'coming') && canNormal() &&
-          now - (st.lastSaidAt[id] ?? -Infinity) >= cfg.approachSideMs) {
-        speak(id, now, false); spoke = id; decision = 'পাশ থেকে আসছে: ' + id;
-        t.announced = { zone: t.zone, dir: t.dir };
-        st.announcedSince = true;
-        if (t === focus) want = null;
+      if (t && can(0) && since(id, now) >= cfg.approachSideMs) {
+        spoke = speak([id], now, 0); decision = 'পাশ থেকে আসছে: ' + spoke; mark(t.dir);
       }
     }
 
-    // ১খ) সামনে বাধা, থামুন: সাধারণ কথা থামিয়ে সাথে সাথে (৩ সেকেন্ডের নিয়ম বাদে, বিপদের পরে)
-    if (want && want.blocked) {
-      if (now - (st.lastSaidAt[want.id] ?? -Infinity) >= cfg.blockedRepeatMs) {
-        speak(want.id, now, false, true); spoke = want.id; decision = 'থামুন: ' + want.id;
-        st.stop = { at: now };
-        st.announcedSince = true;
-      } else decision = 'সামনে বাধা (একটু আগেই বলা হয়েছে)';
-      focus.announced = { zone: focus.zone, dir: focus.dir };
-      want = null;
+    // ৪) সামনে একটু দূরে বাধা: নাম + কোন দিকে। নামহীন হলে নাম চেনার জন্য একটু অপেক্ষা
+    if (!spoke && !low && cr === 2 && C.group !== 'hole' && !st.told.center && (C.track || now - C.since >= cfg.nameWaitMs)) {
+      const id = whatAhead();
+      if (since(id, now) < Math.min(repeatGap(id), 16000)) {
+        // একই কথা একটু আগেই হয়েছে: শুধু দিক, সেটাও না বদলালে চুপ
+        if (way && can(1) && (!st.go || st.go.dir !== way || now - st.go.at >= cfg.goAgainMs)) { spoke = speak(['go_' + way], now, 1); decision = 'পথ: ' + spoke; mark('center'); st.guiding = true; }
+      } else if (can(1)) {
+        spoke = speak([id, id === 'crowd_many' && !way ? null : goId()], now, 1); decision = 'সামনে: ' + spoke;
+        mark('center'); st.guiding = true;
+      } else decision = 'অপেক্ষায়: ' + id;
     }
 
-    // ১গ) "থামুন"-এর পর বাধাটা এখনো সামনে থাকলে: কোন দিক দিয়ে যাবেন
-    const front = list.filter((t) => t.dir === 'center' && t.zone !== 'far');
-    if (front.length) st.clearSince = null; else if (st.clearSince === null) st.clearSince = now;
-    if (st.stop && !front.length) st.stop = null;
-    if (!spoke && st.stop && now - st.stop.at >= cfg.afterStopMs && canNormal() && !front.some((t) => t.coming > 0)) {
-      const t = front[0], d = wayAround(t);
-      if (d) {
-        hooks.say('go_' + d, {}); spoke = 'go_' + d; decision = 'পথ: ' + spoke;
-        st.nudge = { dir: d, at: now };
-      } else { hooks.say('go_search', {}); spoke = 'go_search'; decision = 'পথ: খুঁজুন'; }
-      st.lastSpeakAt = st.lastSoundAt = now;
-      st.stop = { at: now + cfg.stopRepeatMs }; // একই বাধায় আটকে থাকলে অনেক পরে আবার
-      want = null;
+    // ৫) বাধা তখনো সামনে: দিক বদলালে সাথে সাথে, না বদলালে কিছুক্ষণ পরপর
+    if (!spoke && cr >= 2 && T && st.guiding && can(0) && !(v && isComing(v)) && !(low && cr < 3)) {
+      const g = goId(), dir = g === 'wait_slow' ? 'search' : g.slice(3), last = st.go;
+      const wait = !last || last.at < T.at ? cfg.minGapMs : last.dir !== dir ? (dir === 'search' ? cfg.goFlipMs : cfg.minGapMs) : dir === 'search' ? cfg.searchAgainMs : cr >= 3 ? cfg.goAgainMs : Infinity;
+      if (now - Math.max(T.at, last ? last.at : 0) >= wait) { spoke = speak([g], now, 1); decision = 'পথ: ' + spoke; }
     }
 
-    // ২) ভিড়
-    if (!spoke && st.crowd !== 'none' && st.crowd !== st.crowdAnnounced &&
-        now - st.lastCrowdAt >= cfg.crowdCooldownMs) {
-      const id = st.crowd === 'many' ? 'crowd_many' : 'crowd_some';
-      if (!allowedByVerbosity(st.verbosity, id)) {
-        st.crowdAnnounced = st.crowd;
-      } else if (canNormal()) {
-        speak(id, now, false); spoke = id; decision = 'ভিড়: ' + id;
-        st.crowdAnnounced = st.crowd; st.lastCrowdAt = now; st.announcedSince = true;
-      } else decision = 'ভিড় — অপেক্ষায়';
-    }
-    if (st.crowd === 'none') st.crowdAnnounced = 'none';
-
-    // ২খ) দুই পাশে বাধা (সামনে কাছে কিছু নেই): দুই পাশে কাছে/মাঝারি বস্তু
-    const sideNear = (d) => list.some((t) => t.dir === d && t.zone !== 'far');
-    const both = sideNear('left') && sideNear('right') &&
-      !list.some((t) => t.dir === 'center' && t.zone === 'near');
-    if (both !== st.sidesBoth) { st.sidesBoth = both; if (!both) st.sidesAnnounced = false; }
-    if (!spoke && both && !st.sidesAnnounced) {
-      if (!allowedByVerbosity(st.verbosity, 'sides')) st.sidesAnnounced = true;
-      else if (canNormal()) {
-        speak('sides_both', now, false, false, front.length ? null : 'middle'); spoke = 'sides_both'; decision = 'দুই পাশে বাধা';
-        st.sidesAnnounced = true; st.announcedSince = true;
-        // দুই পাশের বস্তুগুলো আলাদা করে আবার বলার দরকার নেই
-        list.forEach((t) => { if (t.dir !== 'center' && t.zone !== 'far') t.announced = { zone: t.zone, dir: t.dir }; });
-        want = null;
-      } else decision = 'দুই পাশে বাধা — অপেক্ষায়';
+    // ৫ক) অনেক ভিড় চারপাশে, সামনে সরাসরি না হলেও
+    if (!spoke && nPeople >= cfg.crowdMany && now - st.crowdAt >= Math.max(cfg.crowdCooldownMs, repeatGap('crowd_many')) && can(0)) {
+      spoke = speak(['crowd_many'], now, 0); decision = 'ভিড়';
+      LANE_DIRS.forEach((d) => { if (rank(d) >= 2) mark(d); });
     }
 
-    // ৩) মূল বস্তু (সাধারণ)
-    if (!spoke && want) {
-      const silent = !PHRASES[want.id] ||
-        !allowedByVerbosity(st.verbosity, 'object', focus.zone, false, focus.dir) ||
-        now - (st.lastSaidAt[want.id] ?? -Infinity) < repeatGap(want.id, focus);
-      if (silent) {
-        focus.announced = { zone: focus.zone, dir: focus.dir };
-      } else if (canNormal()) {
-        // পাশের জিনিস কাছে, বা সামনের জিনিস কাছে/মাঝারি হলে সাথে সাথেই বলা হয় কোন দিকে চাপবেন
-        const go = focus.zone === 'near' || (focus.dir === 'center' && focus.zone === 'mid' && focus.group !== 'person') ? nudgeFor(focus, now) : null;
-        speak(want.id, now, false, false, go); spoke = want.id; decision = 'বস্তু: ' + want.id + (go ? ' + ' + go : '');
-        focus.announced = { zone: focus.zone, dir: focus.dir };
-        st.announcedSince = true;
-      } else decision = 'অপেক্ষায়: ' + want.id;
-    }
-
-    // ৩খ) মূল বস্তু নিয়ে বলার কিছু নেই, অনেকক্ষণ চুপ → পরের না-বলা বস্তু (কাছে/মাঝারি)
-    if (!spoke && !want && now - st.lastSpeakAt >= cfg.secondaryQuietMs && !hooks.isBusy()) {
-      const next = list.find((t) => !t.announced && t.zone !== 'far' && !isDanger(t));
-      if (next) {
-        const id = idFor(next);
-        if (PHRASES[id] && allowedByVerbosity(st.verbosity, 'object', next.zone, false, next.dir) &&
-            now - (st.lastSaidAt[id] ?? -Infinity) >= repeatGap(id, next)) {
-          speak(id, now, false, isBlocked(next)); spoke = id; decision = 'পরের বস্তু: ' + id;
-          st.announcedSince = true;
-        }
-        next.announced = { zone: next.zone, dir: next.dir };
+    // ৬) পাশের বাধা (সামনে খোলা)
+    const both = blocked('left') && blocked('right');
+    if (!both && !st.told.left && !st.told.right) st.sidesTold = false;
+    if (!spoke && !low && cr < 2) {
+      if (both && !st.sidesTold && Math.max(rank('left'), rank('right')) >= 3) {
+        if (since('sides_both', now) < repeatGap('sides_both')) st.sidesTold = true;
+        else if (can(0)) { spoke = speak(['sides_both', 'go_middle'], now, 0); decision = 'দুই পাশে বাধা'; st.sidesTold = true; }
+        if (st.sidesTold) { mark('left'); mark('right'); }
+      } else for (const d of ['left', 'right']) {
+        const L = st.lanes[d], r = rank(d), told = st.told[d], o = d === 'left' ? 'right' : 'left';
+        if (spoke || r < 2) continue;
+        const isNew = !told || told.rank < r || (told.group !== L.group && L.group !== 'obstacle' && r === 3 && now - told.at >= cfg.sideQuietMs);
+        if (!isNew) { if (told.rank > r) told.rank = r; continue; }
+        const id = phraseId(L.group, d, L.zone);
+        if (since(id, now) < repeatGap(id) || (r === 2 && L.group === 'obstacle')) { mark(d); continue; } // নামহীন জিনিস পাশে একটু দূরে: চুপ
+        if (r === 2 ? now - st.lastSpeakAt < cfg.sideQuietMs || !can(0) : !can(0)) { decision = decision || 'অপেক্ষায়: ' + id; continue; }
+        // কাছে হলে কোন দিকে চাপবেন সেটাও: উল্টো পাশ খোলা থাকলে সেদিকে, নইলে মাঝখান দিয়ে
+        const turn = sideOpen(o) ? 'go_' + o : 'go_middle';
+        const again = st.go && 'go_' + st.go.dir === turn && now - st.go.at < cfg.repeatMs;
+        spoke = speak([id, r === 3 && !again ? turn : null], now, 0); decision = 'পাশে: ' + spoke; mark(d);
       }
     }
 
-    // ৩গ) পাশ কাটানোর পর সামনে আর কিছু চেনা যাচ্ছে না, আর সামনে ফুটপাত দেখা যাচ্ছে → সোজা এগোন (ছড়ি দিয়ে দেখে)।
-    //  ফুটপাত না দেখলে বলা হয় না: "কিছু চিনছি না" মানে পথ আছে, এমন নয় (পরীক্ষায় ভাঙা ম্যানহোল না চিনে "এগোন" বলেছিল)
-    if (!spoke && !want && st.nudge && now - st.nudge.at > cfg.nudgeKeepMs) st.nudge = null;
-    const pathAhead = !!st.path && st.path.center >= cfg.pathMin;
-    if (!spoke && !want && pathAhead && st.nudge && !st.footSaid && st.crowd === 'none' && st.clearSince !== null && now - st.clearSince >= cfg.clearMs &&
-        now - st.nudge.at >= cfg.minGapMs && canNormal() && allowedByVerbosity(st.verbosity, 'gone')) {
-      speak('go_ahead', now, false); spoke = 'go_ahead'; decision = 'পথ: সোজা';
-      st.nudge = null; st.announcedSince = false;
-    }
-
-    // ৪) কিছু নেই
-    const nothing = list.length === 0 && st.crowd === 'none';
-    if (!spoke && nothing && st.announcedSince && now - st.lastSeenAt >= cfg.goneMs) {
-      // গর্ত বা সিঁড়ি পায়ের কাছে এলে ছবির নিচ দিয়ে বেরিয়ে যায়; তখন "সরে গেছে" বলা বিপজ্জনক
-      if (st.groundSaid || !allowedByVerbosity(st.verbosity, 'gone')) {
-        st.announcedSince = false; st.groundSaid = false;
-        if (st.footSaid) { st.nudge = null; st.footSaid = false; }
-      } else if (canNormal()) {
-        speak('obstacle_gone', now, false); spoke = 'obstacle_gone'; decision = 'বাধা সরে গেছে';
-        st.announcedSince = false; st.groundSaid = false;
+    // ৭) সামনের বাধা কেটে গেছে, বা শুরুতেই সামনে খোলা → "ছড়ি দিয়ে দেখে সোজা এগোন"।
+    //  "পথ খোলা?" মাপ চালু থাকলে, বা সামনে ফুটপাত দেখা গেলে তবেই; গর্ত/সিঁড়ির পরে নয় (ছবির নিচ দিয়ে
+    //  বেরিয়ে গেলেও পায়ের কাছে থাকতে পারে)
+    const seesPath = !!st.clear || (!!st.path && st.path.center >= cfg.pathMin);
+    const freeFor = cr >= 2 ? 0 : now - Math.max(C.freeSince, st.startAt);
+    if (!spoke && cr < 2 && !low && seesPath && now - st.footAt >= cfg.footMs) {
+      const first = !st.guiding && st.lastSpeakAt === -Infinity && now - st.startAt >= 2500;
+      if ((st.guiding || first) && freeFor >= cfg.clearMs && can(0) && Math.min(since('go_on', now), since('go_ahead', now)) >= cfg.aheadGapMs) {
+        spoke = speak([first ? 'go_ahead' : 'go_on'], now, 0); decision = 'পথ: সোজা'; st.guiding = false; st.go = null;
       }
     }
-    // ৫) টিক: কিছু নেই, "সরে গেছে" বলা বাকি নেই, আর ১৫ সেকেন্ড কোনো শব্দ হয়নি
+    if (st.guiding && cr < 2 && freeFor >= 6000) { st.guiding = false; st.go = null; }
+
+    // ৭ক) বেশি মাত্রায়: সামনে দূরের জিনিসও
+    if (!spoke && st.verbosity === 'high' && cr === 1 && C.track && C.track.sure && can(0)) {
+      const id = phraseId(C.group, 'center', 'far');
+      if (PHRASES[id] && since(id, now) >= repeatGap(id)) { spoke = speak([id], now, 0); decision = 'দূরে: ' + id; }
+    }
+
+    // ৮) টিক: তিন ভাগেই কাছে কিছু নেই, আর ১৫ সেকেন্ড কোনো শব্দ হয়নি
     let ticked = false;
-    if (!spoke && nothing && !st.announcedSince && now - st.lastSoundAt >= cfg.tickMs && !hooks.isBusy()) {
+    if (!spoke && LANE_DIRS.every((d) => rank(d) < 2) && now - st.lastSoundAt >= cfg.tickMs && !hooks.isBusy()) {
       hooks.tick(); st.lastSoundAt = now; ticked = true;
     }
 
-    if (spoke || decision !== 'নীরব') st.decision = decision;
-    const present = list.map((t) => `${t.id === st.focusId ? '★' : ''}${t.group}:${t.dir}:${t.zone}`);
-    return { people, crowd: st.crowd, present, spoke, ticked, decision: st.decision, lanes: lanes() };
+    if (decision) st.decision = decision;
+    const present = LANE_DIRS.filter((d) => rank(d)).map((d) => `${st.lanes[d].group}:${d}:${st.lanes[d].zone}`);
+    return { people: nPeople, present, spoke, ticked, decision: st.decision, lanes: lanes(), way: wayNow(now), clear: !!st.clear };
   }
 
-  // পর্দার তিন ভাগের অবস্থা: none | far | mid | near | stop (শুধু চেনা বস্তু)
+  // পর্দার তিন ভাগের অবস্থা: none | far | mid | near | stop
   function lanes() {
-    const out = { left: 'none', center: 'none', right: 'none' };
-    for (const t of st.tracks) {
-      if (!t.present) continue;
-      const v = isDanger(t) || isBlocked(t) ? 'stop' : t.zone;
-      const rank = { none: 0, far: 1, mid: 2, near: 3, stop: 4 };
-      if (rank[v] > rank[out[t.dir]]) out[t.dir] = v;
-    }
+    const out = {};
+    for (const d of LANE_DIRS) { const L = st.lanes[d]; out[d] = d === 'center' && (L.zone === 'near' || (L.group === 'hole' && L.zone === 'mid')) ? 'stop' : L.zone === 'mid' && !blocked(d) ? 'far' : L.zone; }
     return out;
   }
 
   // প্রশ্নের উত্তর: "সামনে / বামে / ডানে কী আছে?" → পরপর বলার বাক্যগুলো (সবচেয়ে জরুরি ২টি)।
   // কিছু না পেলে none_* — কখনো "নিরাপদ" বা "পরিষ্কার" নয়।
-  function query(dir) {
-    const out = [];
-    if (dir === 'center' && st.crowd !== 'none') out.push('crowd_' + st.crowd);
-    for (const t of ranked()) {
-      if (t.dir !== dir || out.length >= 2) continue;
+  function query(dir, now = performance.now()) {
+    const out = [], L = st.lanes[dir];
+    const add = (x) => { if (out.length < 2 && !out.some((y) => String(y) === String(x))) out.push(x); };
+    const nPeople = people();
+    const crowd = dir === 'center' && nPeople >= cfg.crowdSome && st.tracks.some((t) => t.present && t.group === 'person' && inLane(t, 'center'));
+    if (crowd) add(nPeople >= cfg.crowdMany ? 'crowd_many' : 'crowd_some');
+    const list = st.tracks.filter((t) => t.present && t.sure && t.dir === dir && !(crowd && t.group === 'person'))
+      .sort((a, b) => (ZONE_RANK[b.zone] - ZONE_RANK[a.zone]) || (NAME_RANK(b) - NAME_RANK(a)));
+    // নামহীন কিছু যদি চেনা সবকিছুর চেয়ে কাছে থাকে, আগে সেটা
+    if (L.group === 'obstacle' && !L.track && ZONE_RANK[L.zone] >= 2) add(dir === 'center' && L.zone === 'near' ? 'blocked_ahead' : phraseId('obstacle', dir, L.zone));
+    for (const t of list) {
       // মানুষ, গাড়ি ইত্যাদির তৈরি বাক্য আছে; আসবাব, বিড়াল, ট্রাকের মতো জিনিসের আসল নাম আলাদা করে বলা হয়
       const named = t.group === 'obstacle' || t.group === 'animal' || t.group === 'bigvehicle';
       const id = phraseId(t.group, t.dir, t.zone);
-      const say = !named && PHRASES[id] ? id : [atId(t.dir, t.zone), whatId(t.cls)];
-      if (!out.some((x) => String(x) === String(say))) out.push(say);
+      add(!named && PHRASES[id] ? id : [atId(t.dir, t.zone), whatId(t.cls)]);
     }
-    // "সোজা হাঁটব?": সামনে কাছে/মাঝারি কিছু থাকলে কোন দিকে চাপবেন সেটাও
-    const t = dir === 'center' && ranked().find((x) => x.dir === 'center' && x.zone !== 'far');
-    if (t) { const d = wayAround(t); out.push(d ? 'go_' + d : 'go_search'); }
+    if (dir === 'center' && rank('center') >= 2) out.push(...guide(now));
     return out.length ? out.flat() : ['none_' + dir];
   }
-
-  // ট্যাপ করলে: এখনকার অবস্থার একটি বাক্য (কথার মাত্রা/পুনরাবৃত্তির নিয়ম ছাড়া)
-  function describe() {
-    if (st.crowd === 'many') return 'crowd_many';
-    if (st.crowd === 'some') return 'crowd_some';
-    for (const t of ranked()) {
-      const id = idFor(t);
-      if (PHRASES[id]) return id;
-    }
-    return 'status_none';
+  // "কোন দিকে যাব?" → দিক বলার বাক্য
+  function guide(now = performance.now()) {
+    if (rank('center') < 2) return [blocked('left') && blocked('right') ? 'go_middle' : 'go_ahead'];
+    const w = wayAround(now);
+    const C = st.lanes.center;
+    return [w ? 'go_' + w : C.group === 'person' || (C.zone === 'mid' && C.group !== 'hole') ? 'wait_slow' : 'go_search'];
   }
-  function noteSpoken(now) { st.lastSpeakAt = now; st.lastSoundAt = now; }
+  // "গাড়ি আছে?", "মানুষ আছে?": ওই দলের সবচেয়ে কাছের নিশ্চিত জিনিসটা কোথায়; না দেখলে null
+  function nearest(groups) {
+    const t = st.tracks.filter((x) => x.present && x.sure && groups.includes(x.group)).sort((a, b) => ZONE_RANK[b.zone] - ZONE_RANK[a.zone])[0];
+    if (!t) return null;
+    const id = phraseId(t.group, t.dir, t.zone);
+    return PHRASES[id] ? id : null;
+  }
+  function noteSpoken(now) { st.lastSpeakAt = now; st.lastSoundAt = now; st.lastRank = 0; }
 
   return {
-    update, describe, query, noteSpoken,
+    update, query, guide, nearest, noteSpoken,
     setVerbosity(v) { st.verbosity = v; },
     reset() { st = freshState(); },
     get state() { return st; },
