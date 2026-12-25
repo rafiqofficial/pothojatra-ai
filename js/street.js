@@ -1,6 +1,6 @@
 // নিজেদের শেখানো দুটো ছোট মডেল (YOLOX-nano, প্রতিটি ~২ MB): খোলা ছবি দিয়ে শেখানো (CREDITS.md,
 // tools/street-model)। সব হিসাব ফোনেই, অফলাইনে।
-//  Street: ঢাকার রাস্তা — রিকশা, সিএনজি, ভ্যান, খুঁটি, সিঁড়ি ইত্যাদি, যা COCO-SSD চেনে না
+//  Street: ঢাকার রাস্তা — রিকশা, সিএনজি, ভ্যান, খুঁটি, ফুটপাত, খোলা ম্যানহোল, যা COCO-SSD চেনে না
 //  Notes:  বাংলাদেশের টাকার নোট, পুরনো আর ২০২৫-২৬ সালের নতুন নকশা (js/money.js)
 'use strict';
 
@@ -60,28 +60,41 @@ function inside(a, b) {
   return w <= 0 || h <= 0 ? 0 : w * h / ((a.x2 - a.x1) * (a.y2 - a.y1));
 }
 
-function makeDetector(url) {
-  let net = null, H, W, classes;
+// ক্যামেরার ছবির আকার অনুযায়ী মডেলের ইনপুট মাপ (৩২-এর গুণিতক), মোট পিক্সেল প্রায় একই রেখে।
+//  চ্যাপ্টা করে দিলে ভুল বাড়ে: খাড়া ছবিতে বর্গাকার ইনপুটের চেয়ে লম্বাটে ইনপুট দ্রুত, আর ভালোও চেনে।
+function inputShape(w, h, pixels) {
+  const side = (v) => Math.min(640, Math.max(160, Math.round(v / 32) * 32));
+  return [side(Math.sqrt(pixels * h / w)), side(Math.sqrt(pixels * w / h))];
+}
+
+// skip: যে শ্রেণিগুলো মডেল আলাদা রাখা ছবিতে ভালো চেনেনি, সেগুলো অ্যাপে নেওয়া হয় না
+function makeDetector(url, pixels, skip = []) {
+  let net = null, classes;
   async function load() {
     const m = await tf.loadGraphModel(url);
-    ({ input: [H, W], classes } = m.metadata);
+    classes = m.metadata.classes;
     net = m;
+    const [H, W] = inputShape(9, 16, pixels);
     await detect(tf.zeros([H, W, 3], 'int32'), 1); // প্রথম অনুমান ধীর, আগেই একবার চালানো
   }
-  // src: ভিডিও বা ক্যানভাস; ফল ০–১ মাপে
+  // src: ভিডিও, ক্যানভাস বা টেনসর; ফল ০–১ মাপে
   async function detect(src, minScore) {
+    let H, W;
     const out = tf.tidy(() => {
       const px = src instanceof tf.Tensor ? src : tf.browser.fromPixels(src);
-      return net.execute(tf.image.resizeBilinear(px, [H, W]).expandDims());
+      [H, W] = inputShape(px.shape[1], px.shape[0], pixels);
+      // দ্বিগুণ মাপে এনে ২×২ গড়: সরাসরি ছোট করলে খুঁটির মতো সরু জিনিস হারায়
+      return net.execute(tf.image.resizeBilinear(px, [2 * H, 2 * W]).expandDims().avgPool(2, 2, 'valid'));
     });
     if (src instanceof tf.Tensor) src.dispose();
     const raw = await out.data();
     out.dispose();
-    return decodeBoxes(raw, H, W, classes, minScore);
+    return decodeBoxes(raw, H, W, classes, minScore).filter((d) => !skip.includes(d.cls));
   }
   return { load, detect, ready: () => !!net };
 }
-const Street = makeDetector('models/street/model.json');
-const Notes = makeDetector('models/taka/model.json');
+// আলাদা রাখা ছবিতে মাপা ফল: tools/street-model/RESULTS.md
+const Street = makeDetector('models/street/model.json', 384 * 224, ['stairs', 'stall', 'obstacle', 'barrier', 'bump']);
+const Notes = makeDetector('models/taka/model.json', 416 * 416);
 
-if (typeof module !== 'undefined') module.exports = { decodeBoxes, mergeDets };
+if (typeof module !== 'undefined') module.exports = { decodeBoxes, mergeDets, inputShape };

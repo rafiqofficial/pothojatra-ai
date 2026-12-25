@@ -179,11 +179,13 @@ test('দিক: দুই পাশে বাধা, মাঝখান খা�
   const r = play(() => [det('chair', 0.12, 0.5, 0.9, 0.2), det('chair', 0.88, 0.5, 0.9, 0.2)], 5000);
   assert.ok(r.said.some((s) => s.id === 'sides_both' && s.go === 'go_middle'));
 });
-test('দিক: পাশ কাটানোর পর একবার "সোজা এগোন"; গর্তের পরে কখনো নয়', () => {
-  const pass = (cls) => play((t) => (t < 4000 ? [det(cls, 0.56, 0.6, 0.78, 0.14)] : []), 14000);
-  const ok = pass('chair');
+test('দিক: পাশ কাটানোর পর "সোজা এগোন" শুধু সামনে ফুটপাত দেখা গেলে; গর্তের পরে কখনো নয়', () => {
+  const pass = (cls, ...path) => play((t) => [...(t < 4000 ? [det(cls, 0.56, 0.6, 0.78, 0.14)] : []), ...path], 14000);
+  const ok = pass('chair', walkway(0, 1));
   assert.equal(ok.ids.filter((x) => x === 'go_ahead').length, 1); assert.ok(!ok.ids.includes('obstacle_gone'));
-  assert.ok(!pass('hole').ids.includes('go_ahead')); assert.ok(!pass('hole').ids.includes('obstacle_gone'));
+  const blind = pass('chair'); // ফুটপাত দেখা যাচ্ছে না: সামনে কী আছে জানা নেই
+  assert.ok(!blind.ids.includes('go_ahead')); assert.ok(blind.ids.includes('obstacle_gone'));
+  assert.ok(!pass('hole', walkway(0, 1)).ids.includes('go_ahead')); assert.ok(!pass('hole').ids.includes('obstacle_gone'));
 });
 test('দিক: বাধা কাঁপলেও দিক বারবার উল্টায় না, আর কথা ৩ সেকেন্ডের কমে নয়', () => {
   let i = 0;

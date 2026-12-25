@@ -41,7 +41,8 @@
     SOUNDS.forEach((s) => box.appendChild(button(s.label, s.label + ' শুনুন', () => { Sound.stopAll(); s.play(); })));
     // যে মডেল অ্যাপে নেই, তার কথা এখানে দেখানো হয় না
     const absent = (id) => (!OUR_MODELS.includes('taka') && /^(note_|money_)/.test(id))
-      || (!OUR_MODELS.includes('street') && /^(what_)?(rickshaw|cng|van|pole|pillar|stairs|hole|stall|barrier|bump|obstacle$|footpath)(_|$)/.test(id) && !/^obstacle_/.test(id));
+      || (!OUR_MODELS.includes('street') && /^(what_)?(rickshaw|cng|van|pole|pillar|hole|footpath)(_|$)/.test(id))
+      || /^(what_)?(stairs|stall|barrier|bump)(_|$)|^what_obstacle$/.test(id); // মডেল এগুলো এখনো ভালো চেনে না, তাই বলাও হয় না
     const used = new Set(Object.keys(PHRASES).filter(absent));
     for (const [title, test] of sections) {
       const ids = Object.keys(PHRASES).filter((id) => !used.has(id) && test(id));
