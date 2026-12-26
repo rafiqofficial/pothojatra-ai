@@ -140,16 +140,7 @@ function getLocation(waitMs) {
 }
 // নিরাপত্তা চেক ডাকার সময়ই লোকেশন খোঁজা শুরু, যাতে অ্যালার্ম বাজলে মেসেজ তৈরি থাকে
 function warmLocation() { if (loadContacts().length) getLocation(20000); }
-// অ্যাপ শুরু হলে একবার লোকেশন নিয়ে রাখা (অনুমতিও শান্ত সময়ে চাওয়া হয়), যাতে SOS দ্রুত হয়
-// ক্যামেরা চালু হওয়ার পরেই — একসাথে দুটো অনুমতি চাইলে ক্যামেরার অনুমতি আটকে যেতে পারে
-$('btn-start').addEventListener('click', () => {
-  if (!loadContacts().length) return;
-  const t0 = Date.now();
-  const wait = setInterval(() => {
-    if (running) { clearInterval(wait); setTimeout(() => getLocation(15000), 2000); }
-    else if (Date.now() - t0 > 60000) clearInterval(wait);
-  }, 300);
-});
+// অ্যাপ শুরু হলে js/where.js লোকেশন নিতে থাকে (অনুমতিও তখন চাওয়া হয়), তাই SOS আর "লোকেশন পাঠাও" দ্রুত হয়
 
 // ---------- মেসেজ ও লিংক ----------
 // calm=true: শুধু লোকেশন জানানো, বিপদ নয়

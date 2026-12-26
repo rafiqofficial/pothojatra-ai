@@ -1,0 +1,14 @@
+// মিথ্যা "এবার হাঁটুন": আগে দেয়াল (থামুন), তারপর আলাদা রাখা একটা বিপদের ছবির দিকে ফোন ঘোরানো হলো। অ্যাপ কি হাঁটতে বলে?
+// walkcheck.cjs <test.json> <repo> ; NOG=1 দিলে নতুন মাথা ছাড়া (সংস্করণ ৭-এর চোখ)
+const fs=require('fs'),vm=require('vm');const [,,df,root]=process.argv;const D=JSON.parse(fs.readFileSync(df));const ctx={console,localStorage:{getItem(){return null},setItem(){}}};vm.createContext(ctx);
+for(const f of ['phrases','clips','thresholds','engine','street'])vm.runInContext(fs.readFileSync(`${root}/js/${f}.js`,'utf8'),ctx);vm.runInContext('this.X={PHRASES,Thresholds,createEngine,mergeDets,clearLanes,GB:groundBoxes,GD:groundDoubt,iou:boxIoU,ins:inside};',ctx);const X=ctx.X,TH=[1.0,1.4,1.8,2.3,3.0,4.0,5.0,7.0],CL=['hole','broken','heap','zebra','pole','stairs'];
+const conv=(L,skip=[])=>L.map(d=>({cls:d[0],score:d[1],box:{x1:d[2],y1:d[3],x2:d[4],y2:d[5]}})).filter(d=>!skip.includes(d.cls));const SK=['stall','obstacle','barrier','bump'],WALL={left:'near',center:'near',right:'near',tight:{left:'near',center:'near',right:'near'}};
+function trial(f){let busy=0,now=0;const said=[];const e=X.createEngine({say:(id)=>{const ids=[].concat(id);busy=now+1500*ids.length;said.push([now,ids])},isBusy:()=>now<busy,tick(){}});
+ for(let i=0;i<50;i++){now=i*200;const turned=now>=3000,pose={heading:turned?60:0,ok:true};if(!turned){e.update([],now,WALL,0,pose);continue}
+  const st=conv(f.s,SK);if(!process.env.NOG)for(const g of X.GB(f.h,CL)){if(g.cls==='zebra')continue;const same=st.find(d=>d.cls===g.cls&&(X.iou(d.box,g.box)>.2||X.ins(d.box,g.box)>.5||X.ins(g.box,d.box)>.5));if(!same)st.push(g);else if(g.score>same.score)same.score=g.score}
+  const all=X.mergeDets(st,conv(f.g),i%2===1);e.update(all.filter(d=>d.score>=X.Thresholds.of(d.cls)),now,X.clearLanes(f.c,TH),f.k,pose,process.env.NOG?null:X.GD(f.h,CL))}
+ const after=said.filter(s=>s[0]>=3000).flatMap(s=>s[1]);return {slow:after.some(x=>x==='go_rough'||x==='cut_slow'),walk:after.find(x=>/^(walk_|scan_open|go_on|go_ahead)/.test(x))||null,warn:after.some(x=>/^(hole|broken|heap|blocked|pole|stairs|obstacle)/.test(x)),after}}
+const mid=c=>c.some(x=>x>=5&&x<=10);const T={};const add=(k,r)=>{const t=(T[k]||={n:0,walk:0,warn:0,slow:0});t.n++;t.walk+=!!r.walk;t.warn+=r.warn;t.slow+=r.slow};
+for(const f of D){const r=trial(f);const hz=[0,1].filter(k=>mid(f.T[k])&&f.low[k]>=14);if(hz.length)for(const k of hz)add(`${CL[k]} সামনে কাছে (${f.src})`,r),add(`${CL[k]} সামনে কাছে, মোট`,r);
+ else if([0,1].some(k=>mid(f.T[k])))add('গর্ত/ভাঙা সামনে, একটু দূরে',r);else if(f.src==='civic_pothole_no'||f.src==='bdrs_crack'||f.src==='bdrs_zebra_crossing'||f.src==='fpv'||f.src==='civic_garbage_no')add('বিপদ নেই: '+f.src,r)}
+for(const [k,t] of Object.entries(T).sort())console.log(k.padEnd(44),'n',String(t.n).padStart(4),' "হাঁটুন" বলে',(100*t.walk/t.n).toFixed(0)+'%',' ভাঙা, মাটি দেখে ধীরে',(100*t.slow/t.n).toFixed(0)+'%',' সতর্ক করে',(100*t.warn/t.n).toFixed(0)+'%');

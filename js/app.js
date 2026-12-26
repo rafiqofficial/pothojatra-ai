@@ -72,11 +72,13 @@ const GO_SHORT = {
   go_ahead: 'ছড়ি দিয়ে দেখে সোজা এগোন', go_on: 'ছড়ি দিয়ে দেখে সোজা এগোন',
   go_search: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন', wait_slow: 'থামুন, ধীরে এগোন',
   search_on: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন', stop_now: 'থামুন',
+  scan_ask: 'ফোনটা ধীরে ডানে-বামে ঘোরান', scan_none: 'আবার ধীরে ঘোরান', scan_left: 'ধীরে বামে ঘুরুন', scan_right: 'ধীরে ডানে ঘুরুন',
+  scan_open: 'এবার হাঁটুন', walk_now: 'এবার হাঁটুন', walk_foot: 'মাটি দেখে ধীরে এগোন', walk_car: 'শব্দ শুনে, দেখে এগোন', go_slow: 'ধীরে এগোন', go_rough: 'মাটি দেখে ধীরে এগোন', cut_slow: 'ছড়ি দিয়ে দেখে ধীরে এগোন',
 };
 
 // ---------- উপরের বড় লেখা: শেষ কথা আর তার দিক ----------
 function dirOfPhrase(id) {
-  if (id === 'go_middle' || id === 'go_ahead' || id === 'go_on') return 'center';
+  if (/^(go_middle|go_ahead|go_on|go_slow|go_rough|cut_slow|walk_\w+|scan_open)$/.test(id)) return 'center';
   if (/_left(_|$)/.test(id)) return 'left';
   if (/_right(_|$)/.test(id)) return 'right';
   return /_(near|mid|far|coming)$|^blocked_ahead$|^crowd_|^none_center$|_center_/.test(id) ? 'center' : 'none';
@@ -85,7 +87,7 @@ let calmTimer = null;
 function caption(text, dir = 'none', kind = '', why = '') {
   $('last-msg').textContent = text;
   $('last-why').textContent = why;
-  $('caption').dataset.dir = text.includes('থামুন') ? 'stop' : dir; // থামতে বলে সামনের তীর দেখানো চলবে না
+  $('caption').dataset.dir = /থামুন|ঘোরান/.test(text) ? 'stop' : dir; // থামতে বলে সামনের তীর দেখানো চলবে না
   $('caption').dataset.kind = kind;
   clearTimeout(calmTimer);
   // বিপদের লাল রং পুরনো হলে সরে যায়, লেখা থাকে
@@ -160,12 +162,7 @@ $('btn-start').addEventListener('click', async () => {
   clipInfo = await Sound.preload();
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, aspectRatio: { ideal: 4 / 3 } },
-      audio: false,
-    });
-    video.srcObject = stream;
-    await video.play();
+    await openCamera();
     if (!video.videoWidth) await new Promise((r) => video.addEventListener('loadedmetadata', r, { once: true }));
   } catch (e) {
     Sound.say('camera_error');
@@ -261,7 +258,7 @@ const endHold = (e) => {
     clearTimeout(singleTapTimer); singleTapTimer = null;
     whatIsThis();
   } else {
-    singleTapTimer = setTimeout(() => { singleTapTimer = null; answerDir(zone.dataset.dir); }, DOUBLE_MS);
+    singleTapTimer = setTimeout(() => { singleTapTimer = null; tapZone(zone.dataset.dir); }, DOUBLE_MS);
   }
 };
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => zones.addEventListener(t, endHold));
@@ -270,8 +267,10 @@ zones.addEventListener('click', (e) => {
   const z = e.target.closest('.zone');
   if (!z || performance.now() - hold.pointerAt < 800) return;
   if (Ask.active()) { Ask.off(); return; }
-  answerDir(z.dataset.dir);
+  tapZone(z.dataset.dir);
 });
+// মোড়ে "কোন দিকে যাবেন?" বলার পরের ট্যাপ = সেদিকে যেতে চান (js/where.js)
+const tapZone = (dir) => (Where.choosing() ? Where.lookTo(dir) : answerDir(dir));
 
 // উত্তর বলা: চলমান সাধারণ কথা থামিয়ে
 function answer(ids, dir = 'none') {
@@ -393,8 +392,27 @@ async function requestWakeLock() {
   try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { wakeLock = null; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (running && document.visibilityState === 'visible') requestWakeLock();
+  if (!running || document.visibilityState !== 'visible') return;
+  requestWakeLock();
+  resumeCamera();
 });
+
+// ফোনকল বা WhatsApp থেকে ফিরলে iPhone ভিডিও থামিয়ে রাখে, কখনো ক্যামেরাই বন্ধ করে দেয়
+async function openCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, aspectRatio: { ideal: 4 / 3 } },
+    audio: false,
+  });
+  video.srcObject = stream;
+  await video.play();
+}
+async function resumeCamera() {
+  try {
+    const t = video.srcObject && video.srcObject.getVideoTracks()[0];
+    if (!t || t.readyState === 'ended') await openCamera(); else if (video.paused) await video.play();
+    await Sound.unlock();
+  } catch (e) { console.warn('camera resume', e); if (running) Sound.say('camera_error'); }
+}
 
 // মডেলে দেওয়ার ছবি: বড় = সরাসরি ক্যামেরা; ছোট = ৩২০ পিক্সেল চওড়া করে আঁকা
 function modelInput() {
@@ -462,7 +480,7 @@ async function loop() {
     // বস্তুভেদে নিশ্চয়তার সীমা (মূল + ফোনে শেখা বাড়তি অংশ)
     const dets = allDets.filter((d) => d.score >= Thresholds.of(d.cls));
     perf.belowThresh = allDets.filter((d) => CLASS_TO_GROUP[d.cls] && d.score < Thresholds.of(d.cls));
-    const res = engine.update(dets, now, Street.clear(), Street.scene());
+    const res = engine.update(dets, now, Street.clear(), Street.scene(), Watch.pose(), Street.doubt());
     lastResult = res;
     Lanes.show(res.names, res.way, res.clear, now);
     if (lastSpoken && res.spoke === lastSpoken.id && !lastSpoken.decision) {

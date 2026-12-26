@@ -184,7 +184,12 @@ const Ask = (() => {
     } finally { l.busy = false; }
   }
   function handle(intent, text, seg) {
-    if (intent) { myLevel = myLevel ? myLevel * 0.7 + seg.level * 0.3 : seg.level; ACTIONS[intent](); return; }
+    if (intent) { myLevel = myLevel ? myLevel * 0.7 + seg.level * 0.3 : seg.level; 
+      // মোড়ে "কোন দিকে যাবেন?"-এর উত্তর: "ডানে", "বামে যাব", "সোজা"
+      const dir = Where.choosing() && { left: 'left', go_left: 'left', right: 'right', go_right: 'right', center: 'center', guide: 'center' }[intent];
+      if (dir) Where.lookTo(dir); else ACTIONS[intent]();
+      return;
+    }
     // প্রশ্ন নয়: চুপ। শুধু মুখের কাছে জোরে বলা, প্রশ্নের মতো ছোট কথা হলে জানানো হয় যে বোঝা যায়নি
     const words = text.trim().split(/\s+/).length, now = performance.now();
     if (seg.snr >= NEAR_SNR && words >= 2 && words <= 8 && soundsAsking(text) && now - lastFailAt > FAIL_GAP_MS) {
@@ -199,7 +204,16 @@ const Ask = (() => {
   const ACTIONS = {
     ask_off: () => off(),
     sos: () => { off(true); openSos(null); },
-    location: () => { off(true); openSos(null, { calm: true }); },
+    location: () => Act.start('location', Ask.last.text),
+    message: () => Act.start('message', Ask.last.text),
+    call: () => Act.start('call', Ask.last.text),
+    where: () => Where.tell(),
+    zebra: () => afterDanger(Where.zebra),
+    turn_left: () => Where.lookTo('left'),
+    turn_right: () => Where.lookTo('right'),
+    cancel: () => { if (Act.open()) { Act.close(); answer('act_cancel'); } },
+    torch_on: () => Watch.torch(true).then((id) => answer(id)),
+    torch_off: () => Watch.torch(false).then((id) => answer(id)),
     money: () => (OUR_MODELS.includes('taka') ? Money.ask() : Sound.say('ask_fail')),
     footpath: () => answerFootpath(),
     // "আগাবো?", "কোন দিকে যাব?", "কী করব বুঝতেছি না": কী বাধা আর কোন দিকে

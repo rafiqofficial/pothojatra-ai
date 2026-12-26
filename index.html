@@ -141,6 +141,12 @@
     </div>
   </section>
 
+  <!-- মুখে "কল করো" / "লোকেশন পাঠাও" বলার পর: পুরো পর্দাই একটা লিংক (js/act.js) -->
+  <section id="act-screen" class="act" hidden role="dialog" aria-modal="true" aria-labelledby="act-title">
+    <a id="act-link" href="#"><b id="act-title"></b><span class="act-ring" aria-hidden="true"><svg viewBox="0 0 24 24"><path id="act-icon"/></svg></span><span class="act-tap">যেকোনো জায়গায় ট্যাপ করুন</span><small id="act-note"></small></a>
+    <button id="act-cancel" class="pill ghost">বাতিল</button>
+  </section>
+
   <!-- ================= সেটিংস ================= -->
   <section id="settings-screen" class="screen" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
     <header class="screen-head">
@@ -154,6 +160,8 @@
       <button id="btn-volume" class="row"><span>ভলিউম</span><span class="val"></span></button>
       <button id="btn-practice" class="row" aria-label="প্র্যাকটিস: সব কথা আর অ্যালার্ম শুনে চিনুন"><span>সব শব্দ শুনে চিনুন</span><span class="go" aria-hidden="true">›</span></button>
       <button id="btn-debug" class="row" aria-pressed="false"><span>সাহায্যকারীর জন্য: চেনা জিনিসে বাক্স</span><span class="val">বন্ধ</span></button>
+      <button id="btn-map" class="row"><span>মোড় আর গলির কথা</span><span class="val"></span></button>
+      <p class="hint">ঢাকা আর আরও কয়েকটা শহরে, ইন্টারনেট ছাড়া। ফোনের GPS সরু গলিতে ভুল করতে পারে, তাই নিশ্চিত না হলে অ্যাপ চুপ থাকে। মানচিত্র: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation (<a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener">ODbL</a>)।</p>
       <p class="hint">বিপদের বিপ আর অ্যালার্ম সবসময় পুরো জোরে বাজে। ফোনের ভলিউম উঁচু রাখুন, সাইলেন্ট সুইচ বন্ধ রাখুন।</p>
     </section>
 
@@ -178,6 +186,10 @@
         <button id="btn-contact-cancel" class="pill ghost" hidden aria-label="বদল বাতিল করুন">বদল বাতিল</button>
       </div>
       <p id="contact-status" class="status" role="status"></p>
+      <label for="preset-msg" class="field-label">"মেসেজ পাঠাও" বললে যা লেখা থাকবে</label>
+      <textarea id="preset-msg" class="field" rows="2" maxlength="200"></textarea>
+      <button id="btn-msg-via" class="row"><span>বার্তা কোথায় খুলবে</span><span class="val"></span></button>
+      <p class="hint">চলার সময় "প্রশ্ন করুন" চেপে বলুন: "লোকেশন পাঠাও", "মেসেজ পাঠাও" বা "কল করো" (নামও বলা যায়: "মাকে কল করো")। তারপর পর্দার যেকোনো জায়গায় একবার ট্যাপ। কলের আগে iPhone একবার জিজ্ঞেস করে, আর বার্তা পাঠাতে Send চাপতে হয়: ওয়েব অ্যাপ নিজে থেকে পাঠাতে পারে না।</p>
     </section>
 
     <section class="group" aria-labelledby="h-safety">
@@ -286,9 +298,13 @@
   <script src="js/app.js"></script>
   <script src="js/money.js"></script>
   <script src="js/ask.js"></script>
+  <script src="js/torch.js"></script>
   <script src="js/watch.js"></script>
   <script src="js/sos.js"></script>
+  <script src="js/act.js"></script>
   <script src="js/safety.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/where.js"></script>
   <script src="js/practice.js"></script>
   <script src="js/feedback.js"></script>
 </body>

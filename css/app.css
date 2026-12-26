@@ -216,6 +216,7 @@ p, h1, h2 { margin: 0; }
   border: 2px solid var(--line); border-radius: 18px;
 }
 .field::placeholder { color: #CDA7C1; }
+textarea.field { font: 600 19px/1.45 var(--body); resize: vertical; }
 .field:focus { border-color: var(--focus); outline: none; }
 .contact-list { list-style: none; margin: 10px 0; padding: 0; }
 .contact-list li { background: var(--night-2); border-radius: 20px; padding: 14px 16px; margin-bottom: 8px; }
@@ -232,6 +233,20 @@ p, h1, h2 { margin: 0; }
   display: grid; gap: 8px; font: 700 22px/1.35 var(--display);
 }
 .alarm-banner b { font: 700 clamp(46px, 14vw, 72px)/1.1 var(--display); }
+
+/* মুখে "কল করো" বলার পর: পুরো পর্দাই বোতাম */
+.act { position: fixed; inset: 0; z-index: 8; background: var(--night); }
+.act a {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  padding: calc(30px + var(--st)) 24px calc(110px + var(--sb)); color: var(--white); text-align: center; text-decoration: none; -webkit-tap-highlight-color: transparent;
+}
+.act a:focus-visible { outline-offset: -10px; }
+.act b { font: 700 clamp(38px, 11.5vw, 54px)/1.15 var(--display); }
+.act-ring { width: 132px; height: 132px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 18px rgba(255, 138, 76, .28), 0 0 0 42px rgba(255, 138, 76, .13); margin: 34px 0; display: grid; place-items: center; }
+.act-ring svg { width: 66px; height: 66px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.act-tap { font: 700 27px/1.3 var(--display); }
+.act small { font: 600 18px/1.45 var(--display); color: var(--muted); max-width: 21em; }
+.act .pill { position: absolute; left: 16px; right: 16px; bottom: calc(12px + var(--sb)); width: auto; }
 
 /* আপনি কি ঠিক আছেন? */
 .check {

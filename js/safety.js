@@ -34,13 +34,7 @@ const Safety = (() => {
   let stillSince = null;
   let sampleTimer = null, countTimer = null, answerAt = 0, moving = 0, shakes = 0, alarmTimer = null, torchTimer = null;
 
-  // ফোনের বাতি জ্বালা-নেভা (যে ফোনে ব্রাউজার অনুমতি দেয়)
-  function torch(on) {
-    const v = document.getElementById('video').srcObject;
-    const track = v && v.getVideoTracks()[0];
-    if (!track || !track.getCapabilities || !track.getCapabilities().torch) return;
-    track.applyConstraints({ advanced: [{ torch: on }] }).catch(() => {});
-  }
+  const torch = (on) => { Torch.set(on); }; // ফোনের বাতি জ্বালা-নেভা (যে ফোনে ব্রাউজার অনুমতি দেয়)
   let lastAck = -Infinity;
 
   // ---------- গতি-সেন্সর ----------
@@ -185,7 +179,8 @@ const Safety = (() => {
     check.hidden = true;
     clearInterval(torchTimer);
     countTimer = alarmTimer = torchTimer = null;
-    if (wasAlarm) { torch(false); Sound.loudspeaker(false); }
+    if (wasAlarm) { torch(Watch.again()); // অন্ধকারের জন্য জ্বলা থাকলে আবার জ্বালানো
+       Sound.loudspeaker(false); }
     stage = 'idle';
     stillSince = null;
     lastAck = performance.now();
@@ -252,8 +247,8 @@ const Safety = (() => {
   });
   // শুরু চাপার মুহূর্তে (iPhone-এর অনুমতির জন্য) সেন্সর চালু, তারপর চলা শুরু হলে দেখা শুরু
   document.getElementById('btn-start').addEventListener('click', () => {
+    askMotionPermission(); // নিরাপত্তা চেক বন্ধ থাকলেও: ফোন কোন দিকে ঘুরছে সেটাও এই অনুমতিতেই জানা যায়
     if (!enabled) return;
-    askMotionPermission();
     const wait = setInterval(() => { if (running) { clearInterval(wait); startWatching(); } }, 300);
     setTimeout(() => clearInterval(wait), 60000);
   });
@@ -284,7 +279,8 @@ const Safety = (() => {
     return `নিরাপত্তা: ${stage} | স্থির ${s}/${stillMs() / 1000}s (${last.by}) | ক্যামেরা ${f(last.cam, 1)} গতি ${f(last.acc, 2)} ঘোরা ${f(last.rot, 1)}`;
   }
 
-  return { acknowledge, debug, stage: () => stage };
+  // হাঁটছেন কি না: গতি-সেন্সর না থাকলে undefined (জানা নেই)
+  return { acknowledge, debug, stage: () => stage, walking: () => (motion.seen ? last.acc == null || last.acc > 0.8 : undefined) };
 })();
 
 // জরুরি টিপস ভয়েসে শোনা (সেটিংসের বোতাম)

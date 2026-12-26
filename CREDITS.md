@@ -24,6 +24,13 @@
 | A Real-World Road Dataset For Manhole and Speed Breaker Detection in Bangladesh | Md Mijanur Rahman, Sadia Afroz Munni, Fahmia Marzana Mim, Umaia Islam Athay, Md Shoeb Akter Khan, Razin Hosssain Sagor | রাস্তার মডেল | 10.17632/7zzcmv2wz7.1 |
 | Obstacles Avoidance Assistance for Visually Impaired | Yi Xian Wang | রাস্তার মডেল | 10.17632/xwhnp82rhk.1 |
 | Open Images V7 (সিঁড়ির ৪,৬১৩টি ছবি; তালিকা `tools/street-model/oi-ids.txt`) | চিহ্ন: Google LLC (CC BY 4.0); ছবি: Flickr-এর আলাদা আলাদা আলোকচিত্রী (CC BY 2.0) | রাস্তার মডেল | storage.googleapis.com/openimages/web |
+| Bangladesh Road Damage Detection Dataset | Tanvir Hasan Tanim, Md Rafiz Khan, Md. Monirul Islam Moni | মাটির বিপদ: ভাঙা রাস্তা | 10.17632/ktnx66vtmc.1 |
+| BDRS2025: Road Surface Image and Video Datasets from Bangladesh | Meharaz Hossain, Asif Ruhani Asif, Mehedi Hasan, Shaikh Shafeen, Hasibul Hasan, Mamun Hasan | মাটির বিপদ: ভাঙা রাস্তা, জেব্রা ক্রসিং, ঢাকনা দেওয়া ম্যানহোল | 10.17632/n6cvjnx3b6.1 |
+| VisText-Mosquito (খোলা ড্রেনের ছবি) | Md Faiyaz Abdullah Sayeedi Faiyaz, Md Adnanul Jisan | মাটির বিপদ: খোলা ড্রেন | 10.17632/rtsfh7jh7p.3 |
+| Urban Civic Issues Image Dataset: Potholes and Garbage (QR4Change) | Yash Maske, Shubhankar Jakate, Chandrakant Thakare, Sakshi Lokhande | মাটির বিপদ: ময়লার স্তূপ, গর্ত | 10.17632/zndzygc3p3.2 |
+| FPVCrosswalk2025 | Krešimir Romić, Hrvoje Leventić, Marija Habijan, Irena Galić | জেব্রা ক্রসিং | 10.17632/mcr2jwk5bp.1 |
+| Staircase Dataset | Ashwini Gaikwad, Vinaya Gohokar, Rupali Kute | সিঁড়ি | 10.17632/7m97gp4yz9.2 |
+| Gutter and Bollard Datasets | Muhammed Azeez, Ibrahim Adeyanju | নর্দমা, রাস্তার ছোট খুঁটি | 10.17632/3psr2g4s7r.2 |
 | SANPO (Google Research; মাপা দূরত্বসহ হাঁটার ভিডিওর ছবি, CC BY 4.0) | Sagar M. Waghmare, Kimberly Wilber, Dave Hawkey ও অন্যরা | রাস্তার মডেলের "পথ খোলা?" অংশ | arxiv.org/abs/2309.12172 |
 | COCO 2017 (ঘরের আর সাধারণ ছবি, যাতে ঘরে রাস্তার জিনিসের নাম না বলে) | চিহ্ন: COCO Consortium (CC BY 4.0); ছবি: Flickr-এর আলোকচিত্রীরা | রাস্তার মডেল | cocodataset.org |
 | BD-BANKNOTES: A Multi-Series Annotated Dataset of Bangladeshi Banknotes | S M Mahbub Uddin Ahmed Mahbub, Mehrin Ahmed Chowdhury, Tazul Islam Riyan | টাকার মডেল | 10.17632/33vjwcrpjj.1 |
@@ -31,3 +38,11 @@
 | Bangladeshi Banknote | Abu Bin Fahd | টাকার মডেলের বাড়তি পরীক্ষা | 10.17632/pw22dn2mmy.1 |
 
 ঢাকার ছবিতে দূরত্বের আন্দাজ (শুধু শেখানোর সময়, অ্যাপে নেই): Depth Anything V2 Small, Apache-2.0, github.com/DepthAnything/Depth-Anything-V2।
+
+"An Image Dataset for Illegal Dumping Detection in Urban Areas of Bangladesh" (Ruhul Amin ও অন্যরা, 10.17632/rkh7nz2rcp.2) CC BY-NC 4.0, তাই শেখানোয় ব্যবহার হয়নি, শুধু পরীক্ষায়।
+মাটির বিপদের মাথা শেখাতে টিমের দেওয়া ১৮টা ছবিও (বেশির ভাগ AI দিয়ে বানানো, কয়েকটা আসল) ব্যবহার হয়েছে; পরীক্ষার হিসাবে সেগুলো নেই।
+
+## মানচিত্র (`map/bd.bin`)
+
+© OpenStreetMap contributors, Overture Maps Foundation। লাইসেন্স ODbL 1.0 (opendatacommons.org/licenses/odbl)। Overture Maps release 2026-12-16.0 থেকে ঢাকা আর
+আরও কয়েকটা শহরের মোড়, গলি, পারাপার, সিগন্যাল ও ওভারব্রিজ; ফাইলটা একটা derived database, তাই এটাও ODbL 1.0। বানানোর কোড `tools/map/`, বিন্যাস `map/FORMAT.md`।

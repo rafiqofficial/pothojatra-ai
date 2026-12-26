@@ -6,7 +6,7 @@ vm.runInContext(fs.readFileSync("js/phrases.js","utf8")+";this.P=PHRASES;",c);
 const all=Object.entries(c.P);const isSide=([id])=>/_(left|right)_/.test(id);
 const old=all.filter(r=>!isSide(r)), side=all.filter(isSide);
 const have=new Set(fs.readdirSync("audio/ai").filter(f=>f.endsWith(".mp3")));
-const row=(n,[id,p])=>`| ${n} | ${p.parts?p.parts.join(" + "):`\`${p.file}\``} | ${p.text} | ${p.danger?"⚠️ বিপদ":""} | ${p.parts?"জোড়া":have.has(p.file)?"✅ আছে":p.instead?"রেকর্ড বাকি":"—"} |\n`;
+const row=(n,[id,p])=>`| ${n} | ${p.parts?p.parts.join(" + "):`\`${p.file}\``} | ${p.text} | ${p.danger?"⚠️ বিপদ":""} | ${p.parts?"জোড়া":have.has(p.file)?"✅ আছে":(p.instead||p.soon)?"রেকর্ড বাকি":"—"} |\n`;
 const head="| # | ফাইল নাম | বাক্য | ধরন | ক্লিপ |\n|---|---|---|---|---|\n";
 let md=`# পথযাত্রা AI — অ্যাপ যত কথা বলে
 
@@ -35,4 +35,4 @@ const lst=(s)=>JSON.stringify(names.filter(f=>s.has(f)).sort());
 // models/-এ নিজেদের শেখানো কোন মডেল সত্যিই আছে (street, general, taka); না থাকলে অ্যাপ সেই সুবিধা দেখায় না
 const ours=["street","general","taka"].filter(m=>fs.existsSync(`models/${m}/model.json`));
 fs.writeFileSync("js/clips.js",`// tools/gen-phrases.js বানায়, হাতে বদলাবেন না\nconst CLIPS = {\n  ai: ${lst(have)},\n};\nconst OUR_MODELS = ${JSON.stringify(ours)};\n`);
-console.log(`মোট ${all.length} বাক্য | ক্লিপ আছে ${all.length-missing.length-joined.length} | জোড়া ${joined.length} | রেকর্ড বাকি ${missing.filter(([,p])=>p.instead).length} | ক্লিপ নেই (ভুল!) ${missing.filter(([,p])=>!p.instead).length}`);
+console.log(`মোট ${all.length} বাক্য | ক্লিপ আছে ${all.length-missing.length-joined.length} | জোড়া ${joined.length} | রেকর্ড বাকি ${missing.filter(([,p])=>p.instead||p.soon).length} | ক্লিপ নেই (ভুল!) ${missing.filter(([,p])=>!p.instead&&!p.soon).length}`);

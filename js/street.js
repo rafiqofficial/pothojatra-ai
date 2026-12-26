@@ -115,14 +115,61 @@ function clearLanes(raw, limits, cfg = CLEAR_CFG) {
   return { ...all(cfg), ...(cfg.tight ? { tight: all(cfg.tight) } : {}) };
 }
 
+// ---------- মাটির বিপদ ----------
+// তৃতীয় উত্তর: ছবির ২২×১৬ ঘরের প্রতিটিতে খোলা গর্ত, ভাঙা রাস্তা, স্তূপ, জেব্রা ক্রসিং… কতটা মনে হচ্ছে। এগুলোর
+// নির্দিষ্ট আকার নেই, তাই বাক্সের বদলে ঘর ধরে শেখানো। পাশাপাশি লাগা ঘরগুলো মিলে একটা জিনিস: তার চারপাশের বাক্সটাই
+// ইঞ্জিনে যায়। hi: অন্তত দুটো ঘরে এতটা নিশ্চিত হলে তবেই; lo: তার গায়ে লাগা ঘর এতটা হলে একই জিনিস।
+// আলাদা রাখা ছবি আর আসল রাস্তার ভিডিওতে মেপে বসানো (tools/street-model/RESULTS.md)
+const GROUND_CFG = {
+  hole: { hi: 0.5, lo: 0.35 }, broken: { hi: 0.7, lo: 0.45 }, heap: { hi: 0.7, lo: 0.45 }, zebra: { hi: 0.9, lo: 0.4 },
+  pole: { hi: 0.6, lo: 0.4 }, stairs: { hi: 0.75, lo: 0.4 }, // সিঁড়ি: ডোরাকাটা পাটিকেও ০.৬-তে সিঁড়ি বলেছিল
+};
+function groundBoxes(raw, classes, cfg = GROUND_CFG, gh = 22, gw = 16) {
+  const n = classes.length, out = [];
+  classes.forEach((cls, k) => {
+    const c = cfg[cls]; if (!c) return;
+    const at = (y, x) => raw[(y * gw + x) * n + k], seen = new Uint8Array(gh * gw);
+    for (let i = 0; i < gh * gw; i++) {
+      if (seen[i] || at((i / gw) | 0, i % gw) < c.lo) continue;
+      const todo = [i], top = [0, 0]; seen[i] = 1; let x1 = gw, y1 = gh, x2 = 0, y2 = 0, cells = 0;
+      while (todo.length) {
+        const j = todo.pop(), y = (j / gw) | 0, x = j % gw, p = at(y, x);
+        cells++; x1 = Math.min(x1, x); x2 = Math.max(x2, x + 1); y1 = Math.min(y1, y); y2 = Math.max(y2, y + 1);
+        if (p > top[0]) { top[1] = top[0]; top[0] = p; } else if (p > top[1]) top[1] = p;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const Y = y + dy, X = x + dx, q = Y * gw + X;
+          if (Y >= 0 && Y < gh && X >= 0 && X < gw && !seen[q] && at(Y, X) >= c.lo) { seen[q] = 1; todo.push(q); }
+        }
+      }
+      if (top[1] >= c.hi) out.push({ cls, score: top[1], cells, box: { x1: x1 / gw, y1: y1 / gh, x2: x2 / gw, y2: y2 / gh } });
+    }
+  });
+  return out;
+}
+
+// সামনের মাটিতে (মাঝের ভাগ, কাছের দিক) গর্ত, সিঁড়ি আর ভাঙা রাস্তার সন্দেহ, ০–১। নাম বলার মতো নিশ্চিত না হলেও এটা
+// থাকলে "হাঁটুন" বলা হয় না (js/engine.js: doubtHole, doubtStairs, doubtRough)
+function groundDoubt(raw, classes, gh = 22, gw = 16) {
+  const n = classes.length, second = (k) => {
+    let a = 0, b = 0;
+    if (k >= 0) for (let y = 9; y < gh; y++) for (let x = 5; x < 11; x++) {
+      const p = raw[(y * gw + x) * n + k];
+      if (p > a) { b = a; a = p; } else if (p > b) b = p;
+    }
+    return b;
+  };
+  return { hole: second(classes.indexOf('hole')), rough: second(classes.indexOf('broken')), stairs: second(classes.indexOf('stairs')) };
+}
+
 // skip: যে শ্রেণিগুলো মডেল আলাদা রাখা ছবিতে ভালো চেনেনি, সেগুলো অ্যাপে নেওয়া হয় না
 function makeDetector(url, pixels, skip = []) {
-  let net = null, classes, more = null, limits = null, lanes = null, room = null, hasScene = false;
+  let net = null, classes, more = null, limits = null, lanes = null, room = null, hasScene = false, ground = null, zebra = null, doubt = null;
   async function load() {
     const m = await tf.loadGraphModel(url);
     classes = m.metadata.classes;
     more = m.metadata.more || null; // পরে শেখানো আলাদা মাথার শ্রেণি, থাকলে
     limits = m.metadata.clear || null;
+    ground = m.metadata.ground || null; // মাটির বিপদের শ্রেণি (groundBoxes)
     hasScene = !!m.metadata.scene;  // ঘরের ভেতর নাকি বাইরে (০–১)
     net = m;
     const [H, W] = inputShape(3, 4, pixels);
@@ -143,7 +190,7 @@ function makeDetector(url, pixels, skip = []) {
       const upright = limits && H === 352 && W === 256; // আড়াআড়ি ফোনে দূরত্বের মাপ চলে না
       // দ্বিগুণ মাপে এনে ২×২ গড়: সরাসরি ছোট করলে খুঁটির মতো সরু জিনিস হারায়
       const x = tf.image.resizeBilinear(px, [2 * H, 2 * W]).expandDims().avgPool(2, 2, 'valid');
-      const r = net.execute(x, ['boxes', ...(more ? ['more'] : []), ...(upright ? ['clear'] : []), ...(hasScene ? ['scene'] : [])]);
+      const r = net.execute(x, ['boxes', ...(more ? ['more'] : []), ...(upright ? ['clear'] : []), ...(upright && ground ? ['ground'] : []), ...(hasScene ? ['scene'] : [])]);
       // সব উত্তর একসাথে জোড়া দিয়ে একবারে পড়া: আলাদা আলাদা পড়লে ফোনে কয়েক গুণ অপেক্ষা
       return tf.concat((Array.isArray(r) ? r : [r]).map((t) => t.flatten()));
     });
@@ -153,15 +200,23 @@ function makeDetector(url, pixels, skip = []) {
     const cells = H * W / 64 + H * W / 256 + H * W / 1024;
     const n = cells * (5 + classes.length), n2 = n + (more ? cells * (5 + more.length) : 0);
     room = hasScene ? raw[raw.length - 1] : null;
-    lanes = raw.length > n2 + (hasScene ? 1 : 0) ? clearLanes(raw.subarray(n2), limits) : null;
+    const upright = raw.length > n2 + (hasScene ? 1 : 0), n3 = n2 + (limits ? 16 * limits.length : 0);
+    lanes = upright ? clearLanes(raw.subarray(n2), limits) : null;
     const first = decodeBoxes(raw, H, W, classes, minScore).filter((d) => !skip.includes(d.cls));
     const dets = more ? first.concat(decodeBoxes(raw.subarray(n, n2), H, W, more, minScore).filter((d) => !skip.includes(d.cls))) : first;
+    zebra = null;
+    doubt = upright && ground ? groundDoubt(raw.subarray(n3), ground) : null;
+    if (upright && ground) for (const g of groundBoxes(raw.subarray(n3), ground)) {
+      if (g.cls === 'zebra') { if (!zebra || g.cells > zebra.cells) zebra = g; continue; }  // বাধা নয়, খবর
+      const same = dets.find((d) => d.cls === g.cls && (boxIoU(d.box, g.box) > 0.2 || inside(d.box, g.box) > 0.5 || inside(g.box, d.box) > 0.5));
+      if (!same) dets.push(g); else if (g.score > same.score) same.score = g.score;         // দুভাবেই দেখা গেলে বেশি নিশ্চিত
+    }
     if (y0) for (const d of dets) { d.box.y1 = y0 + d.box.y1 * part; d.box.y2 = y0 + d.box.y2 * part; }
     return dets;
   }
   // এই মডেল জিনিসটা আদৌ চেনে কি না: না চিনলে "দেখতে পাচ্ছি না" নয়, "জানি না" বলতে হয়
-  const knows = (cls) => !!net && classes.concat(more || []).includes(cls) && !skip.includes(cls);
-  return { load, detect, knows, ready: () => !!net, clear: () => lanes, scene: () => room };
+  const knows = (cls) => !!net && classes.concat(more || [], ground || []).includes(cls) && !skip.includes(cls);
+  return { load, detect, knows, ready: () => !!net, clear: () => lanes, scene: () => room, zebra: () => zebra, doubt: () => doubt };
 }
 // আলাদা রাখা ছবিতে মাপা ফল: tools/street-model/RESULTS.md
 const Street = makeDetector('models/street/model.json', 384 * 224, ['stall', 'obstacle', 'barrier', 'bump']);
@@ -169,4 +224,4 @@ const Street = makeDetector('models/street/model.json', 384 * 224, ['stall', 'ob
 const General = makeDetector('models/general/model.json', 384 * 224, []);
 const Notes = makeDetector('models/taka/model.json', 416 * 416);
 
-if (typeof module !== 'undefined') module.exports = { clearLanes, decodeBoxes, mergeDets, inputShape };
+if (typeof module !== 'undefined') module.exports = { clearLanes, groundBoxes, groundDoubt, decodeBoxes, mergeDets, inputShape };

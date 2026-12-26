@@ -33,6 +33,9 @@ const GROUPS = {
   bench:      { bn: 'বেঞ্চ',         vehicle: false, join: true, foot: true },
   plant:      { bn: 'টবের গাছ',     vehicle: false, join: true, foot: true },
   barrier:    { bn: 'বেড়া বা রেলিং', vehicle: false, join: true, foot: true },
+  // মাটির বিপদের মাথা (js/street.js groundBoxes)
+  broken:     { bn: 'ভাঙা রাস্তা',     vehicle: false, join: true, ground: true },
+  heap:       { bn: 'ময়লা বা মালের স্তূপ', vehicle: false, join: true, foot: true },
 };
 
 // মডেলের ক্লাসের নাম → দল। তালিকায় না থাকলে উপেক্ষা করা হয়।
@@ -53,6 +56,7 @@ const CLASS_TO_GROUP = {
   'fire hydrant': 'obstacle', 'parking meter': 'obstacle',
   // ঢাকার রাস্তার মডেল
   rickshaw: 'rickshaw', cng: 'cng', van: 'van', pole: 'pole', pillar: 'pole', stairs: 'stairs', hole: 'hole',
+  broken: 'broken', heap: 'heap',
   stall: 'stall', barrier: 'barrier', obstacle: 'obstacle', bump: 'obstacle',
   // সাধারণ মডেলে আমাদের যোগ করা জিনিস
   dustbin: 'dustbin', bucket: 'bucket', box: 'box', cone: 'cone', sign: 'sign', tree: 'tree',
@@ -162,7 +166,7 @@ for (const [cls, bn] of Object.entries(COCO_BN)) {
   PHRASES[whatId(cls)] = { file: whatId(cls) + '.mp3', text: `মনে হচ্ছে ${bn}`, danger: false };
 }
 // আমাদের যোগ করা জিনিস: আলাদা "মনে হচ্ছে…" ক্লিপ নেই, শুধু নামটা
-for (const cls of ['dustbin', 'bucket', 'box', 'cone', 'sign', 'tree']) {
+for (const cls of ['dustbin', 'bucket', 'box', 'cone', 'sign', 'tree', 'broken', 'heap']) {
   COCO_BN[cls] = GROUPS[cls].bn;
   JOIN(whatId(cls), GROUPS[cls].bn, ['name_' + cls]);
 }
@@ -264,3 +268,60 @@ Object.assign(PHRASES, {
 });
 LATER('ask_unknown', 'এটা আমি জানি না', ['ask_fail']);
 LATER('cross_help', 'গাড়ির শব্দ শুনুন, কাউকে সাথে নিয়ে রাস্তা পার হোন', ['stop_now', 'none_center']);
+// থামার পর আবার চলা (js/engine.js "থামা")। "নিরাপদ" নয়: প্রতিবার ছড়ি দিয়ে দেখতে বলা হয়।
+LATER('scan_ask', 'ফোনটা ধীরে ডানে, তারপর বামে ঘোরান', ['cut_scan']);
+LATER('scan_open', 'এদিকে খোলা দেখছি। ছড়ি দিয়ে দেখে এবার হাঁটুন', ['cut_walk']);
+LATER('scan_none', 'এখনো খোলা পথ পাইনি। আবার ধীরে ঘোরান', ['search_on', 'cut_scan']);
+LATER('scan_left', 'বাম দিকটা খোলা দেখেছি, ধীরে বামে ঘুরুন', ['left_now']);
+LATER('scan_right', 'ডান দিকটা খোলা দেখেছি, ধীরে ডানে ঘুরুন', ['right_now']);
+LATER('walk_now', 'সামনের বাধা সরে গেছে। ছড়ি দিয়ে দেখে এবার হাঁটুন', ['obstacle_gone', 'cut_walk']);
+LATER('walk_foot', 'গর্তটা আর দেখছি না। ছড়ি দিয়ে মাটি দেখে ধীরে এগোন', ['cut_slow']);
+LATER('walk_car', 'গাড়িটা আর সামনে নেই। শব্দ শুনে, ছড়ি দিয়ে দেখে এগোন', ['go_on']);
+LATER('go_rough', 'রাস্তাটা ভাঙা। ছড়ি দিয়ে মাটি দেখে ধীরে এগোন', ['cut_slow']);
+LATER('go_slow', 'বাধা একটু দূরে। ছড়ি দিয়ে দেখে ধীরে এগোন', ['obstacle_mid', 'cut_slow']);
+// আগের রেকর্ডিং থেকে কেটে জোড়া দেওয়া (tools/ai-voice/cut_short.sh), উপরের বাক্যগুলো রেকর্ড হওয়া পর্যন্ত
+Object.assign(PHRASES, {
+  cut_scan: { file: 'cut_scan.mp3', text: 'ফোনটা একটু ডানে, একটু বামে ধরুন', danger: false },
+  cut_walk: { file: 'cut_walk.mp3', text: 'ছড়ি দিয়ে দেখে সোজা হাঁটুন', danger: false },
+  cut_dark: { file: 'cut_dark.mp3', text: 'আলো খুব কম', danger: false },
+  cut_tap: { file: 'cut_tap.mp3', text: 'পর্দায় ট্যাপ করুন', danger: false },
+  cut_slow: { file: 'cut_slow.mp3', text: 'ছড়ি দিয়ে দেখে ধীরে এগোন', danger: false },
+});
+// ফোনের বাতি (js/torch.js)
+LATER('torch_on', 'অন্ধকার, তাই ফোনের বাতি জ্বালিয়ে দিলাম', ['cut_dark']);
+LATER('torch_off', 'ফোনের বাতি নিভিয়ে দিলাম', ['okay']);
+LATER('torch_no', 'এই ফোনে আমি বাতি জ্বালাতে পারছি না', ['ask_fail']);
+// মুখে বলে কাজ (js/act.js)। "পাঠিয়ে দিয়েছি" কখনো নয়: Send আর Call ব্যবহারকারী চাপেন।
+LATER('tap_call', 'কল করতে পর্দার যেকোনো জায়গায় ট্যাপ করুন', ['okay', 'cut_tap']);
+LATER('tap_loc', 'লোকেশন তৈরি। পর্দার যেকোনো জায়গায় ট্যাপ করুন, তারপর সেন্ড চাপুন', ['loc_ready', 'cut_tap']);
+LATER('tap_msg', 'মেসেজ তৈরি। পর্দার যেকোনো জায়গায় ট্যাপ করুন, তারপর সেন্ড চাপুন', ['okay', 'cut_tap']);
+LATER('act_cancel', 'বাদ দিলাম', ['ask_off']);
+LATER('loc_wait', 'লোকেশন খুঁজছি, একটু দাঁড়ান', ['loading']);
+LATER('loc_fail', 'লোকেশন পেলাম না, খোলা জায়গায় আবার বলুন', ['not_seen']);
+// কোন দিকে যাবেন, মোড় আর গলি (js/where.js)
+LATER('look_left', 'ফোনটা ধীরে বামে ঘোরান, আমি দেখে বলছি', ['cut_look_left']);
+LATER('look_right', 'ফোনটা ধীরে ডানে ঘোরান, আমি দেখে বলছি', ['cut_look_right']);
+Object.assign(PHRASES, {
+  cut_look_left: { file: 'cut_look_left.mp3', text: 'ফোনটা একটু বামে ধরুন', danger: false },
+  cut_look_right: { file: 'cut_look_right.mp3', text: 'ফোনটা একটু ডানে ধরুন', danger: false },
+});
+// এগুলোর Enzo ক্লিপ এখনো নেই। তাই ক্লিপ না আসা পর্যন্ত মোড়ের কথা নিজে থেকে বন্ধ থাকে (js/where.js), শুধু সেটিংসে
+// চালু করলে বা "আমি কোথায়?" জিজ্ঞেস করলে ফোনের নিজের কণ্ঠে শোনা যায়।
+const SOON = (id, text) => { PHRASES[id] = { file: id + '.mp3', text, danger: false, soon: true }; };
+SOON('junction_3', 'সামনে তিন রাস্তার মোড়');
+SOON('junction_4', 'সামনে চার রাস্তার মোড়');
+SOON('junction_many', 'সামনে বড় মোড়, অনেক রাস্তা');
+SOON('way_both', 'বামে আর ডানে, দুই দিকেই রাস্তা');
+SOON('way_left_lane', 'বামে গলি আছে');
+SOON('way_right_lane', 'ডানে গলি আছে');
+SOON('way_left_road', 'বামে রাস্তা আছে');
+SOON('way_right_road', 'ডানে রাস্তা আছে');
+SOON('bridge_left', 'বামে ফুটওভার ব্রিজ আছে');
+SOON('bridge_right', 'ডানে ফুটওভার ব্রিজ আছে');
+SOON('bridge_near', 'কাছেই ফুটওভার ব্রিজ আছে');
+SOON('signal_near', 'এখানে ট্রাফিক সিগন্যাল আছে');
+SOON('zebra_near', 'কাছেই রাস্তা পারাপারের জায়গা আছে');
+SOON('zebra_ahead', 'সামনে জেব্রা ক্রসিং দেখছি');
+SOON('zebra_none', 'জেব্রা ক্রসিং দেখতে পাচ্ছি না');
+SOON('which_way', 'কোন দিকে যাবেন? পর্দার বামে, মাঝে বা ডানে ট্যাপ করুন');
+SOON('where_none', 'এই জায়গার মোড় বা গলি আমি চিনতে পারছি না');

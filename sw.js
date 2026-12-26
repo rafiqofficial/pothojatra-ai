@@ -1,9 +1,9 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
-importScripts('js/clips.js?v=16');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
-const APP = 'pothojatra-v16';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+importScripts('js/clips.js?v=17');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
+const APP = 'pothojatra-v17';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
 const HEAVY = 'pothojatra-heavy-v1';              // লাইব্রেরি: অ্যাপ আপডেটে আবার নামে না
-const OURS = 'pothojatra-ours-v4';                // নিজেদের শেখানো মডেল (~৬ MB): নতুন করে শেখালে সংখ্যা বাড়ান
-const SPEECH = 'pothojatra-speech-v4';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
+const OURS = 'pothojatra-ours-v5';                // নিজেদের শেখানো মডেল (~৬ MB): নতুন করে শেখালে সংখ্যা বাড়ান
+const SPEECH = 'pothojatra-speech-v5';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
 const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শোনার প্যাক, js/ask.js নামায়
 const KEEP = [APP, HEAVY, OURS, SPEECH, VOICEPACK];
 const APP_FILES = [
@@ -12,10 +12,10 @@ const APP_FILES = [
   'fonts/galada-bengali.woff2', 'fonts/galada-latin.woff2',
   'fonts/noto-sans-bengali-bengali.woff2', 'fonts/noto-sans-bengali-latin.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'street', 'money', 'intents', 'listen', 'audio', 'lanes', 'app', 'ask', 'watch', 'sos', 'safety',
+  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'street', 'money', 'intents', 'listen', 'audio', 'lanes', 'app', 'ask', 'torch', 'watch', 'sos', 'act', 'safety', 'map', 'where',
     'practice', 'feedback', 'asr-core', 'voice-worker', 'mic-worklet'].map((f) => `js/${f}.js`),
 ];
-const HEAVY_FILES = ['vendor/tf.min.js'];
+const HEAVY_FILES = ['vendor/tf.min.js', 'map/bd.bin']; // ম্যাপ নতুন করে বানালে HEAVY-র সংখ্যা বাড়ান
 const OURS_FILES = OUR_MODELS.flatMap((m) => [`models/${m}/model.json`, `models/${m}/weights-1.bin`]);
 
 // ব্রাউজারের নিজের জমা (HTTP cache) এড়িয়ে সার্ভার থেকে, যাতে নতুন-পুরনো ফাইল মিশে না যায়
@@ -59,7 +59,7 @@ self.addEventListener('activate', (e) => {
 
 // ছোট অ্যাপ ফাইল (html/js/css): আগে নেটওয়ার্ক, না পেলে জমা, যাতে আপডেট সাথে সাথে দেখা যায়।
 // বড় ফাইল (মডেল, লাইব্রেরি, অডিও): আগে জমা, না থাকলে নেটওয়ার্ক। শুধু সফল উত্তর জমা হয়।
-const cacheFor = (path) => (/\/audio\/ai\//.test(path) ? SPEECH : /\/vendor\//.test(path) ? HEAVY
+const cacheFor = (path) => (/\/audio\/ai\//.test(path) ? SPEECH : /\/(vendor|map)\//.test(path) ? HEAVY
   : /\/models\/(street|general|taka)\//.test(path) ? OURS : APP);
 function save(req, res) {
   if (res.ok && res.status === 200) {
