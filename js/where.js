@@ -22,10 +22,8 @@ const mustChoose = (ev) => ev.type === 'junction' && (ev.kind >= 4 || ev.through
 
 const Where = (() => {
   const FILE = 'map/bd.bin', CHOOSE_MS = 15000, ASK_GAP_MS = 60000, KEEP_MS = 5000, LOOK_MS = 14000, TURNED = 50;
-  const WORDS = ['junction_3', 'junction_4', 'junction_many', 'way_both', 'way_left_lane', 'way_right_lane', 'way_left_road', 'way_right_road', 'bridge_left', 'bridge_right', 'bridge_near', 'signal_near', 'zebra_near', 'which_way', 'where_none', 'zebra_ahead', 'zebra_none'];
-  const recorded = () => WORDS.every((id) => CLIPS.ai.includes(id + '.mp3')); // একটাই কণ্ঠ: ক্লিপ না আসা পর্যন্ত নিজে থেকে বন্ধ থাকে
   let pack = null, head = null, loading = null, tiles = new Map(), guide = null, watchId = null, pos = null, held = null, zebraFor = 0, zebraAt = -Infinity, choosing = 0, askedAt = -Infinity, look = null, last = null;
-  const on = () => { const v = localStorage.getItem('mapTalk'); return v ? v === 'on' : recorded(); };
+  const on = () => localStorage.getItem('mapTalk') !== 'off';   // সেটিংসে বন্ধ না করলে চালু
 
   function load() {
     return (loading = loading || fetch(FILE).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => {

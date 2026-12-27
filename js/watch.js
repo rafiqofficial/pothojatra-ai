@@ -10,7 +10,7 @@ const Watch = (() => {
   const cv = document.createElement('canvas');
   cv.width = 32; cv.height = 24;
   const cx = cv.getContext('2d', { willReadFrequently: true });
-  let beta = null, yaw = null, poseAt = 0, badSince = 0, badId = null, auto = Torch.createAuto(), handled = null;
+  let beta = null, yaw = null, poseAt = 0, badSince = 0, badId = null, auto = Torch.createAuto(), handled = null, lampNews = false;
   let north = null;                           // yaw-এর সাথে এটা যোগ করলে আসল দিক (উত্তর = ০)
   const saidAt = {};
 
@@ -61,12 +61,13 @@ const Watch = (() => {
     const act = auto.step(l.mean, now);
     if (!act) return;
     const ok = await Torch.set(act === 'on');
-    if (ok && act === 'on' && now - (saidAt.torch_on ?? -Infinity) > REPEAT_MS) { saidAt.torch_on = now; badId = null; if (!Sound.isBusy() && !asking) tell('torch_on', now); }
+    lampNews = ok && act === 'on' && now - (saidAt.torch_on ?? -Infinity) > REPEAT_MS;
   }
   // মুখে বলা: "বাতি জ্বালাও" / "বাতি বন্ধ করো" → কী বলতে হবে
   async function torch(on) {
     const ok = await Torch.set(on);
     auto.force(ok && on, performance.now());
+    lampNews = false;
     return ok ? (on ? 'torch_on' : 'torch_off') : 'torch_no';
   }
 
@@ -77,12 +78,14 @@ const Watch = (() => {
     const id = judge(l, fresh() ? beta : null);
     handled = id;
     if (asking) { badId = null; return; }
+    // বাতি জ্বলার সময় অন্য কথা চললে খবরটা হারায় না, কথা শেষ হলে বলে
+    if (lampNews && !Sound.isBusy()) { lampNews = false; saidAt.torch_on = now; badId = null; tell('torch_on', now); return; }
     if (id !== badId) { badId = id; badSince = now; return; }
     if (!id || now - badSince < HOLD_MS || Sound.isBusy() || now - (saidAt[id] ?? -Infinity) < REPEAT_MS) return;
     saidAt[id] = now;
     tell(id, now);
   }, 1000);
-  $('btn-start').addEventListener('click', () => { for (const k in saidAt) delete saidAt[k]; auto = Torch.createAuto(); });
+  $('btn-start').addEventListener('click', () => { for (const k in saidAt) delete saidAt[k]; auto = Torch.createAuto(); lampNews = false; });
   // অন্য অ্যাপ থেকে ফিরলে ফোন বাতি নিভিয়ে দেয়: দরকার থাকলে আবার জ্বালানো
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running && auto.on) setTimeout(() => Torch.set(true), 800); });
 

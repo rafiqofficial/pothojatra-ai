@@ -439,8 +439,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
   const walkId = (id) => (st.rough >= cfg.surelyRough ? 'go_rough' : st.rough >= cfg.doubtRough ? 'cut_slow' : id);
   const footRisk = (now) => holeDoubt(now) || now - st.footAt < st.footFor && !(st.footHead != null && heading() != null && Math.abs(turnTo(st.footHead, heading())) >= cfg.footTurn);
   function startHalt(now, group) {
-    const h = st.halt || (st.halt = { at: now, foot: false, car: false, asks: 0, askAt: null });
-    h.foot = h.foot || group === 'hole' || group === 'stairs';
+    const h = st.halt || (st.halt = { at: now, foot: null, car: false, asks: 0, askAt: null });
+    h.foot = group === 'hole' ? 'walk_foot' : group === 'stairs' ? 'cut_slow' : h.foot; // "গর্তটা আর দেখছি না" শুধু গর্তের পরে
     h.car = !!(GROUPS[group] && GROUPS[group].vehicle);
     st.guiding = true;
   }
@@ -607,7 +607,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       const open = cr >= 2 ? 0 : now - Math.max(C.freeSince, st.startAt, H.at);
       const need = Math.max(H.car ? cfg.walkCarMs : cfg.walkMs, cfg.walkMs * (st.cramped ? cfg.walkGrow : 1) * cfg.walkGrow ** Math.min(3, st.walks.filter((t) => now - t < 30000).length));
       if (open >= need && !footRisk(now) && !(v && isComing(v))) {
-        const id = H.car ? 'walk_car' : walkId(H.foot ? 'walk_foot' : H.asks ? 'scan_open' : 'walk_now');
+        const id = H.car ? 'walk_car' : walkId(H.foot || (H.asks ? 'scan_open' : 'walk_now'));
         spoke = speak([id], now, 0); decision = 'আবার চলা: ' + spoke; endHalt(now);
       } else if (cr === 2 && !way && !footRisk(now) && !GROUPS[C.group]?.vehicle && C.group !== 'person' && now - st.midSince >= cfg.slowMs && now - H.at >= cfg.minGapMs) {
         spoke = speak(['go_slow'], now, 0); decision = 'আবার চলা: ' + spoke; endHalt(now); mark('center');

@@ -557,3 +557,9 @@ test('মাটির সন্দেহ শুধু মাঝের ভাগ�
   set(0, 15, 7, 0.9); set(0, 3, 7, 0.9); set(0, 15, 1, 0.9); set(1, 18, 6, 0.6); set(1, 18, 7, 0.7);
   const d = ctx.X.groundDoubt(raw, cl); assert.equal(d.hole, 0); assert.ok(Math.abs(d.rough - 0.6) < 1e-6);
 });
+test('"গর্তটা আর দেখছি না" শুধু গর্তের পরে; সিঁড়ির পরে শুধু ধীরে এগোতে বলে', () => {
+  const free = { left: 'none', center: 'none', right: 'none' }, D = (cls) => ({ cls, score: 0.9, box: { x1: 0.1, y1: 0.6, x2: 0.9, y2: 0.98 } });
+  const after = (cls) => walk((t) => ({ dets: t < 6000 ? [D(cls)] : [], clear: t < 6000 ? WALL : free }), 22000).all;
+  assert.ok(after('hole').includes('walk_foot'), String(after('hole')));
+  const s = after('stairs'); assert.ok(s.includes('cut_slow') && !s.includes('walk_foot'), String(s));
+});
