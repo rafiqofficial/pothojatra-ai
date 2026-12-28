@@ -8,5 +8,11 @@ class ClearHead(nn.Module):
         x=s.m(torch.cat([F.avg_pool2d(s.a(p2),2),s.b(p1),F.interpolate(s.c(p0),scale_factor=2,mode='nearest')],1))
         for r in s.r: x=x+r(x)
         return s.t(s.h(s.q(x)))[:,:,0].transpose(1,2)   # B×16×n
+class Clear2(ClearHead):      # সংস্করণ ১০: সাথে ২২×১৬ ছকে কোথায় হাঁটার খোলা মাটি দেখা যাচ্ছে (দেয়ালের সামনে "এগোন" না বলতে)
+    def __init__(s,n=8): super().__init__(n); s.f=nn.Conv2d(96,1,1); nn.init.constant_(s.f.bias,-1.)
+    def forward(s,p2,p1,p0):
+        x=s.m(torch.cat([F.avg_pool2d(s.a(p2),2),s.b(p1),F.interpolate(s.c(p0),scale_factor=2,mode='nearest')],1))
+        for r in s.r: x=x+r(x)
+        return s.t(s.h(s.q(x)))[:,:,0].transpose(1,2),s.f(x)[:,0]
 def load_street(p='/root/train/runs/mix7.pt'):
     import json; Z=json.load(open('/root/train/items.json')); m=build(len(Z['cl'])); m.load_state_dict(torch.load(p,map_location='cpu')['ema']); m.eval(); return m

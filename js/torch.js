@@ -21,26 +21,34 @@ const Torch = (() => {
   }
 
   // ---------- অন্ধকারে নিজে থেকে ----------
-  // বাতি জ্বলার পর ছবি উজ্জ্বল হয়, তাই "আলো ফিরেছে" বুঝতে অনেক উঁচু সীমা, আর নিভিয়ে দেখার ফাঁক প্রতিবার দ্বিগুণ (দপদপ করে না)
-  const CFG = { dark: 34, darkMs: 1500, bright: 120, brightMs: 8000, retryMs: 30000, maxRetryMs: 240000 };
+  // বাতি জ্বললে ছবি নিজেই উজ্জ্বল হয়, তাই গড় আলো দেখে "আলো ফিরেছে" বোঝা যায় না। বাতি শুধু সামনের কাছের জায়গা
+  // আলো করে, দূর আর উপর কালো থাকে; সত্যিকারের আলোয় ছবির কম-আলোর অংশও (low: নিচের ৩০%) দেখা যায়। তাই দুটোই দেখা হয়।
+  // সংস্করণ ৯-এ সীমা ছিল গড় ১২০; আলো-জ্বলা রাতের রাস্তায় গড় হয় ৭৭–১১৮, তাই বাতি কখনো নিভত না।
+  // নেভানোর আগে আলো একটানা brightMs থাকতে হবে (মালিকের চাওয়া ৪০–৬০ সেকেন্ড), আর নেভানোর পর আবার অন্ধকার হলে
+  // (ঘরে বাতির আলো দেয়ালে ফিরে আসে) পরেরবার অনেক দেরিতে, যাতে জ্বলা-নেভা না করে।
+  const CFG = { dark: 34, darkMs: 1500, bright: 62, low: 34, brightMs: 45000, dipMs: 3000, againMs: 12000, maxWaitMs: 600000 };
   function createAuto(cfg = CFG) {
-    let on = false, since = null, offAt = -Infinity, wait = cfg.retryMs, onAt = 0;
+    let on = false, since = null, last = 0, offAt = -Infinity, wait = cfg.brightMs;
     return {
       get on() { return on; },
-      // mean: ছবির গড় আলো (০–২৫৫) → 'on' | 'off' | null
-      step(mean, now) {
-        const want = on ? mean > cfg.bright : mean < cfg.dark;
-        if (!want) { since = null; return null; }
-        since ??= now;
-        // একটু আগেই নিভিয়ে দেখা হয়েছে আর আবার অন্ধকার: সাথে সাথে জ্বালাও, পরেরবার আরও দেরিতে নিভিয়ে দেখো
-        const again = !on && now - offAt < 5000;
-        if (now - since < (on ? cfg.brightMs : again ? 0 : cfg.darkMs)) return null;
-        if (on && now - onAt < wait) return null;
-        since = null; on = !on;
-        if (on) { onAt = now; wait = again ? Math.min(cfg.maxRetryMs, wait * 2) : cfg.retryMs; } else offAt = now;
-        return on ? 'on' : 'off';
+      // l: { mean: ছবির গড় আলো, low: নিচের ৩০% কত উজ্জ্বল } (০–২৫৫) → 'on' | 'off' | null
+      step(l, now) {
+        if (!on) {
+          if (l.mean >= cfg.dark) { since = null; return null; }
+          since ??= now;
+          if (now - since < cfg.darkMs) return null;
+          wait = now - offAt < cfg.againMs ? Math.min(cfg.maxWaitMs, wait * 3) : cfg.brightMs;
+          on = true; since = null;
+          return 'on';
+        }
+        // এক-দুই পলকের ছায়ায় গোনা নতুন করে শুরু হয় না, dipMs-এর বেশি অন্ধকার হলে হয়
+        if (l.mean > cfg.bright && l.low > cfg.low) { since ??= now; last = now; } else if (since !== null && now - last > cfg.dipMs) since = null;
+        if (since === null || now - since < wait) return null;
+        on = false; since = null; offAt = now;
+        return 'off';
       },
-      force(v, now) { on = v; since = null; if (v) { onAt = now; wait = cfg.maxRetryMs; } else offAt = -Infinity; },
+      // মুখে বলে জ্বালালে বা নেভালে
+      force(v, now) { on = v; since = null; wait = cfg.brightMs; offAt = v ? offAt : -Infinity; },
     };
   }
   return { set, can, createAuto, CFG, get lit() { return lit; } };

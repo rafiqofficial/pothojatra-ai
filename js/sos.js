@@ -9,6 +9,7 @@ const CONTACTS_KEY = 'sosContacts';
 const MAX_CONTACTS = 3;
 const LOC_WAIT_MS = 5000;       // SOS-এ লোকেশনের জন্য সর্বোচ্চ অপেক্ষা
 const LOC_MAX_AGE_MS = 120000;  // এর চেয়ে নতুন পুরনো লোকেশন থাকলে সাথে সাথে ব্যবহার
+const LOC_OLD_MS = 20 * 60000;  // নতুন না পেলে এত পুরনো পর্যন্ত চলে, বার্তায় কত মিনিট আগের সেটা লেখা থাকে
 
 // পরীক্ষার সময় বদলানো যায় এমন একটি জায়গা (আসল ব্যবহারে লিংক খোলে)
 const SOS = { openUrl: (url) => { window.location.href = url; } };
@@ -123,18 +124,26 @@ $('btn-contact-cancel').addEventListener('click', cancelEdit);
 renderContacts();
 
 // ---------- লোকেশন (শুধু আসল GPS) ----------
-let lastFix = null; // { lat, lng, at }
+let lastFix = null; // { lat, lng, acc, at }
+let locDenied = null;  // true: ফোন লোকেশনের অনুমতি দেয়নি, false: দিয়েছে, null: এখনো জানা নেই (js/where.js সেটিংসে দেখায়)
+function noteFix(p) { lastFix = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() }; locDenied = false; return lastFix; }
 function getLocation(waitMs) {
   return new Promise((resolve) => {
     if (lastFix && Date.now() - lastFix.at < LOC_MAX_AGE_MS) return resolve({ ok: true, fix: lastFix });
     if (!('geolocation' in navigator)) return resolve({ ok: false, why: 'এই ফোনে লোকেশন সুবিধা নেই' });
     let done = false;
     const finish = (r) => { if (!done) { done = true; resolve(r); } };
-    setTimeout(() => finish({ ok: false, why: 'সময় শেষ' }), waitMs);
+    // নতুন লোকেশন না পেলে একটু আগেরটাই, কিছু না পাঠানোর চেয়ে ভালো
+    const fail = (why, denied = false) => finish(!denied && lastFix && Date.now() - lastFix.at < LOC_OLD_MS ? { ok: true, fix: lastFix } : { ok: false, why, denied });
+    setTimeout(() => fail('সময় শেষ'), waitMs);
     navigator.geolocation.getCurrentPosition(
-      (p) => { lastFix = { lat: p.coords.latitude, lng: p.coords.longitude, at: Date.now() }; finish({ ok: true, fix: lastFix }); },
-      (e) => finish({ ok: false, why: { 1: 'অনুমতি দেওয়া হয়নি', 2: 'GPS সংকেত নেই', 3: 'সময় শেষ' }[e.code] || '' }),
-      { enableHighAccuracy: true, timeout: waitMs, maximumAge: LOC_MAX_AGE_MS }
+      (p) => finish({ ok: true, fix: noteFix(p) }),
+      (e) => {
+        if (e.code === 1) { locDenied = true; fail('অনুমতি দেওয়া হয়নি', true); return; }
+        // ঘরের ভেতর সূক্ষ্ম GPS না পেলে মোটামুটি লোকেশন (মোবাইল টাওয়ার, Wi-Fi)
+        navigator.geolocation.getCurrentPosition((p) => finish({ ok: true, fix: noteFix(p) }), () => fail(e.code === 2 ? 'GPS সংকেত নেই' : 'সময় শেষ'), { enableHighAccuracy: false, timeout: waitMs, maximumAge: LOC_MAX_AGE_MS });
+      },
+      { enableHighAccuracy: true, timeout: waitMs * 0.6, maximumAge: LOC_MAX_AGE_MS }
     );
   });
 }
@@ -146,8 +155,10 @@ function warmLocation() { if (loadContacts().length) getLocation(20000); }
 // calm=true: শুধু লোকেশন জানানো, বিপদ নয়
 function sosMessage(loc, calm) {
   let body = calm ? 'আমি এখন এখানে আছি।' : 'জরুরি: আমার সাহায্য দরকার।';
+  const bn = (n) => Math.round(n).toLocaleString('bn-BD'), old = loc.ok ? (Date.now() - loc.fix.at) / 60000 : 0;
   body += loc.ok
     ? ` আমার অবস্থান: https://maps.google.com/?q=${loc.fix.lat.toFixed(6)},${loc.fix.lng.toFixed(6)}`
+      + (old >= 3 ? ` (${bn(old)} মিনিট আগের)` : '') + (loc.fix.acc > 150 ? ' (কাছাকাছি জায়গা, একদম ঠিক নাও হতে পারে)' : '')
     : ' (লোকেশন পাওয়া যায়নি)';
   return body + ' (পথযাত্রা অ্যাপ থেকে)';
 }
@@ -245,5 +256,7 @@ function closeSos() {
 }
 
 $('btn-sos-close').addEventListener('click', closeSos);
-$('btn-sos').addEventListener('click', openSos);
-$('btn-sos-start').addEventListener('click', openSos);
+// এক চাপে সাহায্য সেট করা থাকলে (js/aid.js) সেটাই, নইলে আগের SOS পর্দা
+function pressSos(ev) { if (Aid.ready('sos') && loadContacts().length) Act.start('sos'); else openSos(ev); }
+$('btn-sos').addEventListener('click', pressSos);
+$('btn-sos-start').addEventListener('click', pressSos);

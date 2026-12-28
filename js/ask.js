@@ -203,7 +203,7 @@ const Ask = (() => {
   const afterDanger = (f) => { if (Sound.inDanger()) setTimeout(() => { if (running) afterDanger(f); }, 250); else f(); }; // বিপদের কথা আগে শেষ হোক
   const ACTIONS = {
     ask_off: () => off(),
-    sos: () => { off(true); openSos(null); },
+    sos: () => { off(true); Act.start('sos'); },
     location: () => Act.start('location', Ask.last.text),
     message: () => Act.start('message', Ask.last.text),
     call: () => Act.start('call', Ask.last.text),

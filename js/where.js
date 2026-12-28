@@ -40,7 +40,7 @@ const Where = (() => {
   // ---------- GPS ----------
   function onPos(p) {
     const c = p.coords;
-    lastFix = { lat: c.latitude, lng: c.longitude, at: Date.now() };   // SOS আর "লোকেশন পাঠাও"-ও এটাই নেয় (js/sos.js)
+    noteFix(p); if (!allowed) showLoc();   // SOS আর "লোকেশন পাঠাও"-ও এটাই নেয় (js/sos.js)
     pos = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, at: performance.now(), moving: Safety.walking() };
     // হাঁটার দিক জানা গেলে কম্পাসের ভুল কমে (ফোন সামনের দিকে ধরা থাকলে)
     if (c.speed > 0.8 && c.heading >= 0 && Watch.yaw() != null && Watch.pose().ok) Watch.setNorth(c.heading - Watch.yaw(), 0.08);
@@ -53,7 +53,7 @@ const Where = (() => {
   function start() {
     if (watchId != null || !('geolocation' in navigator)) return;
     load();
-    watchId = navigator.geolocation.watchPosition(onPos, (e) => { if (e.code === 1) stop(); }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
+    watchId = navigator.geolocation.watchPosition(onPos, (e) => { if (e.code === 1) { locDenied = true; showLoc(); stop(); } }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
   }
   function stop() { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; guide = null; held = null; look = null; choosing = 0; }
   // ক্যামেরা চালু হওয়ার পরে: একসাথে দুটো অনুমতি চাইলে ক্যামেরারটা আটকে যেতে পারে
@@ -121,6 +121,21 @@ const Where = (() => {
 
   // ---------- সেটিংস ----------
   const show = () => label('btn-map', on() ? 'চালু' : 'বন্ধ', 'মোড় আর গলির কথা: ' + (on() ? 'চালু' : 'বন্ধ'));
+  // ---------- লোকেশনের অনুমতি (সেটিংস) ----------
+  // অনুমতি দেওয়া বা মনে রাখা শুধু ফোনের হাতে, ওয়েব অ্যাপ সেটা বদলাতে পারে না। এখানে এখনকার অবস্থা আর ধাপগুলো দেখানো হয়।
+  let allowed = false;
+  function showLoc(busy) {
+    allowed = locDenied === false;
+    const t = busy ? 'দেখছি…' : locDenied === null ? 'পরীক্ষা করুন' : locDenied ? 'বন্ধ' : 'চালু';
+    label('btn-loc', t, 'লোকেশনের অনুমতি: ' + t);
+    $('loc-steps').hidden = locDenied !== true;
+  }
+  $('btn-loc').addEventListener('click', async () => {
+    showLoc(true);
+    const r = await getLocation(12000); showLoc();
+    $('loc-status').textContent = r.ok ? 'লোকেশন পাওয়া যাচ্ছে।' : r.denied ? 'ফোন অনুমতি দেয়নি। নিচের ধাপগুলো একবার করুন।' : `এখন লোকেশন পাওয়া গেল না (${r.why})। খোলা জায়গায় আবার চাপুন।`;
+  });
+  showLoc();
   $('btn-map').addEventListener('click', () => { localStorage.setItem('mapTalk', on() ? 'off' : 'on'); show(); });
   show();
 

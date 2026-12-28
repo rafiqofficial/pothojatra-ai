@@ -42,12 +42,20 @@ function boxIoU(a, b) {
 
 // দুটো মডেলের ফল এক তালিকায়: রাস্তার মডেল (street) আর সাধারণ মডেল (general)।
 //  রিকশা/সিএনজি/ভ্যানকে সাধারণ মডেল সাইকেল, মোটরসাইকেল বা গাড়ি ভাবে, তাই যানবাহনে নিশ্চিত হলে রাস্তার মডেলের নাম।
-const WHEELS = new Set(['car', 'bus', 'truck', 'motorcycle', 'bicycle', 'train', 'rickshaw', 'cng', 'van']);
-const RIDDEN = new Set(['rickshaw', 'cng', 'van']);
+const WHEELS = new Set(['car', 'bus', 'truck', 'motorcycle', 'bicycle', 'train', 'rickshaw', 'cng', 'van', 'auto']);
+const RIDDEN = new Set(['rickshaw', 'cng', 'van', 'auto']);
+const BIG = new Set(['bus', 'truck', 'train']);
+// weak: রাস্তার মডেল এটুকু রিকশা/সিএনজি/ভ্যান/ইজিবাইক দেখলেও সেটা আর "বাস" বা "ট্রাক" নয়, শুধু "গাড়ি"।
+// sure: সাধারণ মডেল একা এতটা নিশ্চিত হলে তবেই "বাস" বা "ট্রাক"; কম হলে "গাড়ি" (বাসও গাড়ি, তাই এতে ভুল কথা হয় না)
+const VEHICLE_CFG = { weak: 0.15, sure: 0.6 };
 // দাঁড়িয়ে থাকা জিনিস: খুঁটি না বালতি, এমন তর্কে যে মডেল বেশি নিশ্চিত তার নাম
 const FIXED = new Set(['pole', 'pillar', 'stall', 'obstacle', 'barrier', 'dustbin', 'bucket', 'box', 'sign', 'cone', 'tree']);
+// দুই মডেলের একই নামের সীমা একটাই (js/thresholds.js), কিন্তু রাস্তার মডেল মোটরসাইকেলে সবসময় একটু কম নিশ্চিত থাকে;
+//  ২,০০১টা আলাদা রাখা ছবিতে মেপে এটুকু বাড়ালে ভুল আগের চেয়ে বাড়ে না, ধরা ফেরে
+const STREET_LIFT = { motorcycle: 0.1 };
 // general: null হলে সাধারণ মডেল এখনো চালু হয়নি
 function mergeDets(street, general, held) {
+  street = street.map((s) => (STREET_LIFT[s.cls] ? { ...s, score: Math.min(1, s.score + STREET_LIFT[s.cls]) } : s));
   if (!general) return street;
   // টাকার নোটের ছাপা মুখ "মানুষ" নয়, আর হাতের নোট পথের বাধা নয়
   const notes = general.filter((d) => d.cls === 'note' && d.score >= 0.4);
@@ -59,8 +67,15 @@ function mergeDets(street, general, held) {
   // রাস্তার মডেল একা "মানুষ" দেখলে নেওয়া হয় না (চেয়ার বা জুতাকেও মানুষ বলত)। ২৮৭টা ছবিতে এতে ১৮৮ জন ঠিক মানুষের
   //  ১ জন হারায়; সত্যিই কিছু কাছে থাকলে "পথ খোলা?" মাপ তবু "বাধা" বলে।
   for (const s of street) if (s.cls === 'person' && !general.some((d) => d.cls === 'person' && (boxIoU(s.box, d.box) > 0.3 || inside(s.box, d.box) > 0.8 || inside(d.box, s.box) > 0.8))) lost.add(s);
-  for (const d of add) {
+  for (let d of add) {
     let hide = false;
+    if (BIG.has(d.cls)) {
+      const on = street.filter((s) => WHEELS.has(s.cls) && (boxIoU(s.box, d.box) > 0.4 || inside(d.box, s.box) > 0.7));
+      const small = on.some((s) => RIDDEN.has(s.cls) && s.score >= VEHICLE_CFG.weak), big = on.some((s) => BIG.has(s.cls) && s.score >= 0.25);
+      if (d.cls === 'train' || (!big && (small || d.score < VEHICLE_CFG.sure))) d = { ...d, cls: 'car' };
+    }
+    // মালটানা ভ্যানের পাটাতনকে সাধারণ মডেল "বেঞ্চ" বলে: ভ্যানের আভাস থাকলে বেঞ্চ নামটা নয়, শুধু "বাধা"
+    if (d.cls === 'bench' && street.some((s) => s.cls === 'van' && s.score >= VEHICLE_CFG.weak && boxIoU(s.box, d.box) > 0.3)) d = { ...d, cls: 'obstacle' };
     for (const s of street) {
       const iou = boxIoU(s.box, d.box), inS = inside(d.box, s.box);
       const same = (s.cls === d.cls && (iou > 0.45 || (d.cls === 'person' && inS > 0.8)))
@@ -149,16 +164,20 @@ function groundBoxes(raw, classes, cfg = GROUND_CFG, gh = 22, gw = 16) {
 
 // সামনের মাটিতে (মাঝের ভাগ, কাছের দিক) গর্ত, সিঁড়ি আর ভাঙা রাস্তার সন্দেহ, ০–১। নাম বলার মতো নিশ্চিত না হলেও এটা
 // থাকলে "হাঁটুন" বলা হয় না (js/engine.js: doubtHole, doubtStairs, doubtRough)
+//  heap: ময়লা, ইট বা মালের স্তূপ। low: গর্ত বা স্তূপের সবচেয়ে জোরালো ঘরটা ছবির কত নিচে (বড় = কাছে)।
+//  sides: পাশের মাটিতে গর্ত বা স্তূপ, সেদিকে সরতে বলার আগে দেখা হয়
 function groundDoubt(raw, classes, gh = 22, gw = 16) {
-  const n = classes.length, second = (k) => {
-    let a = 0, b = 0;
-    if (k >= 0) for (let y = 9; y < gh; y++) for (let x = 5; x < 11; x++) {
+  const n = classes.length, second = (k, from = 5, to = 11) => {
+    let a = 0, b = 0, row = 0;
+    if (k >= 0) for (let y = 9; y < gh; y++) for (let x = from; x < to; x++) {
       const p = raw[(y * gw + x) * n + k];
-      if (p > a) { b = a; a = p; } else if (p > b) b = p;
+      if (p > a) { b = a; a = p; row = y; } else if (p > b) b = p;
     }
-    return b;
+    return { p: b, low: (row + 1) / gh };
   };
-  return { hole: second(classes.indexOf('hole')), rough: second(classes.indexOf('broken')), stairs: second(classes.indexOf('stairs')) };
+  const at = (cls, ...r) => second(classes.indexOf(cls), ...r), hole = at('hole'), heap = at('heap');
+  return { hole: hole.p, rough: at('broken').p, stairs: at('stairs').p, heap: heap.p, low: hole.p >= heap.p * 0.6 ? hole.low : heap.low,
+    sides: { left: { hole: at('hole', 0, 5).p, heap: at('heap', 0, 5).p }, right: { hole: at('hole', 11, 16).p, heap: at('heap', 11, 16).p } } };
 }
 
 // skip: যে শ্রেণিগুলো মডেল আলাদা রাখা ছবিতে ভালো চেনেনি, সেগুলো অ্যাপে নেওয়া হয় না
@@ -201,7 +220,9 @@ function makeDetector(url, pixels, skip = []) {
     const n = cells * (5 + classes.length), n2 = n + (more ? cells * (5 + more.length) : 0);
     room = hasScene ? raw[raw.length - 1] : null;
     const upright = raw.length > n2 + (hasScene ? 1 : 0), n3 = n2 + (limits ? 16 * limits.length : 0);
-    lanes = upright ? clearLanes(raw.subarray(n2), limits) : null;
+    const fl = upright && ground ? ground.indexOf('floor') : -1;       // মাটির ছকের শেষ স্তর: হাঁটার মতো খোলা মাটি
+    const seen = fl < 0 ? null : groundSeen((y, x) => raw[n3 + (y * 16 + x) * ground.length + fl]);
+    lanes = upright ? pathLanes(raw.subarray(n2, n2 + 16 * limits.length), limits, seen) : null;
     const first = decodeBoxes(raw, H, W, classes, minScore).filter((d) => !skip.includes(d.cls));
     const dets = more ? first.concat(decodeBoxes(raw.subarray(n, n2), H, W, more, minScore).filter((d) => !skip.includes(d.cls))) : first;
     zebra = null;

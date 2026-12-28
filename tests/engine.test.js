@@ -4,21 +4,21 @@ const assert = require('node:assert');
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const root = path.join(__dirname, '..');
 const ctx = { module: undefined, performance: { now: () => 0 } }; vm.createContext(ctx);
-for (const f of ['phrases', 'clips', 'thresholds', 'engine', 'street', 'money', 'intents', 'listen']) vm.runInContext(fs.readFileSync(`${root}/js/${f}.js`, 'utf8'), ctx);
-vm.runInContext('this.X = { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, COCO_BN, decodeBoxes, mergeDets, clearLanes, createNoteReader, noteWindow, createEndpointer, createQuickGo, groundBoxes, groundDoubt };', ctx);
-const { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, decodeBoxes, mergeDets, clearLanes, createNoteReader, noteWindow, createEndpointer, createQuickGo } = ctx.X;
+for (const f of ['phrases', 'clips', 'thresholds', 'engine', 'path', 'street', 'money', 'intents', 'listen']) vm.runInContext(fs.readFileSync(`${root}/js/${f}.js`, 'utf8'), ctx);
+vm.runInContext('this.X = { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, COCO_BN, decodeBoxes, mergeDets, clearLanes, pathLanes, stripDistances, planPath, groundSeen, createNoteReader, noteWindow, createEndpointer, createQuickGo, groundBoxes, groundDoubt };', ctx);
+const { PHRASES, CLIPS, createEngine, zoneWithSlack, timeToReach, intentOf, decodeBoxes, mergeDets, clearLanes, pathLanes, stripDistances, planPath, groundSeen, createNoteReader, noteWindow, createEndpointer, createQuickGo } = ctx.X;
 
 const box = (cx, h, bottom, w = h * 0.6) => ({ x1: cx - w / 2, x2: cx + w / 2, y1: bottom - h, y2: bottom });
 const det = (cls, cx, h, bottom, w) => ({ cls, score: 0.8, box: box(cx, h, bottom, w) });
 // scene(t) → সনাক্তকরণ; fps হারে চালিয়ে বলা কথা ফেরত
 function play(scene, ms, { fps = 6, verbosity = 'normal', busyMs = 1600 } = {}) {
   const said = []; let now = 0, busy = 0, ticks = 0;
-  const e = createEngine({ say: (x, o = {}) => { const ids = [].concat(x); said.push({ id: ids[0], go: ids.find((x) => /^(go_|wait_slow|scan_ask)/.test(x)) || null, t: now, ...o }); busy = now + busyMs * ids.length; }, isBusy: () => now < busy, tick: () => ticks++ });
+  const e = createEngine({ say: (x, o = {}) => { const ids = [].concat(x); said.push({ ids, id: ids[0], go: ids.find((x) => /^(go_|wait_slow|scan_ask)/.test(x)) || null, t: now, ...o }); busy = now + busyMs * ids.length; }, isBusy: () => now < busy, tick: () => ticks++ });
   e.setVerbosity(verbosity);
   let res;
   // scene ফেরত দেয় বাক্সের তালিকা, অথবা { dets, clear }
   for (; now <= ms; now += 1000 / fps) { const s = scene(now); res = Array.isArray(s) ? e.update(s, now) : e.update(s.dets || [], now, s.clear, s.scene); }
-  return { said, ids: said.map((s) => s.id), e, res, ticks };
+  return { said, ids: said.map((s) => s.id), all: said.flatMap((s) => s.ids), e, res, ticks };
 }
 const lanes3 = (raw, lim) => { const { left, center, right } = clearLanes(raw, lim); return { left, center, right }; };
 const jitter = (i, a) => a * Math.sin(i * 12.9898);
@@ -479,16 +479,20 @@ test('"কল করো", "লোকেশন পাঠাও", "মেসেজ
   };
   for (const [want, qs] of Object.entries(T)) for (const q of qs) assert.equal(intentOf(q, true), want, q);
 });
-test('বাতি: অন্ধকারে দেড়-দুই সেকেন্ডে জ্বলে, নিজের আলোয় নিভে যায় না, দপদপ করে না', () => {
+test('বাতি: অন্ধকারে জ্বলে, ৪০-৬০ সেকেন্ড একটানা আলো থাকলে নেভে, দপদপ করে না, আবার অন্ধকারে আবার জ্বলে', () => {
   const c = { module: undefined, $: () => ({}) }; vm.createContext(c); vm.runInContext(fs.readFileSync(`${root}/js/torch.js`, 'utf8') + ';this.T = Torch;', c);
-  // world(t): বাতি ছাড়া আলো; বাতি জ্বললে +60
-  const run = (world, ms) => { const a = c.T.createAuto(), log = []; for (let t = 0; t <= ms; t += 1000) { const r = a.step(world(t) + (a.on ? 60 : 0), t); if (r) log.push([r, t]); } return log; };
-  let log = run(() => 12, 600000); assert.equal(log.length, 1); assert.ok(log[0][0] === 'on' && log[0][1] <= 2000);
-  assert.deepEqual(run(() => 60, 60000), []);                                    // রাস্তার বাতি আছে: জ্বলে না
-  log = run((t) => (t < 60000 ? 10 : 110), 120000); assert.deepEqual(log.map((x) => x[0]), ['on', 'off']); // আলোয় এলে নেভে
-  log = run((t) => (t % 4000 < 1000 ? 20 : 60), 60000); assert.deepEqual(log, []);  // ক্ষণিকের ছায়া
-  log = c.T.createAuto(); let n = 0; for (let t = 0; t <= 600000; t += 1000) if (log.step(12 + (log.on ? 150 : 0), t)) n++; // সামনে সাদা দেয়াল: বাতির আলোতেই ১২০ ছাড়ায়
-  assert.ok(n <= 9, String(n));
+  // world(t): বাতি ছাড়া আলো। lit: বাতি জ্বললে ছবির মাপ; রাস্তায় শুধু সামনের মাটি উজ্জ্বল হয়, দূর কালো থাকে
+  const street = (v) => ({ mean: v + 60, low: v }), room = (v) => ({ mean: v + 150, low: v + 90 }), plain = (v) => ({ mean: v, low: v * 0.7 });
+  const run = (world, ms, lit = street) => { const a = c.T.createAuto(), log = []; for (let t = 0; t <= ms; t += 1000) { const r = a.step(a.on ? lit(world(t)) : plain(world(t)), t); if (r) log.push([r, t / 1000]); } return log; };
+  let log = run(() => 12, 600000); assert.equal(log.length, 1); assert.ok(log[0][0] === 'on' && log[0][1] <= 2);
+  assert.deepEqual(run(() => 60, 60000), []);                                        // রাস্তার বাতি আছে: জ্বলে না
+  log = run((t) => (t < 60000 ? 10 : 80), 180000);                                   // দোকানের আলোয় এলে (গড় ৮০, আগের সীমায় নিভত না)
+  assert.deepEqual(log.map((x) => x[0]), ['on', 'off']); assert.ok(log[1][1] - 60 >= 40 && log[1][1] - 60 <= 60, String(log));
+  log = run((t) => (t < 60000 || (t > 90000 && t < 97000) ? 10 : 80), 130000); assert.equal(log.length, 1); // আলো ৩০ সেকেন্ড থেকে চলে গেল: নেভে না
+  log = run((t) => (t < 60000 || t % 9000 < 1000 ? 10 : 80), 115000); assert.equal(log.length, 2);          // মাঝে মাঝে এক পলক ছায়া: তবু নেভে
+  log = run((t) => (Math.floor(t / 120000) % 2 ? 80 : 10), 480000); assert.deepEqual(log.map((x) => x[0]), ['on', 'off', 'on', 'off']); // প্রক্রিয়াটা চলতেই থাকে
+  assert.deepEqual(run((t) => (t % 4000 < 1000 ? 20 : 60), 60000), []);              // ক্ষণিকের ছায়ায় জ্বলে না
+  log = run(() => 12, 1800000, room); assert.ok(log.length <= 9, String(log));       // অন্ধকার ঘর: বাতির আলোতেই ঘর উজ্জ্বল; আধঘণ্টায় বড়জোর ৪ বার নিভিয়ে দেখা
 });
 test('ফোন কোন দিকে: খাড়া ধরে ডানে ঘোরালে দিক বাড়ে, সোজা নিচে তাকালে দিক নেই', () => {
   const src = fs.readFileSync(`${root}/js/watch.js`, 'utf8'), f = src.slice(src.indexOf('  function yawOf'), src.indexOf('  // iPhone-এ এই ঘটনা')), c = { Math }; vm.createContext(c); vm.runInContext(f + ';this.y = yawOf;', c);
@@ -546,7 +550,7 @@ test('গর্তের সন্দেহ থাকলে "হাঁটুন"
   assert.ok(r.at(WALK).length === 1 && r.at(WALK)[0] > 20000, JSON.stringify(r.said));
   assert.ok(r.at(/^scan_/).some((t) => t > 5000 && t < 20000), JSON.stringify(r.said));
   // শুরুতেও "সোজা এগোন" নয়
-  assert.deepEqual(walk(() => ({ clear: free, doubt: { hole: 0.4, rough: 0 } }), 12000).all, []);
+  assert.deepEqual(walk(() => ({ clear: free, doubt: { hole: 0.3, rough: 0 } }), 12000).all, []);
 });
 test('রাস্তা ভাঙা মনে হলে "সোজা এগোন"-এর বদলে ধীরে এগোতে বলে', () => {
   const free = { left: 'none', center: 'none', right: 'none' }, first = (rough) => walk(() => ({ clear: free, doubt: { hole: 0, rough } }), 6000).all;
@@ -562,4 +566,157 @@ test('"গর্তটা আর দেখছি না" শুধু গর্�
   const after = (cls) => walk((t) => ({ dets: t < 6000 ? [D(cls)] : [], clear: t < 6000 ? WALL : free }), 22000).all;
   assert.ok(after('hole').includes('walk_foot'), String(after('hole')));
   const s = after('stairs'); assert.ok(s.includes('cut_slow') && !s.includes('walk_foot'), String(s));
+});
+
+// ---------- রিকশা, ভ্যান, ইজিবাইককে "বাস বা ট্রাক" নয় ----------
+test('ছোট গাড়িকে বাস বা ট্রাক বলে না: সন্দেহ থাকলে শুধু "গাড়ি"', () => {
+  const o = (cls, score, x1 = 0.2, x2 = 0.8) => ({ cls, score, box: { x1, y1: 0.3, x2, y2: 0.9 } }), names = (s, g) => mergeDets(s, g).map((d) => d.cls);
+  assert.deepEqual(names([o('rickshaw', 0.2)], [o('bus', 0.9)]).filter((c) => c !== 'rickshaw'), ['car']);   // একটু রিকশা মনে হলেও আর "বাস" নয়
+  assert.deepEqual(names([o('van', 0.6)], [o('truck', 0.7)]), ['van']);                                        // ভ্যান নিশ্চিত: ভ্যান
+  assert.deepEqual(names([], [o('truck', 0.5)]), ['car']); assert.deepEqual(names([], [o('train', 0.8)]), ['car']);
+  assert.deepEqual(names([], [o('bus', 0.8)]), ['bus']);                                                       // সত্যিকারের বাস বাসই
+  assert.ok(names([o('bus', 0.3)], [o('bus', 0.5)]).includes('bus'));                                          // দুই মডেলই বাস বলছে
+  assert.deepEqual(names([o('rickshaw', 0.2, 0.0, 0.1)], [o('bus', 0.9, 0.4, 1)]).filter((c) => c !== 'rickshaw'), ['bus']); // রিকশাটা অন্য জায়গায়
+});
+// ---------- দেয়াল আর গলি (js/path.js) ----------
+// উপর থেকে দেখা দৃশ্য → মডেলের মতো কাঁচা উত্তর। wallL/wallR: পাশের দেয়াল কত মিটার দূরে, front: সামনে কত দূরে বন্ধ (left/right কিনারাসহ)
+const LIM = [1, 1.4, 1.8, 2.3, 3, 4, 5, 7];
+function street(o) { return pathLanes(street.raw(o), LIM); }
+street.raw = ({ wallL = null, wallR = null, front = null, from = -9, to = 9 }) => {
+  const raw = [];
+  for (let k = 0; k < 16; k++) {
+    const t = ((k + 0.5) / 16 * 2 - 1) * 0.5; let d = 9;
+    if (wallL !== null && t < 0) d = Math.min(d, wallL / -t);
+    if (wallR !== null && t > 0) d = Math.min(d, wallR / t);
+    if (front !== null && front * t >= from && front * t <= to) d = Math.min(d, front);
+    for (const l of LIM) raw.push(d <= l ? 0.93 : 0.06);
+  }
+  return raw;
+};
+test('গলি: দুপাশে দেয়াল, মাঝখান খোলা → একবার "দুই পাশে বাধা" + "মাঝখান দিয়ে", "সামনে বাধা" নয়', () => {
+  for (const w of [0.7, 0.9, 1.2]) {
+    const c = street({ wallL: w, wallR: w });
+    assert.equal(c.center, 'none', `দেয়াল ${w}`); assert.ok(c.lane, `দেয়াল ${w}`);
+    const r = play(() => ({ clear: c, scene: 0 }), 40000);
+    assert.deepEqual(Array.from(r.said[0].ids), ['sides_both', 'go_middle']);
+    assert.equal(r.all.filter((x) => x === 'go_middle').length, 1);
+    assert.ok(!r.all.some((x) => /blocked|stop|scan|go_left|go_right|go_search/.test(x)), r.all.join());
+  }
+});
+test('গলির মাঝে বাধা: দেয়ালের দিকে কখনো পাঠায় না, থামতে বলে', () => {
+  const c = street({ wallL: 0.8, wallR: 0.8, front: 1.3 });
+  assert.equal(c.center, 'near'); assert.ok(!c.pass.left && !c.pass.right);
+  const r = play(() => ({ clear: c, scene: 0 }), 40000);
+  assert.equal(r.ids[0], 'blocked_ahead');
+  assert.ok(!r.all.some((x) => /^(go_left|go_right|go_middle)$/.test(x)), r.all.join());
+});
+test('সামনে বন্ধ, এক পাশে দেয়াল: শুধু অন্য পাশে', () => {
+  for (const [side, scene] of [['left', { wallR: 0.75, front: 1.4, from: -0.3 }], ['right', { wallL: 0.75, front: 1.4, to: 0.3 }]]) {
+    const o = side === 'left' ? 'right' : 'left', r = play(() => ({ clear: street(scene), scene: 0 }), 20000);
+    assert.ok(r.all.includes('go_' + side), r.all.join()); assert.ok(!r.all.includes('go_' + o), r.all.join());
+  }
+});
+test('পাশের দেয়াল কাছে না দেখালেও (আগের ভুল) সেদিকে নয়', () => {
+  // দেয়াল আড়াআড়ি ১ মিটার দূরে: পুরনো মাপে ডান ভাগ "খোলা", অথচ এক পা সরলেই দেয়াল
+  const c = street({ wallR: 1, front: 1.6, from: -0.35 });
+  assert.ok(!c.pass.right); assert.ok(c.pass.left);
+  const r = play(() => ({ dets: [det('person', 0.5, 0.6, 0.95, 0.3)], clear: c, scene: 0 }), 12000);
+  assert.ok(!r.all.includes('go_right'), r.all.join());
+  assert.equal(r.e.checkSide('right', 12000).includes('go_right'), false);
+});
+test('সামনে বন্ধ কিন্তু একটু ঘুরলেই ফাঁকা: সেদিকে ঘুরতে বলে', () => {
+  // গলিতে ফোন বাঁকা ধরা: ফাঁকাটা বাঁ দিকে
+  const raw = []; for (let k = 0; k < 16; k++) { const d = [3.2, 3.6, 5, 9, 9, 9, 5, 3.4, 2.4, 1.7, 1.4, 1.2, 1, 0.9, 0.9, 0.8][k]; for (const l of LIM) raw.push(d <= l ? 0.93 : 0.06); }
+  const c = pathLanes(raw, LIM);
+  assert.equal(c.pass.right, false); assert.ok(c.turn <= -8, String(c.turn));
+  const r = play(() => ({ clear: c, scene: 0 }), 5000);
+  assert.ok(r.all.some((x) => x === 'scan_left' || x === 'go_left'), r.all.join()); assert.ok(!r.all.some((x) => /right/.test(x)), r.all.join());
+});
+test('খোলা রাস্তা: গলি নয়, চুপ', () => {
+  const c = street({});
+  assert.ok(!c.lane && c.center === 'none' && c.pass.left && c.pass.right);
+  assert.ok(!play(() => ({ clear: c, scene: 0 }), 20000).all.some((x) => /sides_both|blocked|stop/.test(x)));
+});
+// ---------- সামনের দেয়াল: খোলা মাটি না দেখলে হাঁটতে বলা নয় ----------
+// base(x): ওই কলামে ছবির নিচ থেকে কত ঘর খোলা মাটি (০ = মাটি নেই, দেয়াল পুরো ছবি জুড়ে)
+const floorAt = (base) => (y, x) => (y >= 22 - base(x) ? 0.9 : 0.05);
+const GO = /^(go_|walk_|scan_open|left_now|right_now|middle_now|cut_slow|none_center)/;
+function seenStreet(scene, base) {
+  const raw = street.raw(scene); return pathLanes(raw, LIM, groundSeen(floorAt(base)));
+}
+test('খোলা মাটির মাপ: পুরো মাটি yes, একদম নেই no, সামান্য থাকলে some; নিচের পা বা ছড়ি ধরা হয় না', () => {
+  const v = (f) => { const g = groundSeen(floorAt(f)); return [g.left, g.center, g.right].join(); };
+  assert.equal(v(() => 10), 'yes,yes,yes'); assert.equal(v(() => 0), 'no,no,no'); assert.equal(v(() => 2), 'some,some,some');
+  assert.equal(v((x) => (x < 8 ? 9 : 0)).split(',')[0], 'yes'); assert.equal(v((x) => (x < 8 ? 9 : 0)).split(',')[2], 'no');
+  assert.equal(groundSeen((y, x) => (y >= 20 && x > 5 && x < 9 ? 0.1 : y > 10 ? 0.9 : 0)).center, 'yes');
+});
+test('পুরো পর্দা জুড়ে দেয়াল: মাপ "খোলা" বললেও থামতে বলে, একবারও এগোতে নয়', () => {
+  const c = seenStreet({}, () => 0);          // দূরত্বের মাপ ভুল করে সব খোলা বলছে
+  assert.equal(c.center, 'near'); assert.ok(!c.pass.left && !c.pass.right && !c.lane);
+  for (const scene of [0, 0.9]) {
+    const r = play(() => ({ clear: c, scene }), 40000);
+    assert.ok(r.all.includes('blocked_ahead'), r.all.join()); assert.ok(!r.all.some((x) => GO.test(x)), r.all.join());
+    assert.ok(r.said[0].t <= 1500, 'দেরি ' + r.said[0].t);
+    for (const q of [r.e.guide(40000), r.e.query('center', 40000), r.e.advise(40000), r.e.checkSide('left', 40000), r.e.checkSide('right', 40000)]) assert.ok(!q.some((x) => GO.test(x)), q.join());
+  }
+});
+test('মাটি একটুখানি দেখা যায়: হাঁটতে বলে না, প্রশ্নেও না; মাটি খুলে গেলে বলে', () => {
+  const half = seenStreet({}, () => 2), open = seenStreet({}, () => 10);
+  const r = play(() => ({ clear: half, scene: 0 }), 20000);
+  assert.ok(!r.all.some((x) => GO.test(x)), r.all.join()); assert.deepEqual(Array.from(r.e.guide(20000)), ['scan_ask']);
+  const b = play((t) => ({ clear: t < 8000 ? seenStreet({}, () => 0) : t < 14000 ? half : open, scene: 0 }), 26000);
+  const go = b.said.filter((x) => Array.from(x.ids).some((i) => GO.test(i)));
+  assert.ok(go.length >= 1 && go[0].t >= 14000, JSON.stringify(b.said));
+});
+test('সামনে বন্ধ, পাশে মাটি দেখা যায় না: সেদিকে পাঠায় না', () => {
+  const c = seenStreet({ front: 1.4, from: -0.3, to: 0.3 }, (x) => (x < 8 ? 10 : 0));
+  assert.ok(c.pass.left && !c.pass.right);
+});
+test('মাটিতে কী আছে নিশ্চিত না হলেও চুপ নয়: শুধু "বাধা", একবার; এক ঝলকের ভুলে চুপ', () => {
+  const free = { left: 'none', center: 'none', right: 'none' };
+  for (const d of [{ hole: 0.4, rough: 0, heap: 0, low: 0.7 }, { hole: 0, rough: 0, heap: 0.6, low: 0.7 }]) {
+    const all = walk((t) => ({ clear: free, doubt: t > 3000 ? d : { hole: 0, rough: 0, heap: 0, low: 0 } }), 9000).all;
+    assert.equal(all.filter((x) => x === 'obstacle_mid').length, 1, all.join()); assert.ok(!all.some((x) => /hole|heap/.test(x)), all.join());
+  }
+  const near = walk((t) => ({ clear: free, doubt: { hole: t > 3000 ? 0.45 : 0, rough: 0, heap: 0, low: 0.95 } }), 9000).all;
+  assert.ok(near.includes('blocked_ahead'), near.join());
+  const blink = walk((t) => ({ clear: free, doubt: { hole: Math.round(t / 200) % 10 === 0 ? 0.5 : 0, rough: 0, heap: 0, low: 0.7 } }), 20000).all;
+  assert.ok(!blink.some((x) => /obstacle|blocked/.test(x)), blink.join());
+});
+test('পাশের মাটিতে গর্তের সন্দেহ থাকলে সেদিকে পাঠায় না', () => {
+  const sides = (l, r) => ({ left: { hole: l, heap: 0 }, right: { hole: r, heap: 0 } });
+  const go = (l, r) => walk(() => ({ clear: { left: 'none', center: 'near', right: 'none' }, doubt: { hole: 0, rough: 0, heap: 0, low: 0, sides: sides(l, r) } }), 8000).all;
+  assert.ok(go(0.5, 0).includes('go_right')); assert.ok(!go(0.5, 0).includes('go_left'));
+  assert.ok(go(0, 0.5).includes('go_left')); assert.ok(!go(0, 0.5).includes('go_right'));
+});
+test('রাতের রাস্তাকে ঘর ভাবলেও খুব নিশ্চিত গর্ত চাপা পড়ে না, নাম ছাড়া "বাধা" বলে', () => {
+  const hole = (score) => ({ cls: 'hole', score, box: { x1: 0.35, y1: 0.75, x2: 0.65, y2: 0.95 } }), free = { left: 'none', center: 'none', right: 'none' };
+  const all = play(() => ({ dets: [hole(0.8)], clear: free, scene: 0.9 }), 6000).ids;
+  assert.ok(all.includes('blocked_ahead'), all.join()); assert.ok(!all.some((x) => /hole/.test(x)));
+  assert.deepEqual(play(() => ({ dets: [hole(0.4)], clear: free, scene: 0.9 }), 6000).ids.filter((x) => /blocked|obstacle|hole/.test(x)), []);
+});
+test('পাশ ধরে লম্বা গর্ত "খোলা ড্রেন"; ছোট গর্ত "গর্ত"-ই; ড্রেনের দিকে কখনো পাঠায় না', () => {
+  const free = { left: 'none', center: 'none', right: 'none' };
+  const see = (x1, x2, y1, y2) => play(() => ({ dets: [{ cls: 'hole', score: 0.8, box: { x1, x2, y1, y2 } }], clear: free }), 6000).all;
+  for (const [d, o, x] of [['left', 'right', 0], ['right', 'left', 0.78]]) {
+    const long = see(x, x + 0.22, 0.5, 0.98), small = see(x, x + 0.22, 0.82, 0.96);
+    assert.ok(long.includes('drain_' + d), long.join()); assert.ok(!long.includes('go_' + d), long.join()); assert.ok(!long.some((i) => i.startsWith('hole_')), long.join());
+    assert.ok(!small.some((i) => i.startsWith('drain')), small.join());
+  }
+  assert.ok(!see(0.35, 0.65, 0.5, 0.98).some((i) => i.startsWith('drain')));
+});
+test('সামনে দূরে কিছু দেখলে "চেনা বাধা নেই" বলে না: কী আছে, তারপর "দেখে সোজা এগোন"', () => {
+  const free = { left: 'none', center: 'none', right: 'none' };
+  const far = play(() => ({ dets: [det('car', 0.5, 0.16, 0.6, 0.2)], clear: free }), 6000);
+  assert.deepEqual([...far.said[0].ids], ['car_far', 'go_on']); assert.ok(!far.all.includes('go_ahead'));
+  assert.deepEqual([...far.e.advise(6000)], ['car_far', 'go_on']);
+  assert.ok(play(() => ({ dets: [], clear: free }), 6000).all.includes('go_ahead'));
+});
+test('সাহায্যের পর্দা খোলা থাকলে সাধারণ বাধার কথা নয়, বিপদ তবু বলে; বন্ধ হলে আবার বলে', () => {
+  const said = []; const e = createEngine({ say: (x, o = {}) => said.push({ ids: [].concat(x), ...o }), isBusy: () => false, tick() {} });
+  const free = { left: 'none', center: 'none', right: 'none' }, wall = { left: 'near', center: 'near', right: 'near' };
+  let now = 0; const run = (dets, clear, ms) => { for (const end = now + ms; now < end; now += 160) e.update(dets, now, clear); };
+  e.setHold(true); run([], wall, 6000); assert.deepEqual(said.filter((s) => !s.danger).flatMap((s) => s.ids), []);
+  run([det('car', 0.5, 0.55, 0.95, 0.6)], free, 2000); assert.ok(said.some((s) => s.danger && s.ids[0] === 'car_near'));
+  run([], free, 6000); const n = said.length; e.setHold(false); run([], wall, 4000); assert.ok(said.length > n && said.slice(n).some((s) => s.ids[0] === 'blocked_ahead'));
 });

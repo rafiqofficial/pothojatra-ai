@@ -48,6 +48,7 @@ let lastResult = null;   // ইঞ্জিনের শেষ ফল
 let lastAllDets = [];    // শেষ ফ্রেমের সব সনাক্তকরণ (সীমার আগে) — "এটা কী?" ও debug-এর জন্য
 const quickGo = createQuickGo();
 const engine = createEngine({
+  needRoom: true, // পাশে জায়গা না দেখে সেদিকে পাঠানো নয়
   say: (id, opts) => {
     // নোট ধরা থাকলে নোটটাই ক্যামেরার সামনের "বাধা": তখন শুধু বিপদের কথা
     if ((sosOpen || Money.busy()) && !(opts && opts.danger)) return;
@@ -240,7 +241,7 @@ zones.addEventListener('pointerdown', (e) => {
     Sound.cue(3);
     if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
     caption('SOS মেসেজ তৈরি হচ্ছে');
-    setTimeout(() => openSos(null), 400); // বিপ শেষ হলে
+    setTimeout(() => pressSos(null), 400); // বিপ শেষ হলে
   }, HOLD_SOS_MS));
 });
 // দুই ট্যাপ চিনতে এক ট্যাপের পর DOUBLE_MS অপেক্ষা।
@@ -431,7 +432,7 @@ function modelInput() {
 // (ইঞ্জিন সেটাকে নতুন দেখা বলে গোনে না)। একই জিনিস দুটোই ধরলে রাস্তার মডেলেরটা থাকে।
 let generalDets = null, turn = 0;
 async function detectAll(input) {
-  const street = Street.ready() ? await Street.detect(input.src, Thresholds.MODEL_MIN) : [];
+  const street = Street.ready() ? await Street.detect(input.src, VEHICLE_CFG.weak) : [];
   // নোট দেখার কয়েক সেকেন্ড সাধারণ মডেল থামে, যাতে নোট তাড়াতাড়ি পড়া যায় (রাস্তার মডেল গাড়ি দেখতে থাকে)
   const fresh = General.ready() && (!Street.ready() || (!Money.busy() && turn++ % 2 === 0));
   if (fresh) generalDets = await General.detect(input.src, Thresholds.MODEL_MIN);
@@ -454,7 +455,7 @@ window.addEventListener('resize', fitLanes);
 async function loop() {
   let lastStatsAt = 0;
   while (running) {
-    if (document.visibilityState !== 'visible' || video.readyState < 2) {
+    if (document.visibilityState !== 'visible' || video.readyState < 2 || !video.videoWidth) {
       await new Promise((r) => setTimeout(r, 200));
       continue;
     }

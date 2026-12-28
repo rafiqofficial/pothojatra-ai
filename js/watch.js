@@ -41,9 +41,10 @@ const Watch = (() => {
     cx.drawImage(video, 0, 0, 32, 24);
     const px = cx.getImageData(0, 0, 32, 24).data, n = px.length / 4;
     let s = 0, ss = 0;
-    for (let i = 0; i < px.length; i += 4) { const g = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; s += g; ss += g * g; }
+    const all = new Float32Array(n);
+    for (let i = 0; i < px.length; i += 4) { const g = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; s += g; ss += g * g; all[i / 4] = g; }
     const mean = s / n;
-    return { mean, sd: Math.sqrt(Math.max(0, ss / n - mean * mean)) };
+    return { mean, low: all.sort()[Math.floor(n * 0.3)], sd: Math.sqrt(Math.max(0, ss / n - mean * mean)) };
   }
   // ফোন সোজা ধরলে beta ≈ ৯০; টেবিলে শোয়ানো ০; আকাশের দিকে > ১৪০
   function judge(l, b) {
@@ -58,7 +59,7 @@ const Watch = (() => {
   async function lamp(l, now) {
     if (!l || Safety.stage() !== 'idle') return;       // অ্যালার্ম নিজে বাতি জ্বালায়-নেভায়
     if (!Torch.can()) return;
-    const act = auto.step(l.mean, now);
+    const act = auto.step(l, now);
     if (!act) return;
     const ok = await Torch.set(act === 'on');
     lampNews = ok && act === 'on' && now - (saidAt.torch_on ?? -Infinity) > REPEAT_MS;

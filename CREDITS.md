@@ -23,7 +23,13 @@
 | BanglaRoad: A Multi-Environment Road Scene Dataset from Bangladesh | Shoriful Islam, Tanvir Hossain | রাস্তার মডেল | 10.17632/k7bpz99284.1 |
 | A Real-World Road Dataset For Manhole and Speed Breaker Detection in Bangladesh | Md Mijanur Rahman, Sadia Afroz Munni, Fahmia Marzana Mim, Umaia Islam Athay, Md Shoeb Akter Khan, Razin Hosssain Sagor | রাস্তার মডেল | 10.17632/7zzcmv2wz7.1 |
 | Obstacles Avoidance Assistance for Visually Impaired | Yi Xian Wang | রাস্তার মডেল | 10.17632/xwhnp82rhk.1 |
+| Poribohon-BD | Shaira Tabassum, Md. Sabbir Ullah, Nakib Hossain Al-nur, Swakkhar Shatabda | রাস্তার মডেল: রিকশা, ভ্যান, সিএনজি, ইজিবাইক, বাস, ট্রাক; "পথ খোলা?" | 10.17632/pwyyg8zmk5.2 |
+| Auto-RickshawImageBD: An Image Dataset for Auto-Rickshaw Detection | Diponker Roy, Sudipto Das, Nirjhar Singha, Fahim Shakil, Abdullah Ashik, Aniket Joarder, Muhammad Ibrahim | রাস্তার মডেল: ইজিবাইক, সিএনজি; "পথ খোলা?" | 10.17632/bg6wvvhsjh.1 |
+| Multi-Class Vehicle Detection Dataset for Dense and Heterogeneous Urban Traffic in Bangladesh | Abidur Rahman, Sayed Munim Shahriar, Syed Ali Awsaf, Israt Jahan, Jannatul Ferdous, Md Jalal Uddin Chowdhury | রাস্তার মডেল: যানবাহন | 10.17632/tx6699m24b.2 |
+| Bangladesh_Road_Scene_Dataset | Washifur Rahman | রাস্তার মডেল: যানবাহন | 10.17632/w68gccv27w.1 |
+| Dataset of Dhaka Street Cleanliness | Md Mijanur Rahman, Bithy Akter Neela, Md. Tahsinul Haque, Raisa Sadia Haque, Kazi Rashadul Hasan | "পথ খোলা?": ঢাকার রাস্তা আর গলি, দিন ও রাত | 10.17632/23j6fftdyz.1 |
 | Open Images V7 (সিঁড়ির ৪,৬১৩টি ছবি; তালিকা `tools/street-model/oi-ids.txt`) | চিহ্ন: Google LLC (CC BY 4.0); ছবি: Flickr-এর আলাদা আলাদা আলোকচিত্রী (CC BY 2.0) | রাস্তার মডেল | storage.googleapis.com/openimages/web |
+| Open Images V7 (দেয়াল, গলি, শাটার, বেড়া, রাস্তা, স্তূপের ৮,০২৫টি ছবি; তালিকা `tools/street-model/oi-ids-v10.txt`) | চিহ্ন: Google LLC (CC BY 4.0); ছবি: Flickr-এর আলাদা আলাদা আলোকচিত্রী (CC BY 2.0) | "পথ খোলা?" আর খোলা মাটি, স্তূপ; পরীক্ষাও | storage.googleapis.com/openimages/web |
 | Bangladesh Road Damage Detection Dataset | Tanvir Hasan Tanim, Md Rafiz Khan, Md. Monirul Islam Moni | মাটির বিপদ: ভাঙা রাস্তা | 10.17632/ktnx66vtmc.1 |
 | BDRS2025: Road Surface Image and Video Datasets from Bangladesh | Meharaz Hossain, Asif Ruhani Asif, Mehedi Hasan, Shaikh Shafeen, Hasibul Hasan, Mamun Hasan | মাটির বিপদ: ভাঙা রাস্তা, জেব্রা ক্রসিং, ঢাকনা দেওয়া ম্যানহোল | 10.17632/n6cvjnx3b6.1 |
 | VisText-Mosquito (খোলা ড্রেনের ছবি) | Md Faiyaz Abdullah Sayeedi Faiyaz, Md Adnanul Jisan | মাটির বিপদ: খোলা ড্রেন | 10.17632/rtsfh7jh7p.3 |

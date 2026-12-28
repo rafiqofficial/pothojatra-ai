@@ -55,7 +55,7 @@ const CLASS_TO_GROUP = {
   'potted plant': 'plant', suitcase: 'obstacle',
   'fire hydrant': 'obstacle', 'parking meter': 'obstacle',
   // ঢাকার রাস্তার মডেল
-  rickshaw: 'rickshaw', cng: 'cng', van: 'van', pole: 'pole', pillar: 'pole', stairs: 'stairs', hole: 'hole',
+  rickshaw: 'rickshaw', cng: 'cng', van: 'van', auto: 'car', pole: 'pole', pillar: 'pole', stairs: 'stairs', hole: 'hole',
   broken: 'broken', heap: 'heap',
   stall: 'stall', barrier: 'barrier', obstacle: 'obstacle', bump: 'obstacle',
   // সাধারণ মডেলে আমাদের যোগ করা জিনিস
@@ -172,12 +172,19 @@ for (const cls of ['dustbin', 'bucket', 'box', 'cone', 'sign', 'tree', 'broken',
   COCO_BN[cls] = GROUPS[cls].bn;
   JOIN(whatId(cls), GROUPS[cls].bn, ['name_' + cls]);
 }
+// ইজিবাইক/অটো: নিজের ক্লিপ এখনো নেই, তাই "গাড়ি" বলা হয় (আগে প্রায়ই "বাস" বা "ট্রাক" বলত)
+COCO_BN.auto = 'ইজিবাইক';
+JOIN(whatId('auto'), PHRASES[whatId('car')].text, [whatId('car')]);
 
 // গর্ত: মডেল নিশ্চিত নয়, তাই ছড়ি দিয়ে দেখতে বলা
 if (GROUPS.hole) {
   PHRASES.hole_near.text = 'একদম সামনে গর্ত মনে হচ্ছে, থামুন, ছড়ি দিয়ে দেখুন';
   PHRASES.hole_mid.text = 'সামনে গর্ত মনে হচ্ছে, থামুন, ছড়ি দিয়ে দেখুন';
 }
+
+// পাশ ধরে খোলা ড্রেন (js/engine.js: drainLong)। নিজের ক্লিপ আসা পর্যন্ত "বামে/ডানে গর্ত"
+LATER('drain_left', 'বামে খোলা ড্রেন', ['hole_left_near']);
+LATER('drain_right', 'ডানে খোলা ড্রেন', ['hole_right_near']);
 
 // টাকার নোট
 const NOTE_BN = { 2: 'দুই', 5: 'পাঁচ', 10: 'দশ', 20: 'বিশ', 50: 'পঞ্চাশ', 100: 'একশ', 200: 'দুইশ', 500: 'পাঁচশ', 1000: 'এক হাজার' };
@@ -286,13 +293,21 @@ SAY('cut_slow', 'ছড়ি দিয়ে দেখে ধীরে এগ�
 SAY('torch_on', 'অন্ধকার, তাই ফোনের বাতি জ্বালিয়ে দিলাম');
 SAY('torch_off', 'ফোনের বাতি নিভিয়ে দিলাম');
 SAY('torch_no', 'এই ফোনে আমি বাতি জ্বালাতে পারছি না');
-// মুখে বলে কাজ (js/act.js)। "পাঠিয়ে দিয়েছি" কখনো নয়: Send আর Call ব্যবহারকারী চাপেন।
+// মুখে বলে কাজ (js/act.js)। "পাঠিয়ে দিয়েছি" কখনো নয়: অ্যাপ জানে না বার্তা পৌঁছেছে কি না।
 SAY('tap_call', 'কল করতে পর্দার যেকোনো জায়গায় ট্যাপ করুন');
 SAY('tap_loc', 'লোকেশন তৈরি। পর্দার যেকোনো জায়গায় ট্যাপ করুন, তারপর সেন্ড চাপুন');
 SAY('tap_msg', 'মেসেজ তৈরি। পর্দার যেকোনো জায়গায় ট্যাপ করুন, তারপর সেন্ড চাপুন');
+// বিপদে সাহায্য (js/aid.js)। ক্লিপ আসা পর্যন্ত সবচেয়ে কাছের কথা; পুরোটা পর্দায় লেখা থাকে
+LATER('tap_help', 'সাহায্যের খবর পাঠাতে পর্দার যেকোনো জায়গায় ট্যাপ করুন', ['help_needed', 'tap_call']);
+LATER('help_soon', 'সাহায্যের খবর যাচ্ছে। না চাইলে পর্দায় ট্যাপ করুন', ['help_needed']);
+LATER('help_tried', 'খবর পাঠানোর চেষ্টা করেছি। এবার কল করতে পর্দার যেকোনো জায়গায় ট্যাপ করুন', ['tap_call']);
+LATER('tap_send', 'বার্তা পাঠাতে পর্দার যেকোনো জায়গায় ট্যাপ করুন', ['tap_msg']);
+LATER('send_soon', 'বার্তা যাচ্ছে। না চাইলে পর্দায় ট্যাপ করুন', ['okay']);
+LATER('send_tried', 'বার্তা পাঠানোর চেষ্টা করেছি', ['okay']);
 SAY('act_cancel', 'বাদ দিলাম');
 SAY('loc_wait', 'লোকেশন খুঁজছি, একটু দাঁড়ান');
 SAY('loc_fail', 'লোকেশন পেলাম না, খোলা জায়গায় আবার বলুন');
+LATER('loc_denied', 'ফোনে লোকেশনের অনুমতি বন্ধ আছে। কাউকে দিয়ে সেটিংস থেকে চালু করিয়ে নিন', ['loc_fail']);
 // কোন দিকে যাবেন, মোড় আর গলি (js/where.js)
 SAY('look_left', 'ফোনটা ধীরে বামে ঘোরান, আমি দেখে বলছি');
 SAY('look_right', 'ফোনটা ধীরে ডানে ঘোরান, আমি দেখে বলছি');

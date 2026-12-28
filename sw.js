@@ -1,8 +1,8 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
-importScripts('js/clips.js?v=18');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
-const APP = 'pothojatra-v18';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+importScripts('js/clips.js?v=19');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
+const APP = 'pothojatra-v19';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
 const HEAVY = 'pothojatra-heavy-v1';              // লাইব্রেরি: অ্যাপ আপডেটে আবার নামে না
-const OURS = 'pothojatra-ours-v5';                // নিজেদের শেখানো মডেল (~৬ MB): নতুন করে শেখালে সংখ্যা বাড়ান
+const OURS = 'pothojatra-ours-v6';                // নিজেদের শেখানো মডেল (~৬ MB): নতুন করে শেখালে সংখ্যা বাড়ান
 const SPEECH = 'pothojatra-speech-v6';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
 const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শোনার প্যাক, js/ask.js নামায়
 const KEEP = [APP, HEAVY, OURS, SPEECH, VOICEPACK];
@@ -12,7 +12,7 @@ const APP_FILES = [
   'fonts/galada-bengali.woff2', 'fonts/galada-latin.woff2',
   'fonts/noto-sans-bengali-bengali.woff2', 'fonts/noto-sans-bengali-latin.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'street', 'money', 'intents', 'listen', 'audio', 'lanes', 'app', 'ask', 'torch', 'watch', 'sos', 'act', 'safety', 'map', 'where',
+  ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'path', 'street', 'money', 'intents', 'listen', 'audio', 'lanes', 'app', 'ask', 'torch', 'watch', 'sos', 'aid', 'act', 'safety', 'map', 'where',
     'practice', 'feedback', 'asr-core', 'voice-worker', 'mic-worklet'].map((f) => `js/${f}.js`),
 ];
 const HEAVY_FILES = ['vendor/tf.min.js', 'map/bd.bin']; // ম্যাপ নতুন করে বানালে HEAVY-র সংখ্যা বাড়ান

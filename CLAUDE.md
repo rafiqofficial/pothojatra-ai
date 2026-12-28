@@ -26,7 +26,8 @@ Assistive walking companion for visually impaired users in Bangladesh. Runs in A
 - No-response check (js/safety.js, on by default): ask → 10 s countdown → alarm. Shaking or walking cancels only the ask stage; the alarm stops only by a tap. Nothing is ever sent by itself.
 - Crowd: 2-4 people ahead -> "সামনে কয়েকজন মানুষ" plus a way to go or "থামুন, ধীরে এগোন"; 5+ -> "অনেক ভিড়, থামুন, ধীরে এগোন"; cooldown 10 s.
 - Setting: কথার মাত্রা (কম / স্বাভাবিক / বেশি).
-- SOS: big button, prefilled SMS/tel (user must press send), clearly say it is not 999.
+- "এগোন" / "এবার হাঁটুন" need positive evidence: open ground actually seen ahead (`groundSeen` in js/path.js), not just nothing detected. A plain wall filling the frame has nothing to detect. Never offer a side that is a wall. "সামনে চেনা বাধা নেই" only when nothing at all is seen ahead, not even far away (`aheadIds`).
+- SOS: big button, clearly say it is not 999. A web page cannot send an SMS or place a call by itself, so by default the whole screen is one tap that opens the call. Owner's wish (Dec 2026): no Send button to find. That works only through automation the phone's owner set up once (js/aid.js: Apple Shortcuts on iPhone after one tap anywhere; a MacroDroid webhook on Android after a 6 s cancel countdown). The app cannot know whether a message arrived: never say "পাঠানো হয়েছে". The MacroDroid link stays on the phone, never in the repo.
 - Never present mock data as real results. Report real API results honestly.
 - Big buttons, high contrast, Bangla UI, TalkBack-friendly.
 
@@ -38,6 +39,7 @@ Assistive walking companion for visually impaired users in Bangladesh. Runs in A
 ## Code map
 - `js/engine.js` decides what to say (tracking, zones, approach warning, `query(dir)`). `js/phrases.js` holds every phrase. After changing phrases run `node tools/gen-phrases.js` (rebuilds phrases.md and js/clips.js), then make the clips.
 - `js/lanes.js` draws one white line that bends toward the suggested side, and the three labels at the bottom. No colour fills over the camera and nothing that flashes: the owner disliked the red and yellow stripes. Never green: open never means "safe".
+- `js/path.js` reads the clearance and ground outputs (open sides, alleys, visible ground). `js/act.js` is the full-screen tap for calls and messages, `js/aid.js` the one-time help setup.
 - `js/watch.js` warns about darkness, a covered lens or a tilted phone. `js/safety.js` is the no-response alarm.
 - `sw.js`: raise `APP` when app files change, `SPEECH` when clips are remade, `HEAVY` when the model or libraries change.
 - Tests: `node --test tests/*.test.js`.

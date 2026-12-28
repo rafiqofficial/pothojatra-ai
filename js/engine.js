@@ -65,6 +65,9 @@ const ENGINE_CFG = {
   searchLongMs: 45000,     // "আশপাশেও বাধা, ছড়ি দিয়ে পথ খুঁজুন" পুরোটা এর চেয়ে ঘন ঘন নয়, মাঝে শুধু "থামুন"
   aheadAgainMs: 12000,     // সামনে বন্ধ-খোলা দুললে "সামনে বাধা" আবার বলার আগে
   crampedMs: 5000,         // এতক্ষণ দুই-তিন ভাগেই বাধা থাকলে = ঘর বা সরু জায়গা: তখন শুধু একদম কাছের বাধা "কাছে" ধরা হয়
+  alleyMs: 700,            // দুপাশে দেয়াল আর মাঝখানে পথ, এতক্ষণ একটানা দেখলে = গলি
+  alleyAgainMs: 45000,     // একই গলিতে "মাঝখান দিয়ে হাঁটুন" আবার বলার আগে
+  turnMin: 8,              // ফাঁকাটা সোজা সামনে থেকে এত ডিগ্রি সরে থাকলে "ধীরে বামে/ডানে ঘুরুন"
   laneFreeMs: 1500,        // এতক্ষণ খোলা থাকলে পাশের ভাগের "বলা হয়েছে" মুছে যায়
   clearMs: 1200,           // সামনে এতক্ষণ খোলা থাকলে "সোজা এগোন"
   aheadGapMs: 12000,
@@ -77,11 +80,15 @@ const ENGINE_CFG = {
   scanBin: 12,             // কম্পাসের ঘর (ডিগ্রি)
   scanSeenMs: 300,         // ঘোরানোর সময় কোনো দিক এতক্ষণ খোলা দেখা গেলে মনে রাখা হয়
   scanKeepMs: 20000,
+  drainLong: 0.3,          // পাশের গর্ত ছবির উচ্চতার এতটা জুড়ে হলে "খোলা ড্রেন"
   footTurn: 35,            // গর্ত যেদিকে ছিল সেদিক থেকে এত ডিগ্রি ঘুরলে আর গর্তের জন্য অপেক্ষা নয়
   sideQuietMs: 5000,       // পাশে একটু দূরের জিনিস: এতক্ষণ চুপ থাকলে তবেই
   pathKeepMs: 1500,        // ফুটপাত শেষ দেখার পর এতক্ষণ মনে রাখা
   pathMin: 0.5,            // ফুটপাত দেখা গেলে পাশের অন্তত এতটা ফুটপাত হতে হবে
   doubtHole: 0.25,         // সামনের মাটিতে গর্তের এতটুকু সন্দেহ থাকলেও "হাঁটুন" নয় (আলাদা রাখা ছবিতে কাছের গর্তের ৯২% ধরে, ভালো রাস্তার ০-৪%)
+  // নাম বলার মতো নিশ্চিত নয়, কিন্তু সামনের মাটিতে কিছু একটা আছে: চুপ না থেকে শুধু "বাধা"। আলাদা রাখা ছবিতে সামনের
+  //  খোলা গর্তের ৮৭% ধরে, পরিষ্কার রাস্তার প্রায় ১%-এ মিথ্যা (এক ফ্রেমে; এখানে weakMs ধরে থাকতে হয়)
+  weakHole: 0.35, weakHeap: 0.55, weakMs: 400,
   doubtStairs: 0.5,        // সিঁড়ির সন্দেহও তাই (নামার সিঁড়ি গর্তের মতোই বিপদ)
   doubtMs: 1200,           // সন্দেহটা শেষ কবে দেখা গেলে এখনো আছে ধরা হবে
   doubtRough: 0.4,         // ভাঙার এতটা সন্দেহে "হাঁটুন"-এর বদলে শুধু "ছড়ি দিয়ে দেখে ধীরে এগোন"
@@ -104,6 +111,7 @@ const NAME_VOTES = { default: [1.8, 0.45], person: [1.6, 0], car: [1.6, 0], bigv
 // ঘরের ভেতর এগুলো থাকে না: ক্যামেরার দৃশ্য ঘরের মতো হলে (scene, ০ বাইরে … ১ ঘর) এসব নাম নেওয়াই হয় না।
 //  আসলেই কিছু থাকলে "পথ খোলা?" মাপ তবু "বাধা" বলে।
 const STREET_ONLY = new Set(['rickshaw', 'cng', 'van', 'car', 'bigvehicle', 'hole', 'pole', 'barrier', 'stall', 'broken', 'heap']);
+const SOLID = { hole: 0.65, heap: 0.85, pole: 0.7 };
 
 // দূরত্ব-অঞ্চল: বাক্সের উচ্চতা ও নিচের প্রান্ত (০–১) থেকে আনুমানিক। মাঠে মান ঠিক করতে হবে।
 // ground: খুঁটি, সিঁড়ি, গর্তের মতো মাটিতে লাগানো জিনিস। খুঁটি লম্বা বলে দূর থেকেও বড় দেখায়, গর্ত
@@ -212,7 +220,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       footAt: -Infinity,        // গর্ত/সিঁড়ির কথা শেষ কখন বলা বা দেখা হয়েছে
       footFor: 0,               // তার পর কতক্ষণ সাবধান
       footHead: null,           // তখন ফোন কোন দিকে ছিল (কম্পাস)
-      holeAt: -Infinity, rough: 0, doubtAt: null, // সামনের মাটিতে গর্ত/ভাঙার সন্দেহ (noteDoubt)
+      holeAt: -Infinity, rough: 0, doubtAt: null, weak: { ms: 0, n: 0, zone: null, sides: null }, // সামনের মাটিতে গর্ত/ভাঙার সন্দেহ (noteDoubt)
       halt: null,               // থামতে বলা হয়েছে: { at, foot, car, asks, askAt }
       walks: [],                // "এবার হাঁটুন" শেষ কখন কখন
       heads: new Map(),         // কম্পাসের কোন ঘর কতক্ষণ খোলা দেখা গেছে: { ms, at }
@@ -221,8 +229,12 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       turns: [],                // দিকের কথা কখন কখন বলা হয়েছে (শেষ ৪০ সেকেন্ড)
       aheadAt: -Infinity,       // সামনের বাধার কথা শেষ কখন
       nudged: false, nudgeAt: -Infinity,
-      quiet: st ? st.quiet : false, // প্রশ্নের সময়: নিজে থেকে শুধু আসন্ন বিপদ
+      quiet: st ? st.quiet : false, hold: st ? st.hold : false, // প্রশ্নের সময়: নিজে থেকে শুধু আসন্ন বিপদ
       scene: null, cramped: false, crampedFor: 0, crampedAt: null,
+      pass: null,               // পাশে সরে সত্যিই যাওয়া যায়? { left: {ok, n}, right: {ok, n}, seen: {left, right} } (js/path.js)
+      seen: { ok: true, n: 0 },  // সামনে খোলা মাটি নিজে দেখা যাচ্ছে? (js/path.js groundSeen); না দেখলে হাঁটতে বলা হয় না
+      alley: false, alleyFor: 0, alleyAt: null, alleyTold: -Infinity,
+      gap: { dir: null, n: 0 }, // সামনে বন্ধ, কিন্তু একটু ঘুরলেই ফাঁকা: কোন দিকে
       crowdAt: -Infinity,
       decision: '-',
       path: null,               // ফুটপাত কোন ভাগে কতটা (left/center/right, ০–১), না দেখলে null
@@ -236,7 +248,9 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     const obs = [];
     for (const d of dets) {
       const group = CLASS_TO_GROUP[d.cls];
-      if (group && !(indoors() && STREET_ONLY.has(group))) obs.push({ group, cls: d.cls, score: d.score ?? 1, box: d.box, held: d.held });
+      // দৃশ্য ঘরের মতো হলেও খুব নিশ্চিত গর্ত, স্তূপ বা খুঁটি পুরো বাদ নয়, নাম ছাড়া "বাধা" (রাতের রাস্তাকে ঘর ভাবতে পারে)
+      if (indoors() && SOLID[group] && (d.score ?? 1) >= SOLID[group]) obs.push({ group: 'obstacle', cls: 'obstacle', score: d.score, box: d.box, held: d.held, floor: true });
+      else if (group && !(indoors() && STREET_ONLY.has(group))) obs.push({ group, cls: d.cls, score: d.score ?? 1, box: d.box, held: d.held });
     }
     const pairs = [];
     obs.forEach((o, oi) => st.tracks.forEach((t, ti) => {
@@ -290,7 +304,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       const key = raw.y2 < 0.985 || raw.x1 <= 0.015 || raw.x2 >= 0.985 ? 'h' : 'w';
       t.coming = Math.max(h, w) >= cfg.approachMinSize && timeToReach(t.hist, key, cfg) <= cfg.approachTau ? t.coming + 1 : 0;
     } else { t.hist = []; t.coming = 0; }
-    const rawZone = zoneWithSlack(box, t.zone, cfg, byFoot(t.group));
+    t.floor = !!o.floor; // আসলে মাটির জিনিস: দূরত্ব নিচের প্রান্ত দেখে
+    const rawZone = zoneWithSlack(box, t.zone, cfg, t.floor || byFoot(t.group));
     if (!t.present) {
       if (t.seen >= cfg.appearFrames) { t.present = true; t.zone = rawZone; t.dir = dirOf(box, cfg); }
       return;
@@ -316,7 +331,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
   // ---------- তিন ভাগের অবস্থা ----------
   // বলার মতো বস্তু: নাম নিশ্চিত, অথবা নাম অনিশ্চিত কিন্তু কিছু একটা আছে ("বাধা")। অনিশ্চিত সিঁড়ি/গর্ত বাদ:
   //  উঁচু-নিচু ফুটপাতকে বারবার সিঁড়ি বলত।
-  const usable = (t) => t.present && (t.sure || !GROUPS[t.group].ground);
+  //  গর্ত হলে দু-তিন ফ্রেম টানা দেখা গেলেই "বাধা", নামের ভোট জমার অপেক্ষা নয়।
+  const usable = (t) => t.present && (t.sure || !GROUPS[t.group].ground || (t.group === 'hole' && t.seen >= 3));
   // গাড়ি জাতীয় কিছু নিশ্চিত, কিন্তু রিকশা না সিএনজি নিশ্চিত নয় → "গাড়ি"; কিছুই নিশ্চিত নয় → "বাধা"
   const nameOf = (t) => (t.sure ? t.group : t.wheels >= 2.4 ? 'car' : 'obstacle');
   const indoors = () => st.scene != null && st.scene > 0.55;
@@ -353,6 +369,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         t = here.find((x) => x.zone !== 'far' && !GROUPS[x.group].ground) || null;
         zone = cz;
       }
+      // সামনের মাটিতে গর্ত বা স্তূপের দুর্বল কিন্তু টানা প্রমাণ: নাম ছাড়া শুধু "বাধা"
+      if (d === 'center' && st.weak.zone && ZONE_RANK[st.weak.zone] > ZONE_RANK[zone]) { zone = st.weak.zone; t = null; }
       const was = ZONE_RANK[L.zone] >= 2, is = ZONE_RANK[zone] >= 2;
       if (is && !was) L.since = now;
       if (!is && was) L.freeSince = now;
@@ -378,8 +396,12 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       st.path = raw; st.pathAt = now;
     } else if (now - st.pathAt > cfg.pathKeepMs) st.path = null;
   }
+  // পাশে কাছে কিছু না থাকলেই সেদিকে পাঠানো হয় না: একজন মানুষ সরে গিয়ে কয়েক পা এগোতে পারবে, এতটা জায়গা দেখা যেতে
+  //  হবে (js/path.js)। নইলে পাশের দেয়ালের দিকে পাঠিয়ে দিত।
+  //  মাপ না থাকলে (ফোন আড়াআড়ি ধরা) দেয়াল দেখা যায় না, তাই অ্যাপে তখন কোনো পাশেই পাঠানো হয় না (needRoom)
+  const roomAt = (d) => !(st.weak.sides && st.weak.sides[d]) && (st.pass ? st.pass[d].ok && st.pass.seen[d] : !hooks.needRoom);
   function sideOpen(d) {
-    if (blocked(d)) return false;
+    if (blocked(d) || !roomAt(d)) return false;
     if (st.path) return st.path[d] >= cfg.pathMin;
     return !st.tracks.some((t) => t.present && t.dir === d && t.coming > 0); // ওদিক থেকে গাড়ি আসছে
   }
@@ -434,10 +456,22 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     const dt = Math.min(500, now - (st.doubtAt ?? now)); st.doubtAt = now;
     if (d && (d.hole >= cfg.doubtHole || (d.stairs || 0) >= cfg.doubtStairs)) st.holeAt = now;
     st.rough += Math.min(1, dt / 800) * ((d ? d.rough : 0) - st.rough);
+    const W = st.weak, some = (x) => !!x && (x.hole >= cfg.weakHole || x.heap >= cfg.weakHeap);
+    W.sides = d && d.sides && !indoors() ? { left: some(d.sides.left), right: some(d.sides.right) } : null;
+    if (some(d) && !indoors()) { W.ms = Math.min(1000, W.ms + dt); W.n = Math.min(5, W.n + 1); if (W.ms >= cfg.weakMs && W.n >= 3) W.zone = d.low >= 0.86 ? 'near' : 'mid'; }
+    else { W.ms = Math.max(0, W.ms - 1.5 * dt); W.n = Math.max(0, W.n - 1); if (!W.n || !W.ms) W.zone = null; }
   }
   const holeDoubt = (now) => now - st.holeAt < cfg.doubtMs;
   const walkId = (id) => (st.rough >= cfg.surelyRough ? 'go_rough' : st.rough >= cfg.doubtRough ? 'cut_slow' : id);
-  const footRisk = (now) => holeDoubt(now) || now - st.footAt < st.footFor && !(st.footHead != null && heading() != null && Math.abs(turnTo(st.footHead, heading())) >= cfg.footTurn);
+  const hushed = () => st.quiet || st.hold; // প্রশ্ন চলছে, বা কল/সাহায্যের পর্দা খোলা
+  // "সামনে চেনা বাধা নেই" শুধু সত্যিই কিছু না দেখলে; সামনে দূরে কিছু থাকলে সেটার নাম আর "দেখে সোজা এগোন"
+  const aheadIds = () => {
+    const C = st.lanes.center;
+    if (rank('center') < 1) return [walkId('go_ahead')];
+    const id = phraseId(C.group, 'center', 'far');
+    return [PHRASES[id] ? id : 'obstacle_far', walkId('go_on')];
+  };
+  const footRisk = (now) => !st.seen.ok || holeDoubt(now) || now - st.footAt < st.footFor && !(st.footHead != null && heading() != null && Math.abs(turnTo(st.footHead, heading())) >= cfg.footTurn);
   function startHalt(now, group) {
     const h = st.halt || (st.halt = { at: now, foot: null, car: false, asks: 0, askAt: null });
     h.foot = group === 'hole' ? 'walk_foot' : group === 'stairs' ? 'cut_slow' : h.foot; // "গর্তটা আর দেখছি না" শুধু গর্তের পরে
@@ -478,7 +512,28 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     st.cramped = indoors() || st.crampedFor >= (st.cramped ? cfg.crampedMs * 0.4 : cfg.crampedMs);
   }
 
-  // clear: { left, center, right, tight?: {…} } (js/street.js), scene: ০ বাইরে … ১ ঘর, না জানলে null
+  // পাশের জায়গা, গলি আর ফাঁকার দিক: এক ফ্রেমের ভুলে যেন বদলে না যায়
+  function updateRoom(clear, now) {
+    const dt = Math.min(500, now - (st.alleyAt ?? now)); st.alleyAt = now;
+    // হারালে সাথে সাথে, ফিরলে টানা দুই ফ্রেম পরে
+    const g = !clear || !clear.ground || clear.ground.center === 'yes';
+    if (!g) st.seen = { ok: false, n: 0 }; else if (!st.seen.ok && ++st.seen.n >= 2) st.seen = { ok: true, n: 0 };
+    if (!clear || !clear.pass) { st.pass = null; st.alley = false; st.alleyFor = 0; st.gap = { dir: null, n: 0 }; return; }
+    st.pass ||= { left: { ok: clear.pass.left, n: 0 }, right: { ok: clear.pass.right, n: 0 }, seen: null };
+    for (const d of ['left', 'right']) {
+      const p = st.pass[d];
+      if (clear.pass[d] === p.ok) p.n = 0; else if (++p.n >= 2) { p.ok = clear.pass[d]; p.n = 0; }
+    }
+    st.pass.seen = clear.pass;
+    st.alleyFor = Math.max(0, Math.min(cfg.alleyMs * 2, st.alleyFor + (clear.lane ? dt : -dt)));
+    st.alley = st.alleyFor >= (st.alley ? cfg.alleyMs * 0.5 : cfg.alleyMs);
+    const dir = clear.turn == null || Math.abs(clear.turn) < cfg.turnMin ? null : clear.turn < 0 ? 'left' : 'right';
+    st.gap = dir === st.gap.dir ? { dir, n: st.gap.n + 1 } : { dir, n: 1 };
+  }
+  // সামনে বন্ধ, পাশে সরাও যায় না, কিন্তু একটু ঘুরলেই খোলা (গলিতে ফোন বাঁকা ধরা, বা পথ বাঁকা)
+  const gapTurn = () => (st.gap.dir && st.gap.n >= 2 && !indoors() ? 'scan_' + st.gap.dir : null);
+
+  // clear: { left, center, right, tight?: {…}, pass?, lane?, turn?, ground? } (js/path.js), scene: ০ বাইরে … ১ ঘর, না জানলে null
   // pose: { heading: কম্পাসের ডিগ্রি (ডানে ঘুরলে বাড়ে) বা null, ok: ক্যামেরা ঠিকমতো সামনে দেখছে }
   // doubt: { hole, rough } সামনের মাটিতে গর্ত বা ভাঙার সন্দেহ ০–১ (js/street.js groundDoubt), না জানলে null
   function update(dets, now, clear = null, scene = null, pose = null, doubt = null) {
@@ -486,11 +541,12 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     updateCramped(clear, scene, now);
     updatePath(dets, now);
     track(dets, now);
+    updateRoom(clear, now);
     smoothClear(clear && st.cramped && clear.tight ? clear.tight : clear);
-    updateLanes(now); softenRough();
     st.pose = pose; noteDoubt(doubt, now);
+    updateLanes(now); softenRough();
     const sees = !!st.clear && (!pose || pose.ok !== false); // "হাঁটুন" বলার মতো দেখা যাচ্ছে?
-    const C = st.lanes.center, cr = rank('center'), low = st.verbosity === 'low', quiet = st.quiet;
+    const C = st.lanes.center, cr = rank('center'), low = st.verbosity === 'low', quiet = hushed();
     const nPeople = people();
     // level: ৩ বিপদ, ২ সামনে কাছে, ১ সামনে একটু দূরে, ০ বাকি সব। বেশি জরুরি কথা কম জরুরিকে থামাতে পারে।
     const hold = !!hooks.hold && hooks.hold(); // ব্যবহারকারী কথা বলছেন: কাছের বাধা আর বিপদ ছাড়া অপেক্ষা
@@ -515,7 +571,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       if (C.group === 'person' || (C.zone === 'mid' && C.group !== 'hole')) return since('wait_slow', now) < cfg.repeatMs ? null : 'wait_slow';
       // কোনো পাশ খোলা নেই: ফোন ঘুরিয়ে খোলা দিক খোঁজা
       if (st.halt && st.halt.askAt != null && now - st.halt.askAt < cfg.scanAgainMs[0]) return stopped ? null : 'stop_now';
-      return 'scan_ask';
+      return gapTurn() || 'scan_ask';
     };
     const saysStop = (id) => /থামুন/.test(PHRASES[id].text);
 
@@ -557,10 +613,10 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         else if (T && T.rank === 2) ids = ['stop_now', way ? 'go_' + way : null];
         else if (st.go && st.go.dir === (way || 'search') && now - st.go.at < cfg.againMs[0]) ids = null;
         else ids = now - (st.go ? st.go.at : -Infinity) >= turnGap(now) ? [way ? 'go_' + way : goId()] : null;
-        if (ids && ids[1] === 'scan_ask' && !saysStop(id)) ids.splice(1, 0, 'stop_now');
+        if (ids && /^scan_/.test(ids[1]) && !saysStop(id)) ids.splice(1, 0, 'stop_now');
         if (ids) { spoke = speak(ids, now, 2, { urgent: true }); decision = 'থামুন: ' + spoke; st.aheadAt = now; }
         startHalt(now, C.group);
-        if (ids && ids.includes('scan_ask')) { st.halt.askAt = now; st.halt.asks++; }
+        if (ids && ids.some((x) => /^scan_/.test(x))) { st.halt.askAt = now; st.halt.asks++; }
         mark('center'); st.told.center.rank = 3;
       }
     }
@@ -595,7 +651,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         // কোনো দিকই খোলা নয়: থেমে থাকা মানুষকে বারবার "থামুন" নয়, একবার মনে করানো যে ছড়ি দিয়ে পথ খুঁজতে হবে
         const id = way ? 'go_' + way : st.halt ? null : turned ? goId() : null; // থেমে থাকলে নিচের ৫খ পথ খোঁজায়
         if (id) { spoke = speak([id], now, 1); decision = 'পথ: ' + spoke; }
-        if (id === 'scan_ask') { startHalt(now, C.group); st.halt.askAt = now; st.halt.asks++; }
+        if (/^scan_/.test(id)) { startHalt(now, C.group); st.halt.askAt = now; st.halt.asks++; }
         if (way && !turned) T.n++;
       }
     }
@@ -611,8 +667,9 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
         spoke = speak([id], now, 0); decision = 'আবার চলা: ' + spoke; endHalt(now);
       } else if (cr === 2 && !way && !footRisk(now) && !GROUPS[C.group]?.vehicle && C.group !== 'person' && now - st.midSince >= cfg.slowMs && now - H.at >= cfg.minGapMs) {
         spoke = speak(['go_slow'], now, 0); decision = 'আবার চলা: ' + spoke; endHalt(now); mark('center');
-      } else if (cr >= 2 || holeDoubt(now)) { // গর্তের সন্দেহ থাকলেও চুপ করে দাঁড় করিয়ে রাখা নয়, অন্য দিক খোঁজা
-        const back = H.asks ? openHeading(now) : null, last = Math.max(H.askAt ?? H.at, H.asks && way && st.go ? st.go.at : 0);
+      } else if (cr >= 2 || holeDoubt(now) || !st.seen.ok) { // গর্তের সন্দেহ থাকলেও চুপ করে দাঁড় করিয়ে রাখা নয়, অন্য দিক খোঁজা
+        const seen = H.asks ? openHeading(now) : null, turn = seen === null && !way && now - H.at >= 2500 ? gapTurn() : null;
+        const back = seen ?? (turn ? (turn === 'scan_right' ? 1 : -1) : null), last = Math.max(H.askAt ?? H.at, H.asks && way && st.go ? st.go.at : 0);
         if (back !== null && now - last >= 4000 && now - (H.backAt ?? -Infinity) >= 7000) {
           spoke = speak([back > 0 ? 'scan_right' : 'scan_left'], now, 0); decision = 'খোলা দিক: ' + spoke; H.backAt = now;
         } else if (!H.asks ? now - H.at >= (way ? cfg.againMs[0] + 3000 : cfg.scanWaitMs) : H.asks <= cfg.scanAgainMs.length && now - last >= cfg.scanAgainMs[H.asks - 1]) {
@@ -630,23 +687,30 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     // ৬) পাশের বাধা (সামনে খোলা)
     const both = blocked('left') && blocked('right');
     if (!both && !st.told.left && !st.told.right) st.sidesTold = false;
+    // গলি: দুপাশে দেয়াল, মাঝখানে পথ। দেয়াল পুরো গলি জুড়েই থাকে, তাই একবার বলে অনেকক্ষণ চুপ
+    const alley = st.alley && !indoors() && !st.halt && st.seen.ok;
+    const middle = st.seen.ok ? 'go_middle' : null;
     if (!spoke && !low && cr < 2) {
-      if (both && !st.sidesTold && Math.max(rank('left'), rank('right')) >= 3) {
+      if (alley && now - st.alleyTold >= cfg.alleyAgainMs) {
+        if (can(0)) { spoke = speak(['sides_both', 'go_middle'], now, 0); decision = 'গলি: মাঝখান দিয়ে'; st.alleyTold = now; st.sidesTold = true; st.guiding = false; mark('left'); mark('right'); }
+      } else if (both && !alley && !st.sidesTold && Math.max(rank('left'), rank('right')) >= 3) {
         if (st.cramped || since('sides_both', now) < 2 * repeatGap('sides_both')) st.sidesTold = true;
-        else if (can(0)) { spoke = speak(['sides_both', 'go_middle'], now, 0); decision = 'দুই পাশে বাধা'; st.sidesTold = true; }
+        else if (can(0)) { spoke = speak(['sides_both', middle], now, 0); decision = 'দুই পাশে বাধা'; st.sidesTold = true; }
         if (st.sidesTold) { mark('left'); mark('right'); }
       } else for (const d of ['left', 'right']) {
         const L = st.lanes[d], r = rank(d), told = st.told[d], o = d === 'left' ? 'right' : 'left';
         if (spoke || r < 2) continue;
         const isNew = !told || told.rank < r || (told.group !== L.group && L.group !== 'obstacle' && r === 3 && now - told.at >= cfg.sideQuietMs);
         if (!isNew) { if (told.rank > r) told.rank = r; continue; }
-        const id = phraseId(L.group, d, L.zone);
+        // পাশ ধরে লম্বা গর্ত মানে সাধারণত খোলা ড্রেন (আলাদা রাখা ছবিতে পাশের লম্বা "গর্ত"-এর বেশিরভাগই ড্রেন)
+        const drain = L.group === 'hole' && L.track && L.track.box.y2 - L.track.box.y1 >= cfg.drainLong;
+        const id = drain ? 'drain_' + d : phraseId(L.group, d, L.zone);
         // চুপ: একই কথা একটু আগেই হয়েছে; নামহীন জিনিস পাশে একটু দূরে; ঘর বা সরু জায়গায় পাশের নামহীন কিছু (দেয়াল, আসবাব)
-        if (since(id, now) < 2 * repeatGap(id) || (L.group === 'obstacle' && (r === 2 || st.cramped))) { mark(d); continue; }
+        if (since(id, now) < 2 * repeatGap(id) || (L.group === 'obstacle' && (r === 2 || st.cramped || alley))) { mark(d); continue; }
         if (r === 2 ? now - st.lastSpeakAt < cfg.sideQuietMs || !can(0) : !can(0)) { decision = decision || 'অপেক্ষায়: ' + id; continue; }
         // কাছে হলে কোন দিকে চাপবেন সেটাও: উল্টো পাশ খোলা থাকলে সেদিকে, নইলে মাঝখান দিয়ে
-        const turn = sideOpen(o) ? 'go_' + o : 'go_middle';
-        const again = st.go && 'go_' + st.go.dir === turn && now - st.go.at < cfg.repeatMs;
+        const turn = sideOpen(o) ? 'go_' + o : middle;
+        const again = st.go && turn && 'go_' + st.go.dir === turn && now - st.go.at < cfg.repeatMs;
         spoke = speak([id, r === 3 && !again ? turn : null], now, 0); decision = 'পাশে: ' + spoke; mark(d);
       }
     }
@@ -659,7 +723,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     if (!spoke && !st.halt && cr < 2 && !low && seesPath && !footRisk(now)) {
       const first = !st.guiding && st.lastSpeakAt === -Infinity && now - st.startAt >= 2500;
       if ((st.guiding || first) && freeFor >= cfg.clearMs && can(0) && Math.min(since('go_on', now), since('go_ahead', now), since('go_rough', now), since('cut_slow', now)) >= Math.max(cfg.aheadGapMs, repeatGap('go_on'))) {
-        spoke = speak([walkId(first ? 'go_ahead' : 'go_on')], now, 0); decision = 'পথ: সোজা'; st.guiding = false; st.go = null;
+        spoke = speak(first ? aheadIds() : [walkId('go_on')], now, 0); decision = 'পথ: সোজা'; st.guiding = false; st.go = null;
       }
     }
     if (st.guiding && !st.halt && cr < 2 && freeFor >= 6000) { st.guiding = false; st.go = null; }
@@ -682,7 +746,7 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
     if (decision) st.decision = decision;
     const present = LANE_DIRS.filter((d) => rank(d)).map((d) => `${st.lanes[d].group}:${d}:${st.lanes[d].zone}`);
     const names = Object.fromEntries(LANE_DIRS.map((d) => [d, rank(d) >= 2 && st.lanes[d].group ? GROUPS[st.lanes[d].group].bn : ''])); // পর্দার তিন ঘরে
-    return { people: nPeople, present, names, spoke, ticked, decision: st.decision, lanes: lanes(), way: wayNow(now), clear: !!st.clear, indoors: indoors(), cramped: st.cramped };
+    return { people: nPeople, present, names, spoke, ticked, decision: st.decision, lanes: lanes(), way: wayNow(now), clear: !!st.clear, indoors: indoors(), cramped: st.cramped, alley: st.alley };
   }
 
   // পর্দার তিন ভাগের অবস্থা: none | far | mid | near | stop
@@ -710,19 +774,21 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       const id = phraseId(t.group, t.dir, t.zone);
       add(!named && PHRASES[id] ? id : [atId(t.dir, t.zone), whatId(t.cls)]);
     }
-    if (dir !== 'center') return out.length ? out.flat() : ['none_' + dir];
+    if (dir !== 'center') return out.length ? out.flat() : [st.pass && !roomAt(dir) ? `obstacle_${dir}_mid` : 'none_' + dir];
     // সামনের প্রশ্নে সবসময় কী করবেন সেটাও: বাধা থাকলে কোন দিকে; কাছে কিছু না থাকলে "ছড়ি দিয়ে দেখে সোজা এগোন"।
     //  "পথ খোলা?" মাপ চালু না থাকলে শুধু চেনা জিনিসের কথা, এগোতে বলা হয় না
     if (rank('center') >= 2) return out.flat().concat(guide(now));
+    if (!st.seen.ok) return out.length ? out.flat() : ['scan_ask'];
     if (!st.clear || footRisk(now)) return out.length ? out.flat() : ['none_center'];
     return out.length ? out.flat().concat('go_on') : guide(now);
   }
   // "কোন দিকে যাব?" → দিক বলার বাক্য
   function guide(now = performance.now()) {
-    if (rank('center') < 2) return [footRisk(now) ? 'none_center' : blocked('left') && blocked('right') ? 'go_middle' : walkId('go_ahead')];
+    // মাটি দেখা যাচ্ছে না (দেয়াল খুব কাছে, বা ফোন উপরে তাক করা): এগোতে বলা নয়, ফোন ঘুরিয়ে পথ খোঁজা
+    if (rank('center') < 2) return !st.seen.ok ? ['scan_ask'] : footRisk(now) ? ['none_center'] : st.alley || (blocked('left') && blocked('right')) ? ['go_middle'] : aheadIds();
     const w = wayAround(now);
     const C = st.lanes.center;
-    return [w ? 'go_' + w : C.group === 'broken' ? 'go_rough' : C.group === 'person' || (C.zone === 'mid' && C.group !== 'hole') ? 'wait_slow' : 'scan_ask'];
+    return [w ? 'go_' + w : C.group === 'broken' && st.seen.ok ? 'go_rough' : C.group === 'person' || (C.zone === 'mid' && C.group !== 'hole') ? 'wait_slow' : 'scan_ask'];
   }
   // "আগাবো?", "কোন দিকে যাব?", "কী করব বুঝতেছি না": সামনে বাধা থাকলে কী বাধা + কোন দিকে, নইলে সোজা
   const advise = (now = performance.now()) => (rank('center') >= 2 ? query('center', now) : guide(now));
@@ -732,6 +798,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       const what = query(d, now), first = /^at_/.test(what[0]) ? what.slice(0, 2) : what.slice(0, 1);
       return first.concat(rank('center') < 2 && !footRisk(now) ? 'go_on' : guide(now));
     }
+    // কাছে কিছু নেই, কিন্তু ওদিকে সরার মতো জায়গাও দেখা যাচ্ছে না (দেয়াল): সেদিকে পাঠানো নয়
+    if (st.pass && !roomAt(d)) return ['obstacle_' + d + '_mid'].concat(guide(now));
     return [sideOpen(d) ? 'go_' + d : 'none_' + d];
   }
   // "গাড়ি আছে?", "মানুষ আছে?": ওই দলের সবচেয়ে কাছের নিশ্চিত জিনিসটা কোথায়; না দেখলে null
@@ -755,6 +823,8 @@ function createEngine(hooks, cfg = ENGINE_CFG) {
       for (const d of LANE_DIRS) if (rank(d) >= 2) st.told[d] = { rank: rank(d), group: st.lanes[d].group, at: now, n: 0 };
       if (rank('center') >= 2) { startHalt(now, st.lanes.center.group); st.aheadAt = now; st.go = { dir: wayAround(now) || 'search', at: now }; }
     },
+    // কল বা সাহায্যের পর্দা খোলা (js/act.js): "যেকোনো জায়গায় ট্যাপ করুন"-এর উপর দিয়ে সাধারণ কথা নয়, শুধু বিপদ
+    setHold(q) { const was = st.hold; st.hold = q; if (was && !q && !st.quiet) this.setQuiet(false); },
     stopped: () => !!st.halt || rank('center') >= 2,   // সামনে বাধা: অন্য কথা (মোড়, গলি) পরে
     reset() { st = freshState(); },
     get state() { return st; },

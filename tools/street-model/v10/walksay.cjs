@@ -1,0 +1,5 @@
+// দেয়ালের দিকে হাঁটা: প্রথম সতর্কতা কত দূরে, আর ২.৫ মিটারের ভেতরে কোনো "এগোন"। walksay.cjs <dump> <repo>
+const {execFileSync}=require('child_process');const [,,f,repo,v]=process.argv;const out=execFileSync('node',['/root/sim/play10.cjs',f,repo,'out','v'],{maxBuffer:1e9}).toString().split('\n');const D=JSON.parse(require('fs').readFileSync(f)),S={};for(const k in D)S[k]=[];
+for(const l of out){const m=l.match(/^(\S+) ([\d.]+) (\d) (.*)$/);if(m&&S[m[1]])S[m[1]].push([6-.14*(m[2]*5),m[4].trim()]);}
+let go=0,never=0,late=0;const first=[];for(const[k,a]of Object.entries(S)){const w=a.find(x=>/বাধা|থামুন|একদম সামনে|একটু সামনে/.test(x[1])&&!/চেনা বাধা নেই/.test(x[1]));const g=a.filter(x=>x[0]<2.5&&/সোজা এগোন|ধীরে এগোন|এবার হাঁটুন|সোজা হাঁটুন/.test(x[1])&&!/থামুন/.test(x[1]));if(g.length)go++;if(!w)never++;else{first.push(w[0]);if(w[0]<1.4)late++;}if(v)console.log(k.slice(0,8),a.map(x=>x[0].toFixed(1)+' '+x[1].slice(0,60)).join(' | '));}
+first.sort((a,b)=>a-b);console.log('মোট',Object.keys(S).length,'সতর্ক করেনি',never,'১.৪ মি.-এর কমে সতর্ক',late,'মাঝামাঝি প্রথম সতর্কতা',first[first.length>>1]?.toFixed(1),'২.৫ মি.-এর ভেতরে "এগোন" বলেছে',go);
