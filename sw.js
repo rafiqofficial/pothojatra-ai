@@ -1,6 +1,6 @@
 // অফলাইন: প্রথমবার খোলার পর অ্যাপ, লাইব্রেরি, মডেল আর সব কথা ফোনে জমা থাকে।
-importScripts('js/clips.js?v=21');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
-const APP = 'pothojatra-v21';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
+importScripts('js/clips.js?v=22');               // সংখ্যাটা APP-এর সাথে বাড়ান, নইলে পুরনো তালিকা থেকে যেতে পারে
+const APP = 'pothojatra-v22';                     // অ্যাপের ফাইল বদলালে সংখ্যা বাড়ান
 const HEAVY = 'pothojatra-heavy-v1';              // লাইব্রেরি: অ্যাপ আপডেটে আবার নামে না
 const OURS = 'pothojatra-ours-v7';                // নিজেদের শেখানো মডেল (~১২ MB): নতুন করে শেখালে সংখ্যা বাড়ান
 const SPEECH = 'pothojatra-speech-v6';            // কথার ক্লিপ: অডিও নতুন করে বানালে সংখ্যা বাড়ান
@@ -8,9 +8,7 @@ const VOICEPACK = 'pothojatra-voicepack-v1';      // প্রশ্ন শো�
 const KEEP = [APP, HEAVY, OURS, SPEECH, VOICEPACK];
 const APP_FILES = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icon.svg',
-  'fonts/hind-siliguri-bengali-600.woff2', 'fonts/hind-siliguri-bengali-700.woff2', 'fonts/hind-siliguri-latin-600.woff2', 'fonts/hind-siliguri-latin-700.woff2',
-  'fonts/galada-bengali.woff2', 'fonts/galada-latin.woff2',
-  'fonts/noto-sans-bengali-bengali.woff2', 'fonts/noto-sans-bengali-latin.woff2',
+  'fonts/noto-serif-bengali-bengali.woff2', 'fonts/noto-serif-bengali-latin.woff2', 'img/alor-poth.webp',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   ...['phrases', 'clips', 'thresholds', 'learn', 'engine', 'path', 'street', 'money', 'intents', 'listen', 'audio', 'lanes', 'app', 'ask', 'torch', 'watch', 'sos', 'aid', 'act', 'safety', 'map', 'where',
     'practice', 'feedback', 'asr-core', 'voice-worker', 'mic-worklet'].map((f) => `js/${f}.js`),

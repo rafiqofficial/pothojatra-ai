@@ -9,9 +9,8 @@
 | Google AI Studio, Gemini 3.8 Flash TTS, কণ্ঠ "Enzo" | AI কণ্ঠের ক্লিপ (টিম নিজে বানিয়েছে, অ্যাপে শুধু তৈরি অডিও) | Google-এর শর্ত অনুযায়ী তৈরি অডিও | aistudio.google.com |
 | DeepLab v3 ADE20K | শুধু পরীক্ষার পেজে (seg-test.html) | Apache-2.0 | github.com/tensorflow/models |
 | MobileNetV3-Small (ImageNet-এ শেখানো শুরুর ওজন, timm থেকে) | কাছ থেকে দ্বিতীয়বার দেখা: গাড়ির নাম আর টাকার নোট; আর ফুটপাতের ধাপ (`models/vehicle`, `models/note`, `models/step`), নিচের ছবি দিয়ে আমরা শেখিয়েছি | Apache-2.0 | github.com/huggingface/pytorch-image-models |
-| Galada | নামের ফন্ট | OFL-1.1 | fonts.google.com/specimen/Galada |
-| Hind Siliguri | শিরোনাম ও বোতামের ফন্ট | OFL-1.1 | github.com/itfoundry/hind-siliguri |
-| Noto Sans Bengali | লেখার ফন্ট | OFL-1.1 | github.com/notofonts/bengali |
+| Noto Serif Bengali (The Noto Project Authors) | সব লেখার ফন্ট; "পথযাত্রা" নামটাও এর অক্ষর থেকে আঁকা, শেষের আ-কার লম্বা করা | OFL-1.1 | github.com/notofonts/bengali |
+| MakeHuman base mesh | শুরুর পর্দা ও আইকনের ছবিতে মানুষটার শরীরের মূল গড়ন; বাকি দৃশ্য আর পোশাক নিজেদের বানানো 3D | CC0 1.0 | github.com/makehumancommunity/makehuman |
 
 ## নিজেদের শেখানো মডেল (`models/street`, `models/taka`, `models/general`-এর বাড়তি অংশ)
 

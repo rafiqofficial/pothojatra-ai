@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#4B1F5C">
+  <meta name="theme-color" content="#120E0A">
   <title>পথযাত্রা AI</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -13,7 +13,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="পথযাত্রা">
   <meta name="description" content="দৃষ্টি প্রতিবন্ধী মানুষের হাঁটার সহকারী। সাদা ছড়ির বিকল্প নয়।">
-  <link rel="preload" href="fonts/hind-siliguri-bengali-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/noto-serif-bengali-bengali.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="img/alor-poth.webp" as="image">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -24,7 +25,8 @@
   <main id="start-screen" class="home">
     <header class="home-head">
       <div>
-        <h1>পথযাত্রা</h1>
+        <!-- নামটা আঁকা: Noto Serif Bengali Bold থেকে, শেষের আ-কার একটু লম্বা। পর্দা-পাঠক আসল লেখাটাই পড়ে -->
+        <h1><span class="sr">পথযাত্রা</span><svg viewBox="0 -870 3000 1146" aria-hidden="true"><defs><linearGradient id="nm" gradientUnits="userSpaceOnUse" x1="0" y1="-760" x2="0" y2="200"><stop offset="0" stop-color="#FFFAEE"/><stop offset=".55" stop-color="#FFE9BF"/><stop offset="1" stop-color="#F2BB62"/></linearGradient></defs><path fill="url(#nm)" d="M614 35L532 -1L532 -367L537 -290Q511 -346 482 -389Q453 -433 422 -463Q391 -492 359 -508Q327 -523 296 -523Q267 -523 240 -508Q214 -493 192 -464Q171 -436 155 -397L118 -417Q132 -429 151 -436Q171 -444 193 -444Q227 -444 249 -422Q270 -401 270 -363Q270 -342 265 -326Q260 -309 251 -291L241 -310L415 -489L496 -393L240 -133L149 -228Q175 -247 193 -270Q210 -294 210 -322Q210 -337 205 -346Q199 -355 190 -360Q180 -364 167 -364Q150 -364 135 -357Q119 -351 103 -337L0 -426Q35 -488 77 -534Q120 -580 168 -605Q217 -630 269 -630Q323 -630 373 -605Q423 -581 467 -530Q510 -479 543 -401L540 -396Q537 -448 534 -488Q532 -529 532 -568L532 -710L539 -713L607 -677L614 -622L693 -622L736 -550L621 -550L621 33ZM1222 24L1153 -18Q1119 -73 1068 -111Q1017 -149 954 -171Q892 -193 822 -199L770 -345Q811 -344 851 -349Q890 -353 922 -367Q954 -380 973 -403Q993 -427 993 -462Q993 -494 975 -515Q957 -536 924 -536Q905 -536 890 -528Q876 -521 865 -505L864 -549Q885 -539 895 -522Q905 -505 905 -480Q905 -446 884 -425Q862 -404 823 -404Q784 -404 756 -429Q729 -455 729 -506Q729 -541 748 -568Q767 -595 802 -610Q837 -625 886 -625Q941 -625 986 -601Q1031 -577 1058 -534Q1085 -490 1085 -432Q1085 -380 1064 -342Q1043 -304 1001 -282Q959 -259 892 -253L856 -303Q896 -292 938 -276Q981 -261 1022 -237Q1062 -213 1097 -178Q1132 -143 1155 -93L1141 -76L1141 -710L1148 -713L1216 -677L1224 -622L1303 -622L1345 -550L1231 -550L1231 22ZM1798 24L1728 -19Q1695 -68 1647 -103Q1599 -137 1541 -158Q1483 -179 1416 -187L1356 -325Q1374 -337 1399 -352Q1424 -368 1452 -383Q1480 -399 1507 -412Q1533 -425 1554 -433L1561 -395Q1538 -415 1507 -429Q1476 -443 1440 -452Q1404 -461 1363 -466L1276 -622L1878 -622L1921 -550L1806 -550L1806 22ZM1717 -76L1717 -550L1416 -550L1417 -572Q1481 -544 1527 -511Q1574 -479 1608 -440Q1642 -402 1669 -353Q1635 -336 1598 -315Q1561 -295 1526 -274Q1492 -252 1464 -231L1450 -289Q1498 -276 1550 -255Q1601 -234 1648 -198Q1696 -162 1731 -100ZM2048 35L1966 -1L1966 -455Q1960 -492 1944 -521Q1928 -550 1898 -550L1893 -550L1851 -622L1887 -622Q1913 -622 1932 -608Q1951 -595 1964 -567Q1977 -539 1984 -496L1974 -493Q1970 -528 1968 -565Q1966 -601 1966 -616L1966 -710L1973 -713L2041 -677L2048 -622L2128 -622L2170 -550L2055 -550L2055 33ZM2725 90L2665 55Q2640 21 2614 10Q2587 -1 2556 -1Q2524 -1 2493 4Q2463 8 2431 13Q2400 17 2363 17Q2310 17 2264 -4Q2218 -24 2190 -70Q2162 -116 2162 -192Q2162 -225 2168 -260Q2173 -295 2182 -326L2236 -317Q2230 -293 2228 -273Q2225 -253 2225 -235Q2225 -175 2262 -144Q2299 -113 2357 -113Q2390 -113 2414 -115Q2437 -117 2459 -120Q2481 -122 2509 -122Q2537 -122 2561 -114Q2586 -106 2609 -86Q2632 -66 2654 -26Q2651 -44 2649 -67Q2646 -90 2645 -115Q2644 -140 2644 -162L2644 -379Q2644 -409 2634 -423Q2625 -437 2602 -437Q2582 -437 2562 -425Q2542 -413 2526 -393Q2509 -372 2499 -349Q2488 -326 2489 -303L2426 -311Q2435 -324 2451 -331Q2467 -339 2483 -339Q2520 -339 2541 -316Q2562 -293 2562 -258Q2562 -220 2535 -192Q2508 -165 2457 -165Q2407 -166 2374 -197Q2341 -229 2341 -287Q2341 -332 2362 -372Q2382 -413 2417 -444Q2452 -476 2496 -494Q2541 -512 2589 -512Q2660 -512 2697 -475Q2733 -438 2733 -377L2733 87ZM2142 -550L2100 -622L2781 -622L2823 -550ZM2869 -567L2869 -742C2871 -800 2907 -838 2979 -862C2961 -826 2958 -790 2958 -740L2958 10C2957 112 2917 196 2803 268C2855 186 2869 100 2869 8L2869 -455Q2863 -492 2847 -521Q2831 -550 2801 -550L2796 -550L2754 -622L2790 -622Q2816 -622 2835 -608Q2854 -594 2869 -567Z"/></svg></h1>
         <p class="tagline">ক্যামেরা দেখে, কানে কানে পথ বলে</p>
       </div>
       <button id="btn-settings" class="icon-btn" aria-label="সেটিংস খুলুন">
@@ -32,53 +34,8 @@
       </button>
     </header>
     <div class="scene" aria-hidden="true">
-      <!-- ভোরের ঢাকা: সাদা ছড়ি হাতে একজন মানুষ, জট পাকানো তার, রিকশা, ফুটপাতের ট্যাকটাইল পথ। ছড়ির ডগা থেকে শব্দের ঢেউ = অ্যাপের কাজ -->
-      <svg viewBox="0 190 390 430" preserveAspectRatio="xMidYMax meet">
-        <defs>
-          <radialGradient id="s-glow"><stop offset="0" stop-color="#FFF4D2"/><stop offset=".35" stop-color="#FFDF9E" stop-opacity=".75"/><stop offset="1" stop-color="#FFB072" stop-opacity="0"/></radialGradient>
-          <linearGradient id="s-far" x2="0" y2="1"><stop offset="0" stop-color="#F58B6C"/><stop offset="1" stop-color="#FFC08A"/></linearGradient>
-          <linearGradient id="s-mid" x2="0" y2="1"><stop offset="0" stop-color="#C64F6B"/><stop offset="1" stop-color="#EE8468"/></linearGradient>
-          <linearGradient id="s-near" x2="0" y2="1"><stop offset="0" stop-color="#7D2C5E"/><stop offset="1" stop-color="#B34768"/></linearGradient>
-          <linearGradient id="s-road" x2="0" y2="1"><stop offset="0" stop-color="#F09263"/><stop offset=".35" stop-color="#B94A66"/><stop offset="1" stop-color="#6E2456"/></linearGradient>
-          <linearGradient id="s-path" x2="0" y2="1"><stop offset="0" stop-color="#8E3463"/><stop offset=".45" stop-color="#5E1D4E"/><stop offset="1" stop-color="#3A1033"/></linearGradient>
-          <linearGradient id="pj" x2="1" y2="0"><stop offset="0" stop-color="#D9A2A0"/><stop offset=".5" stop-color="#FBE6DA"/><stop offset="1" stop-color="#FFF8EC"/></linearGradient>
-          <linearGradient id="s-hood" x2="1" y2="1"><stop offset="0" stop-color="#2FA394"/><stop offset="1" stop-color="#166A6E"/></linearGradient>
-        </defs>
-        <circle cx="272" cy="396" r="230" fill="url(#s-glow)"/><circle cx="272" cy="396" r="58" fill="#FFF9E6"/>
-        <g fill="none" stroke="#5B2350" stroke-width="2.4" stroke-linecap="round"><path d="M58 236q7-8 12 0q6-8 13-1M92 254q5-6 9 0q5-6 10-1M34 262q4-5 7 0q4-5 8-1"/></g>
-        <path fill="url(#s-far)" d="M-500 500V400h60v-26h50v40h44v-60h60v36h52v-52h50v40h46v-20h38v-24h30v18l6-2V352q1-9 4-13q3 4 4 13v24h8q0-22 22-34q22 12 22 34h8V352q1-9 4-13q3 4 4 13v40h34v-30h40v46h30v-28h44v36h52v-44h40v20h50v-46h60v66h44v-34h70v50h60v72z"/>
-        <path fill="url(#s-mid)" d="M-500 502V430h70v-40h60v50h66v-34h54v44h50v-60h52v30h20v-42h9v-9h16v9h31v60h22v-24h34v44h62v26h46v-40h28v-46h10v-8h18v8h26v58h36v-26h60v44h70v-60h70v52h80v46z"/>
-        <path fill="#FFD892" d="M-24 421h6v9h-6zM-24 438h6v9h-6zM-24 455h6v9h-6zM-11 404h6v9h-6zM-11 438h6v9h-6zM-11 455h6v9h-6zM2 404h6v9h-6zM2 421h6v9h-6zM2 455h6v9h-6zM330 425h6v9h-6zM330 442h6v9h-6zM343 408h6v9h-6zM343 442h6v9h-6zM343 459h6v9h-6zM356 408h6v9h-6zM356 425h6v9h-6zM356 459h6v9h-6zM369 425h6v9h-6zM369 442h6v9h-6z"/>
-        <path fill="url(#s-near)" d="M-500 504V452h84v24h70v-44h64v40h90v-24h54v24h60v-40h12v-10h18v10h26v34h40v26h84v8zM398 504v-60h30v-12h22v12h40v24h90v-30h70v66z"/>
-        <path fill="#FFE2A6" opacity=".55" d="M-600 478H990v26H-600z"/>
-        <!-- নারকেল গাছ -->
-        <g stroke="#3A1033" fill="none" stroke-linecap="round"><path stroke-width="6" d="M22 506Q30 440 18 372"/><g stroke-width="5"><path d="M18 372q-26-16-48 6M18 372q-20-30-44-24M18 372q-2-30-22-44M18 372q14-28 38-28M18 372q26-16 46 4M18 372q20 0 34 26M18 372q-22 4-32 28"/></g></g>
-        <!-- খুঁটি আর জট পাকানো তার -->
-        <g stroke="#3A1033" fill="none" stroke-linecap="round"><path stroke-width="8" d="M346 226V506"/><path stroke-width="5" d="M318 246h58M324 262h46"/>
-          <g stroke-width="1.8"><path d="M-200 236Q80 320 320 246M-200 250Q90 338 330 246M-200 258Q90 330 336 262M-200 284Q110 344 346 262M-200 270Q110 352 326 262M322 246Q420 292 640 244M362 246Q440 282 640 252M340 262Q440 316 640 268M334 262Q356 300 350 326M342 262Q322 290 348 312M352 262q22 26 4 56"/></g></g>
-        <rect x="354" y="258" width="22" height="32" rx="4" fill="#3A1033"/><path d="M356 260h5v28h-5z" fill="#A34A6E"/>
-        <g fill="#2A0A26"><path d="M150 296q7-6 14 1l8-1l-7 5q-4 7-15 4l-9 5z"/><path d="M172 298q6-5 12 1l7-1l-6 4q-4 6-13 4l-8 4z"/></g>
-        <path fill="url(#s-road)" d="M-600 500H990V760H-600z"/><path fill="#FFD48F" opacity=".5" d="M246 500h54l34 60h-118z"/>
-        <g transform="translate(27 16) scale(.86)">
-          <!-- রিকশা -->
-          <g transform="translate(8 474) scale(1.08)"><path d="M4 98q70-12 160 0q-70 10-160 0z" fill="#4A1745" opacity=".45"/><path d="M8 36Q8-14 62-12L74 36z" fill="url(#s-hood)"/><path d="M8 36Q8-14 62-12l-5 9Q22-4 20 36z" fill="#FFC45C"/><path d="M30 36Q32 8 58 4M46 36Q48 16 64 12" stroke="#FFC45C" stroke-width="2.5" fill="none"/><path d="M4 36h74l-4 26H14z" fill="#D8324A"/><path d="M10 44h64" stroke="#FFC45C" stroke-width="4" stroke-dasharray="4 5"/><path d="M76 56L112 42L130 74M112 42l-7-16h18M96 48l-4-14h-10" stroke="#3A1033" stroke-width="4.5" fill="none" stroke-linecap="round"/><g fill="none" stroke="#3A1033" stroke-width="4.5"><circle cx="34" cy="74" r="22"/><circle cx="130" cy="76" r="20"/></g><path d="M34 52v44M12 74h44M18 58l32 32M50 58L18 90M130 56v40M110 76h40M116 62l28 28M144 62l-28 28" stroke="#3A1033" stroke-width="1.3"/></g>
-          <!-- ফুটপাত আর ট্যাকটাইল পথ -->
-          <path d="M-800 790L1200 520V1100H-800z" fill="url(#s-path)"/><path d="M-800 790L1200 520v8L-800 801z" fill="#FFB07A"/>
-          <g transform="translate(200 700) rotate(-7.7)"><path d="M-900 -13H1100V13H-900z" fill="#D98A4A"/><g stroke="#FFD089" stroke-width="5" stroke-linecap="round"><path d="M-300 -9v18"/><path d="M-287 -9v18"/><path d="M-274 -9v18"/><path d="M-261 -9v18"/><path d="M-248 -9v18"/><path d="M-235 -9v18"/><path d="M-222 -9v18"/><path d="M-209 -9v18"/><path d="M-196 -9v18"/><path d="M-183 -9v18"/><path d="M-170 -9v18"/><path d="M-157 -9v18"/><path d="M-144 -9v18"/><path d="M-131 -9v18"/><path d="M-118 -9v18"/><path d="M-105 -9v18"/><path d="M-92 -9v18"/><path d="M-79 -9v18"/><path d="M-66 -9v18"/><path d="M-53 -9v18"/><path d="M-40 -9v18"/><path d="M-27 -9v18"/><path d="M-14 -9v18"/><path d="M-1 -9v18"/><path d="M12 -9v18"/><path d="M25 -9v18"/><path d="M38 -9v18"/><path d="M51 -9v18"/><path d="M64 -9v18"/><path d="M77 -9v18"/><path d="M90 -9v18"/><path d="M103 -9v18"/><path d="M116 -9v18"/><path d="M129 -9v18"/><path d="M142 -9v18"/><path d="M155 -9v18"/><path d="M168 -9v18"/><path d="M181 -9v18"/><path d="M194 -9v18"/><path d="M207 -9v18"/><path d="M220 -9v18"/><path d="M233 -9v18"/><path d="M246 -9v18"/><path d="M259 -9v18"/><path d="M272 -9v18"/><path d="M285 -9v18"/><path d="M298 -9v18"/><path d="M311 -9v18"/><path d="M324 -9v18"/><path d="M337 -9v18"/><path d="M350 -9v18"/><path d="M363 -9v18"/><path d="M376 -9v18"/><path d="M389 -9v18"/><path d="M402 -9v18"/><path d="M415 -9v18"/><path d="M428 -9v18"/><path d="M441 -9v18"/><path d="M454 -9v18"/><path d="M467 -9v18"/><path d="M480 -9v18"/><path d="M493 -9v18"/><path d="M506 -9v18"/><path d="M519 -9v18"/><path d="M532 -9v18"/><path d="M545 -9v18"/><path d="M558 -9v18"/><path d="M571 -9v18"/><path d="M584 -9v18"/><path d="M597 -9v18"/></g></g>
-          <path d="M96 676Q0 712 -150 716Q-60 740 60 716Q190 700 262 690L240 676z" fill="#2A0A26" opacity=".5"/>
-          <g class="rings" fill="none" stroke="#fff"><ellipse cx="326" cy="676" rx="20" ry="7" stroke-width="5"/><ellipse cx="326" cy="676" rx="46" ry="16" stroke-width="4" opacity=".8"/><ellipse cx="326" cy="676" rx="78" ry="27" stroke-width="3" opacity=".5"/></g>
-          <g transform="translate(-10 26)">
-<path d="M152 520Q146 572 128 600Q112 628 92 642L106 656Q138 640 156 610Q176 576 186 532z" fill="#4a1640"/><path d="M84 640Q92 634 104 646L110 660Q96 668 82 658Q74 648 84 640z" fill="#2a0a26"/>
-<path d="M164 520Q190 562 200 596Q206 624 204 648L224 650Q230 616 222 584Q212 548 206 516z" fill="#3a1033"/><path d="M202 644h24q22 6 30 18q0 6-6 6h-48z" fill="#2a0a26"/>
-<path d="M150 372Q134 384 126 430Q122 456 132 486L146 482Q142 452 148 430z" fill="#d69c90"/><path d="M131 482q10-6 16 0q4 14-4 22q-12-2-12-22z" fill="#7a3f2b"/>
-<path d="M150 366Q172 352 200 364Q214 380 214 430Q218 492 224 548Q180 562 140 546Q146 480 142 430Q140 384 150 366z" fill="url(#pj)"/><path d="M206 372Q216 392 215 430Q218 492 224 548l-10 3Q208 480 206 430z" fill="#fffdf6"/>
-<path d="M176 340h22l4 26q-14 12-30 0z" fill="#7a3f2b"/><path d="M166 306Q164 276 192 272Q220 274 220 304Q222 312 226 320Q226 325 219 326Q219 344 204 348Q178 350 170 330z" fill="#8f4d34"/><path d="M163 318Q154 272 186 262Q216 256 224 284Q212 292 194 290Q184 298 184 314Q176 312 178 324Q170 330 163 318z" fill="#2a0a26"/>
-<path d="M198 300L225 298Q226 314 214 316Q202 316 198 300z" fill="#160414"/><path d="M198 302L180 306" stroke="#160414" stroke-width="4" /><circle cx="182" cy="322" r="5" fill="#fff"/><path d="M182 326Q184 356 192 372" stroke="#fff" stroke-width="2.4" fill="none" />
-<path d="M196 380Q214 384 218 406Q224 436 252 446L250 462Q212 462 200 430Q190 400 196 380z" fill="#fff3e6"/><path d="M200 430Q212 462 250 462l1-7Q218 452 207 426z" fill="#e8b7a8"/><path d="M249 444q14-3 20 6q0 14-14 14l-8-3z" fill="#8f4d34"/>
-<path d="M250 436L336 648" stroke="#fff" stroke-width="8" stroke-linecap="round" /><path d="M311 586L330 633" stroke="#e5311d" stroke-width="8" /><path d="M246 426L262 466" stroke="#2a0a26" stroke-width="10" stroke-linecap="round" />
-</g>
-        </g>
-      </svg>
+      <!-- আলোর পথ: গোল দরজার ওপারে ভোর, সাদা ছড়ি হাতে একজন মানুষ, হলুদ ট্যাকটাইল পথ। নিজেদের বানানো 3D ছবি (CREDITS.md) -->
+      <img src="img/alor-poth.webp" width="1440" height="1800" alt="" decoding="async">
     </div>
 
     <button id="btn-start" class="start" disabled aria-label="হাঁটা শুরু করুন। ক্যামেরা চালু হবে।" aria-describedby="load-status">

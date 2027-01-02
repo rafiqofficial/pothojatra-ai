@@ -43,11 +43,13 @@ Assistive walking companion for visually impaired users in Bangladesh. Runs in A
 
 ## Code map
 - `js/engine.js` decides what to say (tracking, zones, approach warning, `query(dir)`). `js/phrases.js` holds every phrase. After changing phrases run `node tools/gen-phrases.js` (rebuilds phrases.md and js/clips.js), then make the clips.
-- `js/lanes.js` draws one white line that bends toward the suggested side, and the three labels at the bottom. No colour fills over the camera and nothing that flashes: the owner disliked the red and yellow stripes. Never green: open never means "safe".
+- `js/lanes.js` draws one cream line that bends toward the suggested side, and the three labels at the bottom. No colour fills over the camera and nothing that flashes: the owner disliked the red and yellow stripes. Never green: open never means "safe".
 - `js/path.js` reads the clearance and ground outputs (open sides, alleys, visible ground). `js/act.js` is the full-screen tap for calls and messages, `js/aid.js` the one-time help setup.
 - `js/watch.js` warns about darkness, a covered lens or a tilted phone. `js/safety.js` is the no-response alarm.
 - `sw.js`: raise `APP` when app files change, `SPEECH` when clips are remade, `HEAVY` when the model or libraries change.
 - Tests: `node --test tests/*.test.js`.
 
 ## Design
-- Idea "ভোরের ঢাকা" (chosen by the owner): dawn over a Dhaka street, a person with a white cane, tangled wires, a rickshaw, tactile paving. Violet-to-gold sky, plum #3A1033 panels, orange #FF8A4C accent, cane white, red only for vehicle danger/SOS. Galada for the title, Hind Siliguri for headings and buttons, Noto Sans Bengali for text. Camera screen: floating buttons at the bottom, no panel behind them.
+- Idea "আলোর পথ" (chosen by the owner, 2 Jan, version 13; it replaced "ভোরের ঢাকা"): a dark wall with a round opening full of dawn light, and a person with a white cane walking a yellow tactile path. Warm black #120E0A, cream #FFF6E4, gold #FFD58A / #E9CFA0 thin borders, red only for danger and SOS. One font everywhere, Noto Serif Bengali, chosen by the owner. The name on the home screen is a drawn SVG in index.html (Noto Serif Bengali Bold with a longer last aa-kar); its real text stays in `.sr` for screen readers.
+- `img/alor-poth.webp` is our own 3D picture. `.scene` in css/app.css sizes it so that the feet and the cane tip always stay above the start button; check 320x568, 390x664 and 1280x800 after changing that.
+- Camera screen: the picture only darkens toward the bottom so that the text can be read. The message sits above the three labels, then the small buttons, then SOS, the round light (ask) and stop.

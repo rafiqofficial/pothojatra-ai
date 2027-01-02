@@ -641,7 +641,7 @@ function drawBoxes(dets) {
     const zone = zoneOf(d.box, 1, !!group && byFoot(CLASS_TO_GROUP[d.cls]), CLASS_TO_GROUP[d.cls]);
     const used = group && d.score >= Thresholds.of(d.cls);
     if (!used && !statsOn) continue;   // উপেক্ষিত বস্তু শুধু debug চালু থাকলে (ধূসর)
-    const color = !used ? '#9AA3AE' : dir === 'center' && zone === 'near' ? '#FF5A4C' : '#FF8A4C';
+    const color = !used ? '#9AA3AE' : dir === 'center' && zone === 'near' ? '#FF5A4C' : '#FFD58A';
     octx.strokeStyle = color;
     octx.lineWidth = 3;
     octx.strokeRect(X(d.box.x1), Y(d.box.y1), (d.box.x2 - d.box.x1) * dw, (d.box.y2 - d.box.y1) * dh);
