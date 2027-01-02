@@ -48,10 +48,10 @@ const Act = (() => {
   const callView = (c, say) => ({ href: telHref(c.number), title: `${c.name}কে ফোন`, icon: 'call', say, ms: AID_OPEN_MS,
     note: isApple() ? 'ট্যাপের পরে iPhone একবার জিজ্ঞেস করবে, তখন Call চাপুন।' : 'ট্যাপের পরে সবুজ কল বোতাম চাপতে হতে পারে।' });
   // বার্তা তৈরি, এবার ফোনের অটোমেশন ডাকা। what: 'sos' | 'message'
-  function hand(what, c, body, my) {
-    const both = what === 'sos', title = both ? 'সাহায্য চাই' : `${c.name}কে বার্তা`, icon = both ? 'call' : 'message';
+  function hand(what, c, body, my, loc = false) {
+    const both = what === 'sos', title = both ? 'সাহায্য চাই' : `${c.name}কে ${loc ? 'লোকেশন' : 'বার্তা'}`, icon = both ? 'call' : loc ? 'location' : 'message';
     if (Aid.kind() === 'shortcut') {
-      panel({ href: shortcutHref(what, body), title, icon, say: both ? 'tap_help' : 'tap_send', ms: AID_OPEN_MS,
+      panel({ href: shortcutHref(what, body), title, icon, say: both ? 'tap_help' : loc ? 'tap_loc_any' : 'tap_send', ms: AID_OPEN_MS,
         note: both ? `ট্যাপ করলে ${c.name}-এর কাছে বার্তা যাবে, তারপর কল হবে।` : `ট্যাপ করলে ${c.name}-এর কাছে বার্তা যাবে।`,
         tap: () => {
           // শর্টকাট না খুললে (নাম মেলেনি, মুছে গেছে) দাঁড় করিয়ে না রেখে কলের পর্দা
@@ -94,7 +94,7 @@ const Act = (() => {
       body = sosMessage(loc, true);
     }
     // অটোমেশনে একটাই নম্বর বসানো থাকে (প্রথম জনের), তাই অন্য কারো নাম বললে আগের নিয়মে
-    if (Aid.ready('message') && c === list[0]) { hand('message', c, body, my); return; }
+    if (Aid.ready('message') && c === list[0]) { hand('message', c, body, my, kind === 'location'); return; }
     const app = via();
     panel({ href: app === 'wa' ? waHref(c.number, body) : smsHref(c.number, body), icon: kind,
       title: `${c.name}কে ${kind === 'location' ? 'লোকেশন' : 'মেসেজ'}`, say: kind === 'location' ? 'tap_loc' : 'tap_msg',

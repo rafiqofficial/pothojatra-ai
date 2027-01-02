@@ -16,6 +16,7 @@ const GROUPS = {
   // ঢাকার রাস্তার মডেল (js/street.js)। ground: মাটিতে লাগানো, দূরত্ব নিচের প্রান্ত দেখে; stop: সামনে কাছে হলে "থামুন"
   rickshaw:   { bn: 'রিকশা',        vehicle: true },
   cng:        { bn: 'সিএনজি',       vehicle: true },
+  auto:       { bn: 'অটোরিকশা',     vehicle: true, later: 'rickshaw' }, // ইজিবাইক; রেকর্ড না থাকলে "রিকশা"
   van:        { bn: 'ভ্যানগাড়ি',     vehicle: true },
   pole:       { bn: 'খুঁটি',         vehicle: false, stop: true, ground: true },
   stairs:     { bn: 'সিঁড়ি',         vehicle: false, stop: true, ground: true },
@@ -55,7 +56,7 @@ const CLASS_TO_GROUP = {
   'potted plant': 'plant', suitcase: 'obstacle',
   'fire hydrant': 'obstacle', 'parking meter': 'obstacle',
   // ঢাকার রাস্তার মডেল
-  rickshaw: 'rickshaw', cng: 'cng', van: 'van', auto: 'car', pole: 'pole', pillar: 'pole', stairs: 'stairs', hole: 'hole',
+  rickshaw: 'rickshaw', cng: 'cng', van: 'van', auto: 'auto', pole: 'pole', pillar: 'pole', stairs: 'stairs', hole: 'hole',
   broken: 'broken', heap: 'heap',
   stall: 'stall', barrier: 'barrier', obstacle: 'obstacle', bump: 'obstacle',
   // সাধারণ মডেলে আমাদের যোগ করা জিনিস
@@ -173,8 +174,8 @@ for (const cls of ['dustbin', 'bucket', 'box', 'cone', 'sign', 'tree', 'broken',
   JOIN(whatId(cls), GROUPS[cls].bn, ['name_' + cls]);
 }
 // ইজিবাইক/অটো: নিজের ক্লিপ এখনো নেই, তাই "গাড়ি" বলা হয় (আগে প্রায়ই "বাস" বা "ট্রাক" বলত)
-COCO_BN.auto = 'ইজিবাইক';
-JOIN(whatId('auto'), PHRASES[whatId('car')].text, [whatId('car')]);
+COCO_BN.auto = 'অটোরিকশা';
+LATER(whatId('auto'), 'মনে হচ্ছে অটোরিকশা', [whatId('rickshaw')]);
 
 // গর্ত: মডেল নিশ্চিত নয়, তাই ছড়ি দিয়ে দেখতে বলা
 if (GROUPS.hole) {
@@ -328,3 +329,48 @@ SAY('zebra_ahead', 'সামনে জেব্রা ক্রসিং দে
 SAY('zebra_none', 'জেব্রা ক্রসিং দেখতে পাচ্ছি না');
 SAY('which_way', 'কোন দিকে যাবেন? পর্দার বামে, মাঝে বা ডানে ট্যাপ করুন');
 SAY('where_none', 'এই জায়গার মোড় বা গলি আমি চিনতে পারছি না');
+
+// ---------- সংস্করণ ১২: এক কথায় পুরো নির্দেশ (js/engine.js) ----------
+// অটোরিকশার নিজের ক্লিপ না থাকলে "রিকশা"
+for (const id of Object.keys(PHRASES)) {
+  if (/^auto_/.test(id)) PHRASES[id].instead = [id.replace(/^auto/, 'rickshaw')];
+}
+LATER('wall_ahead', 'সামনে দেয়াল, থামুন', ['blocked_ahead']);
+LATER('block_turn', 'সামনে বাধা আছে, থামুন। একবার ডানে, একবার বামে ঘুরে দেখুন', ['blocked_ahead', 'scan_ask']);
+LATER('side_blocked', 'এদিকেও বাধা আছে', ['blocked_ahead']);
+LATER('right_open', 'ডানে বাধা দেখছি না। ছড়ি দিয়ে দেখে এবার হাঁটুন', ['scan_open']);
+LATER('left_open', 'বামে বাধা দেখছি না। ছড়ি দিয়ে দেখে এবার হাঁটুন', ['scan_open']);
+LATER('many_wait', 'সামনে অনেক বাধা। একটু অপেক্ষা করুন', ['stop_now']);
+LATER('no_way', 'সামনে আর পথ নেই, থামুন', ['blocked_ahead']);
+LATER('bad_road', 'এই রাস্তাটা আপনার জন্য নিরাপদ মনে হচ্ছে না। অন্য রাস্তা দিয়ে যান', ['search_on']);
+LATER('free_center', 'সামনে পথ খোলা দেখছি। ছড়ি দিয়ে এগিয়ে যান', ['go_on']);
+LATER('block_cr', 'সামনে আর ডানে বাধা, বামে পথ খোলা দেখছি। ছড়ি দিয়ে একটু বামে চাপুন', ['obstacle_mid', 'go_left']);
+LATER('block_cl', 'সামনে আর বামে বাধা, ডানে পথ খোলা দেখছি। ছড়ি দিয়ে একটু ডানে চাপুন', ['obstacle_mid', 'go_right']);
+LATER('block_lr', 'ডানে আর বামে বাধা, মাঝখানে পথ খোলা দেখছি। ছড়ি দিয়ে সোজা হাঁটুন', ['sides_both', 'go_middle']);
+LATER('free_left', 'বামে পথ খোলা দেখছি। ছড়ি দিয়ে একটু বামে চাপুন', ['go_left']);
+LATER('free_right', 'ডানে পথ খোলা দেখছি। ছড়ি দিয়ে একটু ডানে চাপুন', ['go_right']);
+LATER('gone_far', 'এখন আর বাধা দেখছি না। ছড়ি দিয়ে সামনে হাঁটুন', ['go_on']);
+LATER('came_near', 'বাধাটা কাছে চলে এসেছে। সাবধানে হাঁটুন', ['obstacle_mid']);
+LATER('wall_left', 'বাম পাশে দেয়াল', ['obstacle_left_near']);
+LATER('wall_right', 'ডান পাশে দেয়াল', ['obstacle_right_near']);
+LATER('crowd_few', 'সামনে কয়েকজন মানুষ। ছড়ি দিয়ে ধীরে এগোন', ['crowd_some', 'cut_slow']);
+LATER('crowd_slow', 'সামনে অনেক মানুষ। ছড়ি দিয়ে ধীরে ধীরে এগোন', ['crowd_some', 'cut_slow']);
+LATER('step_up', 'সামনে উঁচু ধাপ। ছড়ি দিয়ে দেখে পা তুলে উঠুন', ['obstacle_mid', 'cut_slow']);
+LATER('step_down', 'সামনে নিচু ধাপ। ছড়ি দিয়ে দেখে সাবধানে নামুন', ['obstacle_mid', 'cut_slow']);
+LATER('step_any', 'সামনে ধাপ আছে। ছড়ি দিয়ে দেখে সাবধানে পা ফেলুন', ['obstacle_mid', 'cut_slow']);
+LATER('uneven', 'সামনে রাস্তা একটু উঁচু-নিচু। সাবধানে পা ফেলুন', ['cut_slow']);
+LATER('hole_big', 'সামনে বড় গর্ত, থামুন। এদিকে যাবেন না', ['hole_near']);
+LATER('road_left', 'বাম পাশে গাড়ির রাস্তা। বামে চাপবেন না', ['car_left_mid']);
+LATER('road_right', 'ডান পাশে গাড়ির রাস্তা। ডানে চাপবেন না', ['car_right_mid']);
+LATER('voice_on', 'ভয়েস চালু হয়েছে, বলুন', ['ask_on']);
+LATER('voice_off', 'ভয়েস বন্ধ হয়েছে', ['ask_off']);
+LATER('which_off', 'লাইট বন্ধ করব, নাকি ভয়েস', ['ask_fail']);
+LATER('light_on', 'লাইট জ্বালিয়ে দিলাম', ['torch_on']);
+LATER('light_off', 'লাইট বন্ধ করে দিলাম', ['torch_off']);
+LATER('note_shot', 'ছবি নিয়েছি, দেখে বলছি', ['okay']);
+LATER('note_flip', 'নোটটা উল্টে আবার ধরুন', ['money_wait']);
+LATER('tap_loc_any', 'লোকেশন পাঠাতে পর্দার যেকোনো জায়গায় ট্যাপ করুন', ['tap_loc']);
+LATER('tip_three', 'বিপদে পড়লে পর্দায় দ্রুত তিনবার ট্যাপ করুন, সাহায্যের ব্যবস্থা খুলবে', []);
+LATER('allow_ask', 'এবার ক্যামেরা আর মাইক্রোফোনের অনুমতি দিন', []);
+LATER('start_soon', 'পাঁচ সেকেন্ড পর শুরু হচ্ছে', []);
+['এক', 'দুই', 'তিন', 'চার', 'পাঁচ'].forEach((w, i) => LATER('num_' + (i + 1), w, [])); // রেকর্ড না থাকলে বিপ

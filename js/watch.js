@@ -67,9 +67,9 @@ const Watch = (() => {
   // মুখে বলা: "বাতি জ্বালাও" / "বাতি বন্ধ করো" → কী বলতে হবে
   async function torch(on) {
     const ok = await Torch.set(on);
-    auto.force(ok && on, performance.now());
+    if (ok) auto.force(on, performance.now());
     lampNews = false;
-    return ok ? (on ? 'torch_on' : 'torch_off') : 'torch_no';
+    return ok ? (on ? 'light_on' : 'light_off') : 'torch_no';
   }
 
   setInterval(() => {
@@ -88,7 +88,7 @@ const Watch = (() => {
   }, 1000);
   $('btn-start').addEventListener('click', () => { for (const k in saidAt) delete saidAt[k]; auto = Torch.createAuto(); lampNews = false; });
   // অন্য অ্যাপ থেকে ফিরলে ফোন বাতি নিভিয়ে দেয়: দরকার থাকলে আবার জ্বালানো
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running && auto.on) setTimeout(() => Torch.set(true), 800); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && running && Torch.lit) setTimeout(Torch.sync, 800); });
 
   return {
     judge, yawOf, torch, setNorth,

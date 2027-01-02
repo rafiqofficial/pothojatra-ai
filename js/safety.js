@@ -64,10 +64,10 @@ const Safety = (() => {
   function askMotionPermission() {
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
       // অনুমতি না মিললেও শোনা চালু রাখি: তখন ঘটনা আসে না, আর ক্যামেরা দিয়ে মাপা হয়
-      DeviceMotionEvent.requestPermission().catch(() => {}).finally(listenMotion);
-    } else {
-      listenMotion();
+      return DeviceMotionEvent.requestPermission().catch(() => {}).finally(listenMotion);
     }
+    listenMotion();
+    return Promise.resolve();
   }
 
   // ---------- ক্যামেরা ----------
@@ -247,7 +247,6 @@ const Safety = (() => {
   });
   // শুরু চাপার মুহূর্তে (iPhone-এর অনুমতির জন্য) সেন্সর চালু, তারপর চলা শুরু হলে দেখা শুরু
   document.getElementById('btn-start').addEventListener('click', () => {
-    askMotionPermission(); // নিরাপত্তা চেক বন্ধ থাকলেও: ফোন কোন দিকে ঘুরছে সেটাও এই অনুমতিতেই জানা যায়
     if (!enabled) return;
     const wait = setInterval(() => { if (running) { clearInterval(wait); startWatching(); } }, 300);
     setTimeout(() => clearInterval(wait), 60000);
@@ -257,7 +256,7 @@ const Safety = (() => {
   // পরীক্ষা: ইয়ারফোন লাগিয়ে শুনে দেখা, অ্যালার্ম ফোনের স্পিকার থেকে আসে কিনা
   document.getElementById('btn-speaker-test').addEventListener('click', async () => {
     const s = document.getElementById('safety-status');
-    try { await Sound.unlock(); await Sound.preload(); } catch (e) { /* শব্দ না খুললে নিচের ফল বলবে */ }
+    try { await Sound.unlock(); await Sound.ready('help_public'); } catch (e) { /* শব্দ না খুললে নিচের ফল বলবে */ }
     Sound.stopAll();
     const how = await Sound.loudspeaker(true);
     localStorage.setItem('speakerRoute', how === 'none' ? 'off' : 'on');
@@ -280,7 +279,8 @@ const Safety = (() => {
   }
 
   // হাঁটছেন কি না: গতি-সেন্সর না থাকলে undefined (জানা নেই)
-  return { acknowledge, debug, stage: () => stage, walking: () => (motion.seen ? last.acc == null || last.acc > 0.8 : undefined) };
+  return { acknowledge, debug, askMotion: askMotionPermission, // ফোন কোন দিকে ঘুরছে সেটাও এই অনুমতিতেই, তাই নিরাপত্তা চেক বন্ধ থাকলেও চাওয়া হয়
+    stage: () => stage, walking: () => (motion.seen ? last.acc == null || last.acc > 0.8 : undefined) };
 })();
 
 // জরুরি টিপস ভয়েসে শোনা (সেটিংসের বোতাম)

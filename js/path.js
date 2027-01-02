@@ -19,12 +19,17 @@ const PATH_CFG = {
   laneNeed: 3,       // গলি: মাঝখান দিয়ে অন্তত এতদূর খোলা
   laneTurn: 14,      // আর সেটা সোজা সামনে থেকে এত ডিগ্রির ভেতরে
   wall: 1.5,         // পাশে এতটার ভেতরে দেয়াল (আড়াআড়ি দূরত্ব)
-  tightNear: 1.1,    // ঘর বা সরু জায়গায় সোজা পথের কড়া সীমা (js/engine.js: cramped)
-  tightMid: 1.6,
+  nearSure: 0.35,    // সামনে একদম কাছে: এতটুকু নিশ্চিত হলেই "কাছে"। দূরত্ব জানা ১৪৬৭ ছবিতে ০.৫ ধরলে ১.৮ মিটারের ভেতরের
+                     //  দেয়ালের ৩৩%-কে "একটু সামনে" ভাবত; ০.৩৫-এ ১৭%, আর খোলা পথে ভুল "কাছে" ৩% থেকে ৫%
+  openSure: 0.25,    // "পথ খোলা" বা "এদিকে চাপুন" বলার আগে: কাছে কিছু থাকার সম্ভাবনা এর কম হতে হবে, openNeed পর্যন্ত।
+  openNeed: 3,       //  ওই একই ছবিতে সামনে বন্ধ থাকতেও "খোলা" ভাবা ১১.৫% থেকে ৬.০%-এ নামে; পাশে ৯.৩% থেকে ৪.৩%-এ
+  tightNear: 1.4,    // ঘর বা সরু জায়গায় সোজা পথের কড়া সীমা (js/engine.js: cramped)
+  tightMid: 2,
   far: 8,
   seeRows: 4,        // খোলা মাটি: ছবির নিচ থেকে উপরে অন্তত এত ঘর টানা (২২ ঘরের মধ্যে), প্রায় ৩ মিটার পর্যন্ত
   seeSkip: 2,        // একদম নিচের এত ঘর না ধরলেও চলে (পা, ছড়ি, ঝাপসা)
   seeSure: 0.5,
+  flatNear: 2.3,     // দেয়াল বলতে প্রায় সব ফালি এর চেয়ে কাছে
   tan: 0.5,          // ছবির কিনারা কতটা কোণে: অর্ধেক চওড়া ÷ দূরত্ব (খাড়া ফোন, পাশে প্রায় ৫৩°)
 };
 
@@ -99,15 +104,26 @@ function groundSeen(at, gh = 22, gw = 16, cfg = PATH_CFG) {
   return { left: lane(0, 6, 3), center: lane(5, 11, 4), right: lane(gw - 6, gw, 3) };
 }
 
+// প্রায় পুরো ছবি জুড়ে একই রকম দূরত্বে কাছে কিছু: দেয়াল, শাটার বা বেড়ার মতো। শুধু প্রশ্নের উত্তরে নাম বলতে (js/engine.js: query)
+function flatWall(dist, cfg = PATH_CFG) {
+  const near = dist.filter((d) => d < cfg.flatNear).sort((a, b) => a - b), at = (q) => near[Math.floor(near.length * q)];
+  return near.length >= dist.length * 0.8 && at(0.9) < 2.2 * at(0.1);
+}
+
 // মডেলের কাঁচা উত্তর → ইঞ্জিনের জন্য এক জায়গায় সব: পাশে কত কাছে কী আছে (js/street.js: clearLanes), আর উপরের নকশা থেকে
 //  সোজা পথ কতটা খোলা, কোন পাশে সরা যায় (pass), গলি কি না (lane), ফাঁকাটা কোন দিকে (turn)।
 // seen: groundSeen-এর ফল (থাকলে)। সামনে মাটি একেবারেই না দেখা গেলে সেটাই "সামনে বাধা"; কোনো পাশে না দেখা গেলে সেদিকে নয়।
 function pathLanes(raw, limits, seen = null, cfg = PATH_CFG) {
   const c = clearLanes(raw, limits), p = planPath(stripDistances(raw, limits, 0.5, cfg), cfg), wall = !!seen && seen.center === 'no';
-  const tight = wall || p.ahead < cfg.tightNear ? 'near' : p.ahead < cfg.tightMid ? 'mid' : 'none';
-  const side = (d) => p[d] && (!seen || seen[d] === 'yes');
-  return { left: c.left, center: wall ? 'near' : p.center, right: c.right, tight: { ...c.tight, center: tight },
-    pass: { left: side('left'), right: side('right') }, lane: p.lane && (!seen || seen.center === 'yes'), turn: wall ? null : p.turn, ground: seen };
+  const close = Math.min(p.ahead, reach(stripDistances(raw, limits, cfg.nearSure, cfg), 0, 0, cfg.half, cfg));
+  const sureOpen = stripDistances(raw, limits, cfg.openSure, cfg), strict = planPath(sureOpen, cfg);
+  const tight = wall || close < cfg.tightNear ? 'near' : p.ahead < cfg.tightMid ? 'mid' : 'none';
+  const side = (d) => p[d] && (d === 'left' ? strict.reachLeft : strict.reachRight) >= cfg.sideNeed && (!seen || seen[d] === 'yes');
+  return { left: c.left, center: wall || close < cfg.near ? 'near' : p.center, right: c.right, tight: { ...c.tight, center: tight },
+    pass: { left: side('left'), right: side('right') }, lane: p.lane && reach(sureOpen, p.turn, 0, cfg.half, cfg) >= cfg.laneNeed && (!seen || seen.center === 'yes'),
+    go: !wall && strict.ahead >= cfg.openNeed && (!seen || seen.center === 'yes'),
+    walls: { left: p.wallL && (!seen || seen.left !== 'yes'), right: p.wallR && (!seen || seen.right !== 'yes') }, turn: wall ? null : p.turn, ground: seen,
+    flat: flatWall(stripDistances(raw, limits, 0.5, cfg), cfg) };
 }
 
 if (typeof module !== 'undefined') module.exports = { PATH_CFG, stripDistances, reach, planPath, groundSeen, pathLanes };

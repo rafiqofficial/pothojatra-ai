@@ -56,8 +56,8 @@ const Where = (() => {
     watchId = navigator.geolocation.watchPosition(onPos, (e) => { if (e.code === 1) { locDenied = true; showLoc(); stop(); } }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
   }
   function stop() { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; guide = null; held = null; look = null; choosing = 0; }
-  // ক্যামেরা চালু হওয়ার পরে: একসাথে দুটো অনুমতি চাইলে ক্যামেরারটা আটকে যেতে পারে
-  $('btn-start').addEventListener('click', () => { const t0 = Date.now(), w = setInterval(() => { if (running) { clearInterval(w); setTimeout(() => running && start(), 2000); } else if (Date.now() - t0 > 60000) clearInterval(w); }, 300); });
+  // "শুরু" চাপার পর, ক্যামেরার অনুমতি মিললে ডাকা হয় (js/app.js: countdown), যাতে হাঁটার মাঝে অনুমতির জানালা না আসে
+  const begin = () => start();
   $('btn-stop').addEventListener('click', stop);
 
   // ---------- বলা ----------
@@ -139,5 +139,5 @@ const Where = (() => {
   $('btn-map').addEventListener('click', () => { localStorage.setItem('mapTalk', on() ? 'off' : 'on'); show(); });
   show();
 
-  return { start, stop, tell, lookTo, zebra, choosing: () => running && performance.now() < choosing, _event: (ev) => { held = { ev, at: performance.now() }; }, status: () => (guide ? guide.status() : null), pos: () => pos, on };
+  return { begin, start, stop, tell, lookTo, zebra, choosing: () => running && performance.now() < choosing, _event: (ev) => { held = { ev, at: performance.now() }; }, status: () => (guide ? guide.status() : null), pos: () => pos, on };
 })();

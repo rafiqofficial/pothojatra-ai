@@ -27,6 +27,8 @@ function createEndpointer(rate, cfg = LISTEN_CFG) {
   }
   return {
     speaking: () => !!cur && cur.voiced >= 120,
+    // মুখের কাছে জোরে বলা কথা চলছে, কিন্তু maxMs-এর বেশি লম্বা নয় (লম্বা হলে রাস্তার শব্দ)
+    strong: (ratio, maxMs = Infinity) => !!cur && cur.voiced >= 180 && cur.all <= maxMs && cur.sum / cur.n >= ratio * Math.max(1e-4, cur.floor),
     level: 0,
     reset() { pre = []; cur = null; },
     feed(chunk, muted) {

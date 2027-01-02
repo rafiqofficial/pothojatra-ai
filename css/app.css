@@ -235,6 +235,11 @@ textarea.field { font: 600 19px/1.45 var(--body); resize: vertical; }
 .alarm-banner b { font: 700 clamp(46px, 14vw, 72px)/1.1 var(--display); }
 
 /* মুখে "কল করো" বলার পর: পুরো পর্দাই বোতাম */
+.count { position: fixed; inset: 0; z-index: 7; background: var(--night); color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px 24px calc(96px + var(--sb)); text-align: center; }
+.count[hidden] { display: none; }
+.count p { font: 700 clamp(24px, 7vw, 32px)/1.35 var(--display); max-width: 15em; }
+.count b { font: 700 clamp(150px, 52vw, 260px)/1 var(--display); color: var(--sun); }
+.count .pill { position: absolute; left: 16px; right: 16px; bottom: calc(12px + var(--sb)); width: auto; }
 .act { position: fixed; inset: 0; z-index: 8; background: var(--night); }
 .act a {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;

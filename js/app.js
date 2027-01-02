@@ -54,7 +54,7 @@ const engine = createEngine({
     if ((sosOpen || Money.busy()) && !(opts && opts.danger)) return;
     Sound.say(quickGo(id, performance.now()), opts);
     const ids = [].concat(id), last = ids[ids.length - 1], go = GO_SHORT[last] ? last : null;
-    const why = ids[0] === go ? '' : PHRASES[ids[0]].text;
+    const why = ids[0] === go ? WHY[go] || '' : PHRASES[ids[0]].text;
     lastSpoken = { id: ids[0], at: Date.now(), present: lastResult ? lastResult.present.slice() : [] };
     perf.lastLatency = performance.now() - perf.frameStart;
     caption(go ? GO_SHORT[go] : why, dirOfPhrase(go || ids[0]), opts && opts.danger ? 'danger' : '', go ? why : '');
@@ -74,11 +74,27 @@ const GO_SHORT = {
   go_search: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন', wait_slow: 'থামুন, ধীরে এগোন',
   search_on: 'থামুন, ছড়ি দিয়ে পথ খুঁজুন', stop_now: 'থামুন',
   scan_ask: 'ফোনটা ধীরে ডানে-বামে ঘোরান', scan_none: 'আবার ধীরে ঘোরান', scan_left: 'ধীরে বামে ঘুরুন', scan_right: 'ধীরে ডানে ঘুরুন',
+  free_left: 'একটু বামে চাপুন', free_right: 'একটু ডানে চাপুন', free_center: 'ছড়ি দিয়ে এগিয়ে যান', gone_far: 'ছড়ি দিয়ে সামনে হাঁটুন',
+  block_cr: 'একটু বামে চাপুন', block_cl: 'একটু ডানে চাপুন', block_lr: 'মাঝখান দিয়ে সোজা হাঁটুন',
+  block_turn: 'থামুন। ডানে-বামে ঘুরে দেখুন', left_open: 'এবার হাঁটুন', right_open: 'এবার হাঁটুন', many_wait: 'একটু অপেক্ষা করুন',
+  bad_road: 'অন্য রাস্তা দিয়ে যান', no_way: 'থামুন', wall_ahead: 'থামুন', hole_big: 'থামুন, এদিকে যাবেন না', crowd_few: 'ধীরে এগোন', crowd_slow: 'ধীরে ধীরে এগোন',
+  step_up: 'দেখে পা তুলে উঠুন', step_down: 'দেখে সাবধানে নামুন', step_any: 'দেখে সাবধানে পা ফেলুন', uneven: 'সাবধানে পা ফেলুন', came_near: 'সাবধানে হাঁটুন',
   scan_open: 'এবার হাঁটুন', walk_now: 'এবার হাঁটুন', walk_foot: 'মাটি দেখে ধীরে এগোন', walk_car: 'শব্দ শুনে, দেখে এগোন', go_slow: 'ধীরে এগোন', go_rough: 'মাটি দেখে ধীরে এগোন', cut_slow: 'ছড়ি দিয়ে দেখে ধীরে এগোন',
 };
 
+// এক কথাতেই কারণ আর নির্দেশ থাকলে উপরে ছোট করে কারণটা
+const WHY = {
+  free_left: 'বামে পথ খোলা', free_right: 'ডানে পথ খোলা', free_center: 'সামনে পথ খোলা', gone_far: 'এখন আর বাধা দেখছি না', block_cr: 'সামনে আর ডানে বাধা', block_cl: 'সামনে আর বামে বাধা',
+  block_lr: 'ডানে আর বামে বাধা', block_turn: 'সামনে বাধা', left_open: 'বামে বাধা দেখছি না', right_open: 'ডানে বাধা দেখছি না', many_wait: 'সামনে অনেক বাধা', bad_road: 'রাস্তাটা নিরাপদ মনে হচ্ছে না',
+  no_way: 'সামনে আর পথ নেই', wall_ahead: 'সামনে দেয়াল', hole_big: 'সামনে বড় গর্ত', crowd_few: 'সামনে কয়েকজন মানুষ', crowd_slow: 'সামনে অনেক মানুষ', step_up: 'সামনে উঁচু ধাপ', step_down: 'সামনে নিচু ধাপ',
+  step_any: 'সামনে ধাপ', uneven: 'রাস্তা একটু উঁচু-নিচু', came_near: 'বাধাটা কাছে চলে এসেছে',
+};
 // ---------- উপরের বড় লেখা: শেষ কথা আর তার দিক ----------
 function dirOfPhrase(id) {
+  if (/^(road|wall)_(left|right)$/.test(id)) return 'none';      // "বামে চাপবেন না": বাম দিকের তীর দেখালে উল্টো বোঝায়
+  if (/^(left_open|free_left|block_cr)$/.test(id)) return 'left';
+  if (/^(right_open|free_right|block_cl)$/.test(id)) return 'right';
+  if (/^(free_center|block_lr|gone_far|came_near|uneven|step_\w+|crowd_\w+)$/.test(id)) return 'center';
   if (/^(go_middle|go_ahead|go_on|go_slow|go_rough|cut_slow|walk_\w+|scan_open)$/.test(id)) return 'center';
   if (/_left(_|$)/.test(id)) return 'left';
   if (/_right(_|$)/.test(id)) return 'right';
@@ -141,15 +157,33 @@ Sound.prefetch();
 // Street: ঢাকার রাস্তা আর "পথ খোলা?" মাপ; General: মানুষ, গাড়ি, পশু, ঘরের জিনিস, ডাস্টবিন… (js/street.js)।
 // একটা না খুললেও অন্যটা দিয়ে চলে; দুটোই না খুললে ভুল জানানো হয়।
 const canSee = () => Street.ready() || General.ready();
-(async function loadModel() {
+// সব ধীর কাজ (মডেল খোলা, প্রথমবার চালানো, কথা খোলা) "প্রস্তুত হচ্ছে" লেখার সময়েই শেষ হয়, তার আগে বোতাম চালু হয় না।
+// আগে বোতাম চালু হওয়ার পরেও পেছনে টাকার মডেল খুলত, তাই চাপলে কখনো কখনো অনেকক্ষণ কিছুই হতো না।
+const breathe = () => new Promise((r) => setTimeout(r, 30));      // মাঝে মাঝে ফোনকে দম নিতে দেওয়া
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+(async function prepare() {
+  const quiet = (name, p) => p.catch((e) => console.warn(name, e));
+  const steps = [
+    () => quiet('রাস্তার মডেল খোলেনি', Street.load()),
+    () => quiet('সাধারণ মডেল খোলেনি', General.load()),
+    () => quiet('গাড়ির নামের মডেল খোলেনি', VehicleName.load()),
+    () => (OUR_MODELS.includes('step') ? quiet('ধাপের মডেল খোলেনি', StepSeer.load()) : null),
+    () => within(quiet('কথা', Sound.preload().then((c) => { clipInfo = c; })), 25000),
+    () => (OUR_MODELS.includes('taka') ? within(Money.warm(), 20000) : null), // যাতে "কত টাকা?" প্রশ্নে দেরি না হয়
+    () => Ask.known,
+  ];
   try {
+    if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true })); // বাকি js ফাইলগুলো পড়া হোক
     await tf.ready();
-    await Street.load().catch((e) => console.warn('রাস্তার মডেল খোলেনি', e));
-    await General.load().catch((e) => console.warn('সাধারণ মডেল খোলেনি', e));
-    if (!canSee()) throw new Error('কোনো মডেল খোলেনি');
-    $('load-status').textContent = 'চাপলেই ক্যামেরা চালু হবে';
+    for (let i = 0; i < steps.length; i++) {
+      $('load-status').textContent = `প্রস্তুত হচ্ছে… ${bnNum(Math.round((i / steps.length) * 100))}%`;
+      await breathe();
+      await steps[i]();
+      if (i === 1 && !canSee()) throw new Error('কোনো মডেল খোলেনি');
+    }
+    $('load-status').textContent = 'প্রস্তুত। চাপলেই ক্যামেরা চালু হবে';
     $('btn-start').disabled = false;
-    if (OUR_MODELS.includes('taka')) await Money.warm(); // যাতে "কত টাকা?" প্রশ্নে দেরি না হয়
+    Ask.load();          // কথা চেনার মডেল আলাদা থ্রেডে খোলে, তাই এতে বোতাম আটকায় না
   } catch (e) {
     modelError = e;
     $('load-status').textContent = 'বস্তু চেনার মডেল খোলেনি। অ্যাপ বন্ধ করে আবার খুলুন।'; console.error(e);
@@ -157,60 +191,97 @@ const canSee = () => Street.ready() || General.ready();
 })();
 
 // ---------- শুরু ----------
+// চাপার সাথে সাথে অনুমতি চাওয়া (একটার পর একটা, একসাথে দুটো চাইলে iPhone-এ একটা আটকে যায়), তারপর ৫ সেকেন্ড গোনা
+const TIP_TIMES = 3;       // প্রথম কয়েকবার "দ্রুত তিনবার ট্যাপ"-এর কথা মনে করিয়ে দেওয়া
+let starting = 0;          // চলমান শুরুর নম্বর; বাতিল করলে বদলে যায়
 $('btn-start').addEventListener('click', async () => {
+  const mine = ++starting, ok = () => mine === starting;
+  const fail = (text, say) => { if (!ok()) return; starting++; if (say) Sound.say(say); stopCamera(); $('count-screen').hidden = true; $('start-screen').hidden = false; $('load-status').textContent = text; $('btn-start').disabled = false; };
   $('btn-start').disabled = true;
-  try { await Sound.unlock(); } catch (e) { console.warn(e); }
-  clipInfo = await Sound.preload();
-
+  $('load-status').textContent = 'অনুমতি চাইলে Allow চাপুন';
+  const sound = Sound.unlock().catch((e) => console.warn(e));   // এগুলো চাপার মুহূর্তেই ডাকতে হয়
+  const motion = Safety.askMotion();
   try {
-    await openCamera();
-    if (!video.videoWidth) await new Promise((r) => video.addEventListener('loadedmetadata', r, { once: true }));
+    await within(motion, 20000);
+    let done = false;
+    setTimeout(() => { if (!done && ok()) Sound.say('allow_ask'); }, 900);   // অনুমতির জানালা খোলা থাকলে তবেই
+    const mic = await openCamera(Ask.wantsMic()).finally(() => { done = true; });
+    if (!ok()) { stopCamera(); if (mic) mic.getTracks().forEach((t) => t.stop()); return; }
+    if (mic) Ask.adopt(mic);
+    if (!video.videoWidth) await within(new Promise((r) => video.addEventListener('loadedmetadata', r, { once: true })), 8000);
+    if (!video.videoWidth) throw new Error('ক্যামেরার ছবি আসেনি');
   } catch (e) {
-    Sound.say('camera_error');
-    $('load-status').textContent = e.name === 'NotAllowedError' ? 'ক্যামেরার অনুমতি দিন, তারপর আবার চাপুন' : 'ক্যামেরা চালু হয়নি, আবার চাপুন';
-    $('btn-start').disabled = false;
+    console.warn('camera', e);
+    fail(e.name === 'NotAllowedError' ? 'ক্যামেরার অনুমতি দিন, তারপর আবার চাপুন' : 'ক্যামেরা চালু হয়নি, আবার চাপুন', 'camera_error');
     return;
   }
-  if (!canSee()) {
-    Sound.say(modelError ? 'model_error' : 'loading');
-    $('btn-start').disabled = false;
-    return;
-  }
-
+  await within(sound, 1500);
+  await within(Sound.unlock().catch(() => {}), 1500);             // অনুমতির জানালা iPhone-এ শব্দ থামিয়ে রাখতে পারে
+  if (!canSee()) { fail($('load-status').textContent, modelError ? 'model_error' : 'loading'); return; }
   await requestWakeLock();
-  $('start-screen').hidden = true;
+  if (!await countdown(ok)) return;
+
   $('run-screen').hidden = false;
   caption('চলছে। যেদিকে জানতে চান সেদিকে ট্যাপ করুন।');
   engine.reset();
   engine.setVerbosity(verbosity);
   fitLanes();
   perf.frameTimes = []; perf.detectMs = []; perf.lastLatency = null;
+  vehicleNamer = createVehicleNamer();
   Sound.say('app_started');
   running = true;
   applySettings();
   loop();
+  Ask.standby();
 });
 
-// ---------- বন্ধ ----------
-$('btn-stop').addEventListener('click', () => {
-  running = false; Money.cancel(); Ask.off(true);
+// পাঁচ সেকেন্ড গোনা: ফোন ঠিকমতো ধরার সময়। এর মধ্যে মডেলগুলো আসল ক্যামেরার ছবিতে কয়েকবার চালানো হয়, যাতে শুরুটা মসৃণ হয়।
+// ফেরত: গোনা শেষ হলে true, বাতিল হলে false
+async function countdown(ok) {
+  const num = $('count-num'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  num.textContent = '৫'; $('count-note').textContent = 'ফোনটা বুকের কাছে, ক্যামেরা সামনে ধরুন';
+  $('start-screen').hidden = true; $('count-screen').hidden = false;
+  Where.begin();
+  const tips = Number(localStorage.getItem('tipThree')) || 0;
+  if (tips < TIP_TIMES) localStorage.setItem('tipThree', tips + 1);
+  Sound.stopAll();
+  Sound.say(tips < TIP_TIMES ? ['tip_three', 'start_soon'] : 'start_soon');
+  (async () => { for (let i = 0; i < 4 && ok() && !running && video.videoWidth; i++) { try { await detectAll(modelInput()); } catch (e) { if (ok()) console.warn(e); } await sleep(60); } })();
+  for (let t = 0; t < 12000 && Sound.isBusy() && ok(); t += 50) await sleep(50);
+  for (let n = 5; n >= 1 && ok(); n--) {
+    num.textContent = bnNum(n);
+    Sound.say('num_' + n);
+    await sleep(1000);
+  }
+  if (!ok()) return false;
+  $('count-screen').hidden = true;
+  return true;
+}
+function stopCamera() {
   const s = video.srcObject;
   if (s) s.getTracks().forEach((t) => t.stop());
   video.srcObject = null;
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+}
+$('btn-count-cancel').addEventListener('click', () => { starting++; $('count-screen').hidden = true; $('btn-stop').click(); });
+
+// ---------- বন্ধ ----------
+$('btn-stop').addEventListener('click', () => {
+  running = false; Money.cancel(); Ask.off(true);
+  stopCamera();
   Sound.stopAll();
   Sound.say('app_stopped');
   octx.clearRect(0, 0, overlay.width, overlay.height);
   $('run-screen').hidden = true;
   Lanes.reset();
   clearHold();
-  if (singleTapTimer) { clearTimeout(singleTapTimer); singleTapTimer = null; }
+  clearTimeout(tapTimer); taps = 0;
   $('start-screen').hidden = false;
   $('btn-start').disabled = false;
   applySettings();
 });
 
-// ---------- পর্দায় ট্যাপ: সেদিকে কী আছে | দুই ট্যাপ: এটা কী? | ৩ সেকেন্ড চেপে ধরা: SOS ----------
+// ---------- পর্দায় ট্যাপ: সেদিকে কী আছে | দুই ট্যাপ: এটা কী? | দ্রুত তিন ট্যাপ: সাহায্য | ৩ সেকেন্ড চেপে ধরা: SOS ----------
 // ছোট ট্যাপ (< ০.৬ সেকেন্ড) = প্রশ্ন। ০.৬–৩ সেকেন্ডের মাঝে ছেড়ে দিলে কিছুই হয় না, তাই গুলিয়ে যায় না।
 // ধরে রাখার সময় ১ ও ২ সেকেন্ডে ছোট বিপ + কম্পন, ৩ সেকেন্ডে SOS।
 const TAP_MAX_MS = 600;
@@ -244,23 +315,32 @@ zones.addEventListener('pointerdown', (e) => {
     setTimeout(() => pressSos(null), 400); // বিপ শেষ হলে
   }, HOLD_SOS_MS));
 });
-// দুই ট্যাপ চিনতে এক ট্যাপের পর DOUBLE_MS অপেক্ষা।
-const DOUBLE_MS = 280;
-let singleTapTimer = null;
+// পরের ট্যাপ আসছে কি না দেখতে প্রতিটা ট্যাপের পর এতক্ষণ অপেক্ষা
+const TAP_GAP_MS = 320;
+let taps = 0, tapTimer = null;
+function countTap(dir) {
+  clearTimeout(tapTimer);
+  if (++taps >= 3) { taps = 0; tripleTap(); return; }
+  tapTimer = setTimeout(() => {
+    const n = taps; taps = 0;
+    if (!running) return;
+    if (Ask.active()) Ask.off();           // প্রশ্ন শোনা চললে একবার ট্যাপ = বন্ধ
+    else if (n === 2) whatIsThis(); else tapZone(dir);
+  }, TAP_GAP_MS);
+}
+// বিপদে দ্রুত তিনবার ট্যাপ: সাহায্যের ব্যবস্থা (js/act.js)। প্রশ্ন শোনা চালু থাকলেও কাজ করে।
+function tripleTap() {
+  Ask.off(true); Sound.stopAll(); Sound.cue(3);
+  if ('vibrate' in navigator) navigator.vibrate([200, 100, 200]);
+  setTimeout(() => { if (running) Act.start('sos'); }, 400);
+}
 const endHold = (e) => {
   if (!hold.timers.length && !hold.fired) return;
   const dur = performance.now() - hold.start;
   clearHold();
   hold.pointerAt = performance.now();
   if (hold.fired || e.type !== 'pointerup' || dur >= TAP_MAX_MS || !hold.zone) return;
-  const zone = hold.zone;
-  if (Ask.active()) { Ask.off(); return; }   // প্রশ্ন শোনা চললে একবার ট্যাপ = বন্ধ
-  if (singleTapTimer) {
-    clearTimeout(singleTapTimer); singleTapTimer = null;
-    whatIsThis();
-  } else {
-    singleTapTimer = setTimeout(() => { singleTapTimer = null; tapZone(zone.dataset.dir); }, DOUBLE_MS);
-  }
+  countTap(hold.zone.dataset.dir);
 };
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => zones.addEventListener(t, endHold));
 // কীবোর্ড বা VoiceOver/TalkBack-এর "ক্লিক" (পয়েন্টার আগেই সামলালে বাদ)
@@ -277,7 +357,7 @@ const tapZone = (dir) => (Where.choosing() ? Where.lookTo(dir) : answerDir(dir))
 function answer(ids, dir = 'none') {
   Sound.stopAll();
   Sound.say(ids);
-  if (!/^ask_/.test([].concat(ids)[0])) Ask.remember(ids);
+  if (!/^(ask_|voice_|which_|light_)/.test([].concat(ids)[0])) Ask.remember(ids);
   engine.noteSpoken(performance.now());
   // প্রশ্নটা কী শোনা গেছে সেটাও উপরে ছোট করে
   const list = [].concat(ids), go = GO_SHORT[list[list.length - 1]], asked = Ask.heardText();
@@ -351,7 +431,7 @@ $('btn-volume').addEventListener('click', async () => {
 });
 $('btn-verbosity-run').addEventListener('click', cycleVerbosity);
 $('btn-howto').addEventListener('click', async () => {
-  try { await Sound.unlock(); await Sound.preload(); } catch (e) { /* ক্লিপ না পেলে যন্ত্রের কণ্ঠ */ }
+  try { await Sound.unlock(); await Sound.ready('how_to'); } catch (e) { /* ক্লিপ না পেলে যন্ত্রের কণ্ঠ */ }
   const again = Sound.isBusy();   // চলার মাঝে আবার চাপলে থামে
   Sound.stopAll();
   if (!again) Sound.say('how_to');
@@ -399,13 +479,21 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ফোনকল বা WhatsApp থেকে ফিরলে iPhone ভিডিও থামিয়ে রাখে, কখনো ক্যামেরাই বন্ধ করে দেয়
-async function openCamera() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, aspectRatio: { ideal: 4 / 3 } },
-    audio: false,
-  });
+// mic: মাইক্রোফোনও একই জানালায় চাওয়া; না দিলে বা না থাকলে শুধু ক্যামেরা। ফেরত: মাইকের stream বা null
+async function openCamera(mic = false) {
+  const want = { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, aspectRatio: { ideal: 4 / 3 } };
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: mic ? Ask.WAKE_MIC : false });
+  } catch (e) {
+    if (!mic) throw e;
+    stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false });
+  }
+  const heard = stream.getAudioTracks();
+  heard.forEach((t) => stream.removeTrack(t));
   video.srcObject = stream;
   await video.play();
+  return heard.length ? new MediaStream(heard) : null;
 }
 async function resumeCamera() {
   try {
@@ -430,14 +518,29 @@ function modelInput() {
 // ---------- দুটো মডেল মিলিয়ে দেখা ----------
 // রাস্তার মডেল প্রতি ফ্রেমে, সাধারণ মডেল এক ফ্রেম পরপর; মাঝের ফ্রেমে তার আগের ফল "held"
 // (ইঞ্জিন সেটাকে নতুন দেখা বলে গোনে না)। একই জিনিস দুটোই ধরলে রাস্তার মডেলেরটা থাকে।
-let generalDets = null, turn = 0;
+let generalDets = null, turn = 0, vehicleNamer = createVehicleNamer();
+const extra = { step: 0, note: 0 };     // ধাপ আর নোটের মডেল শেষ কখন চলেছে
 async function detectAll(input) {
   const street = Street.ready() ? await Street.detect(input.src, VEHICLE_CFG.weak) : [];
   // নোট দেখার কয়েক সেকেন্ড সাধারণ মডেল থামে, যাতে নোট তাড়াতাড়ি পড়া যায় (রাস্তার মডেল গাড়ি দেখতে থাকে)
   const fresh = General.ready() && (!Street.ready() || (!Money.busy() && turn++ % 2 === 0));
-  if (fresh) generalDets = await General.detect(input.src, Thresholds.MODEL_MIN);
+  if (fresh) { generalDets = await General.detect(input.src, Thresholds.MODEL_MIN); }
   await Money.step(input.src, input.w, input.h);
-  return mergeDets(street, generalDets, !fresh);
+  let dets = mergeDets(street, generalDets, !fresh);
+  // গাড়িগুলো কাছ থেকে আরেকবার দেখে নাম ঠিক করা (অটোকে "বাস বা ট্রাক" বলত)
+  if (VehicleName.ready() && !Money.busy()) {
+    dets = vehicleNamer.single(dets);
+    const pick = vehicleNamer.pick(dets, input.w, input.h);
+    if (pick.length) vehicleNamer.learn(pick, await VehicleName.names(input.src, pick.map((d) => VehicleName.around(d.box, input.w, input.h, NAME_CFG.grow))), performance.now());
+    dets = vehicleNamer.apply(dets);
+  }
+  // সাধারণ মডেল যে ফ্রেমে চলে না, সেই ফ্রেমে বাকি দুটোর একটা: পথ জুড়ে ধাপ, বা সামনে ধরা টাকার নোট (যেটার দেরি বেশি)
+  if (!fresh && !Money.busy()) {
+    const now = performance.now(), step = StepSeer.ready() ? (now - extra.step) / 280 : 0, note = (now - extra.note) / 900;
+    if (note >= 1 && note > step) { extra.note = now; await Money.watch(input.src, input.w, input.h); }
+    else if (step >= 1) { extra.step = now; const s = await StepSeer.detect(input.src); if (s) dets.push(s); }
+  }
+  return dets;
 }
 
 // পর্দার তিন ভাগ আর ইঞ্জিনের তিন ভাগ যেন একই হয়: পর্দায় ক্যামেরার ছবির যতটা দেখা যায় তার তিন ভাগের সীমানা।
@@ -465,6 +568,7 @@ async function loop() {
     try {
       allDets = await detectAll(input);
     } catch (e) {
+      if (!running) break;           // "থামান" চাপার মুহূর্তে ক্যামেরা বন্ধ হলে মডেল ছবি পায় না: স্বাভাবিক
       console.warn('detect error', e);
       await new Promise((r) => setTimeout(r, 300));
       continue;
@@ -488,7 +592,7 @@ async function loop() {
       lastSpoken.present = res.present.slice();
       lastSpoken.decision = res.decision;
       lastSpoken.raw = dets.filter((d) => CLASS_TO_GROUP[d.cls]).map((d) => ({
-        cls: d.cls, score: +d.score.toFixed(2), zone: zoneOf(d.box, 1, byFoot(CLASS_TO_GROUP[d.cls])), dir: dirOf(d.box),
+        cls: d.cls, score: +d.score.toFixed(2), zone: zoneOf(d.box, 1, byFoot(CLASS_TO_GROUP[d.cls]), CLASS_TO_GROUP[d.cls]), dir: dirOf(d.box),
         box: [d.box.x1, d.box.y1, d.box.x2, d.box.y2].map((v) => +v.toFixed(3)),
       }));
     }
@@ -534,7 +638,7 @@ function drawBoxes(dets) {
   for (const d of dets) {
     const dir = dirOf(d.box);
     const group = GROUPS[CLASS_TO_GROUP[d.cls]];
-    const zone = zoneOf(d.box, 1, !!group && byFoot(CLASS_TO_GROUP[d.cls]));
+    const zone = zoneOf(d.box, 1, !!group && byFoot(CLASS_TO_GROUP[d.cls]), CLASS_TO_GROUP[d.cls]);
     const used = group && d.score >= Thresholds.of(d.cls);
     if (!used && !statsOn) continue;   // উপেক্ষিত বস্তু শুধু debug চালু থাকলে (ধূসর)
     const color = !used ? '#9AA3AE' : dir === 'center' && zone === 'near' ? '#FF5A4C' : '#FF8A4C';

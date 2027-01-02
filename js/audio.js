@@ -73,27 +73,48 @@ const Sound = (() => {
     return null;
   }
   // একটা ক্লিপ তৈরি করা। "শুরু" চাপার আগে (যেমন সেটিংসে ভলিউম) কথা বলতে লাগে, যাতে যন্ত্রের কণ্ঠ না আসে।
-  async function ready(id, data) {
-    if (buffers[id] !== undefined) return;
-    const raw = data === undefined ? await grab(id) : data;
-    let buf = null;
-    try { if (raw) buf = await ctx.decodeAudioData(raw.slice(0)); } catch (e) { /* ভাঙা ফাইল */ }
-    if (!buffers[id]) buffers[id] = buf;
+  // খোলা (ডিকোড করা) ক্লিপ কাঁচা ফাইলের ~৩০ গুণ জায়গা নেয়: ৪০০টা একসাথে খুললে ২০০ MB, কম শক্তির ফোন আটকে যেত।
+  //  তাই জরুরি কথাগুলো (HOT) আগেই খোলা থাকে, বাকিগুলো বলার মুহূর্তে খোলে (কয়েক মিলিসেকেন্ড), পুরনোগুলো সরে যায়।
+  const MAX_OPEN = 60;     // HOT বাদে এত ক্লিপ খোলা থাকে
+  const raws = {};         // id → নামানো ফাইল
+  const opened = [];       // HOT নয় এমন খোলা ক্লিপ, পুরনো আগে
+  // ২৪ kHz-এ খোলা (ক্লিপগুলো ২৪ kHz-এরই): জায়গা অর্ধেক, আর "শুরু" চাপার আগেই করা যায়
+  let dec = null;
+  function decoder() {
+    if (!dec) { try { dec = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 24000); } catch (e) { dec = ctx; } }
+    return dec || ctx;
+  }
+  async function open(raw) {
+    try { return await decoder().decodeAudioData(raw.slice(0)); } catch (e) { return ctx ? ctx.decodeAudioData(raw.slice(0)).catch(() => null) : null; }
+  }
+  const opening = {};
+  function ready(id) {
+    if (buffers[id] !== undefined) return Promise.resolve();
+    return (opening[id] ||= (async () => {
+      const raw = raws[id] || (raws[id] = await grab(id));
+      const buf = raw ? await open(raw) : null;
+      if (!buffers[id]) buffers[id] = buf;
+      delete opening[id];
+      if (buf && !HOT.has(id)) {
+        opened.push(id);
+        while (opened.length > MAX_OPEN) delete buffers[opened.shift()];
+      }
+    })());
   }
   function prefetch() {
     if (!fetched) {
-      fetched = Promise.all(OWN.map(async (id) => [id, await grab(id)]));
+      fetched = Promise.all(OWN.map(async (id) => { raws[id] = raws[id] || await grab(id); }));
     }
     return fetched;
   }
 
-  // ধাপ ২ (শুরু চাপার পর): নামানো ক্লিপগুলো ডিকোড করে বাজানোর জন্য তৈরি রাখা।
+  // ধাপ ২ ("প্রস্তুত হচ্ছে" চলার সময়েই): জরুরি কথাগুলো খুলে রাখা, যাতে "শুরু" চাপলে আর অপেক্ষা না লাগে।
   // আসল সংখ্যা ফেরত দেয় (কতগুলো পাওয়া গেছে)।
+  const HOT = new Set(OWN.filter((id) => PHRASES[id].danger || /^(go_|walk_|scan_|block|side_|left_|right_|middle_|free_|wall_|crowd_|step_|road_|no_way|many_wait|bad_road|gone_|came_|uneven|hole_|broken_|stop_|cut_|wait_|search_|num_|start_soon|app_started|okay|which_off|voice_|light_|note_|money_|cam_|low_light|hold_upright|torch_|tap_|allow_ask|obstacle_|pole_|person_|rickshaw_|auto_|motorcycle_|car_|bigvehicle_)/.test(id)));
   async function preload() {
-    const ids = OWN;
-    const raw = await prefetch();
-    await Promise.all(raw.map(([id, data]) => ready(id, data)));
-    return { found: ids.filter((id) => buffers[id]).length, total: ids.length };
+    await prefetch();
+    for (const id of HOT) { if (buffers[id] === undefined) await ready(id); }
+    return { found: OWN.filter((id) => raws[id]).length, total: OWN.length };
   }
 
   let dangerTimer = null;
@@ -104,7 +125,13 @@ const Sound = (() => {
     turn++;
     if (dangerTimer) { clearTimeout(dangerTimer); dangerTimer = null; }
     busyUntil = 0;
-    queued.forEach((s) => { try { s.stop(); } catch (e) { /* আগেই থেমেছে */ } });
+    // কথা মাঝপথে থামলে খট করে কাটে না: ৪০ মিলিসেকেন্ডে মিলিয়ে যায়, পরেরটা তার একটু পরে শুরু হয়
+    if (queued.length && ctx) {
+      const t = ctx.currentTime, g = voice;
+      try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + 0.04); } catch (e) { /* পুরনো ব্রাউজার */ }
+      if (current) freeAt = t + CUT_GAP;
+      queued.forEach((s) => { s.onended = null; try { s.stop(t + 0.05); } catch (e) { /* আগেই থেমেছে */ } });
+    }
     queued = [];
     current = null;
     if ('speechSynthesis' in window) speechSynthesis.cancel();
@@ -211,12 +238,15 @@ const Sound = (() => {
     speechSynthesis.speak(u);
   }
 
-  // এক বা একাধিক বাক্য পরপর (মাঝে ছোট বিরতি)। সবগুলোর ক্লিপ থাকলে ক্লিপ, নইলে পুরোটা যন্ত্রের কণ্ঠে।
-  const SEQ_GAP = 0.09;
+  // এক বা একাধিক বাক্য পরপর। একই বাক্যের জোড়া দেওয়া অংশের মাঝে খুব ছোট বিরতি, আলাদা দুটো কথার মাঝে দম নেওয়ার
+  // মতো বিরতি (নইলে দুটো নির্দেশ একসাথে লেগে যেত)। সবগুলোর ক্লিপ থাকলে ক্লিপ, নইলে পুরোটা যন্ত্রের কণ্ঠে।
+  const SEQ_GAP = 0.09, SAY_GAP = 0.38, CUT_GAP = 0.14;
+  let voice = null;        // এখনকার কথার নিজের ভলিউম, থামানোর সময় মিলিয়ে দিতে
+  let freeAt = 0;          // কাটা কথার পরে নতুন কথা এর আগে শুরু হয় না (ctx-এর সময়)
   const WAIT_MS = { urgent: 1000, other: 6000 }; // তৈরি না থাকা ক্লিপের জন্য সর্বোচ্চ অপেক্ষা (মিলিসেকেন্ড), তারপর যন্ত্রের কণ্ঠ
   let turn = 0;            // অপেক্ষার মধ্যে নতুন কথা এলে বা থামালে পুরনোটা আর বাজে না
   function playClip(idOrIds, limit = WAIT_MS.other) {
-    const ids = [].concat(idOrIds), mine = ++turn;
+    const ids = idOrIds, mine = ++turn;
     const wait = ctx ? ids.filter((id) => buffers[id] === undefined) : [];
     if (!wait.length) { playNow(ids); return; }
     busyUntil = performance.now() + limit;
@@ -226,17 +256,18 @@ const Sound = (() => {
   function playNow(ids) {
     if (ctx && ids.every((id) => buffers[id])) {
       wake();
-      let t = ctx.currentTime;
-      for (const id of ids) {
+      let t = Math.max(ctx.currentTime + 0.01, freeAt);
+      voice = ctx.createGain(); voice.connect(out);
+      ids.forEach((id, i) => {
         const src = ctx.createBufferSource();
         src.buffer = buffers[id];
-        src.connect(out);
+        src.connect(voice);
         src.onended = () => { queued = queued.filter((x) => x !== src); if (current === src) current = null; };
         src.start(t);
-        t += buffers[id].duration + SEQ_GAP;
+        t += buffers[id].duration + (ids.ends && ids.ends.has(i) ? SAY_GAP : SEQ_GAP);
         queued.push(src);
         current = src;
-      }
+      });
       clipDeadline = performance.now() + (t - ctx.currentTime) * 1000 + 500;
       lastPlay = { id: ids.join('+'), how: 'ক্লিপ', at: performance.now() };
       return;
@@ -278,7 +309,11 @@ const Sound = (() => {
   // id বলা। danger=true হলে আগের সব থামিয়ে বিপ + কম্পন, তারপর কথা।
   function say(id, { danger = false, urgent = false } = {}) {
     if (![].concat(id).every((x) => PHRASES[x])) return;
-    id = [].concat(id).flatMap(clipIds);
+    // কোন ক্লিপের পরে একটা পুরো কথা শেষ: সেখানে দম নেওয়ার বিরতি
+    const list = [], ends = new Set();
+    for (const x of [].concat(id)) { list.push(...clipIds(x)); ends.add(list.length - 1); }
+    if (!list.length) return;
+    list.ends = ends; id = list;
     if (urgent && !danger) {
       // জরুরি কিন্তু বিপদ নয় (সামনে বাধা): চলমান কথা থামিয়ে সাথে সাথে, ছোট কম্পন
       if (dangerTimer) return; // বিপদের বিপ চলছে — সেটা আগে
@@ -300,12 +335,13 @@ const Sound = (() => {
   }
 
   return {
-    unlock, prefetch, preload, say, stopAll, isBusy, tick, cue, siren, loudspeaker, releaseMicRoute,
+    unlock, prefetch, preload, ready, say, stopAll, isBusy, tick, cue, siren, loudspeaker, releaseMicRoute,
     inDanger: () => performance.now() < dangerUntil && isBusy(),
+    opened: () => Object.keys(buffers).length, // পরীক্ষার জন্য: এখন কতগুলো ক্লিপ খোলা
     context: () => ctx,
     setVolume(v) { volume = v; if (out) out.gain.value = v; },
     lastPlay: () => lastPlay,
-    hasClip: (id) => !!buffers[id],
+    hasClip: (id) => !!(buffers[id] || raws[id]),
     voiceInfo: () => (bnVoice ? `${bnVoice.name} (${bnVoice.lang})` : 'কোনো বাংলা কণ্ঠ পাওয়া যায়নি'),
   };
 })();

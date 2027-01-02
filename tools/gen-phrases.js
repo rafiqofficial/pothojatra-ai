@@ -32,7 +32,7 @@ fs.writeFileSync("phrases.md",md);
 // js/clips.js: কোন ক্লিপ সত্যিই ফোল্ডারে আছে (অ্যাপ আর service worker এটা দেখে, না-থাকা ফাইল চায় না)
 const names=all.filter(([,p])=>p.file).map(([,p])=>p.file);
 const lst=(s)=>JSON.stringify(names.filter(f=>s.has(f)).sort());
-// models/-এ নিজেদের শেখানো কোন মডেল সত্যিই আছে (street, general, taka); না থাকলে অ্যাপ সেই সুবিধা দেখায় না
-const ours=["street","general","taka"].filter(m=>fs.existsSync(`models/${m}/model.json`));
+// models/-এ নিজেদের শেখানো কোন মডেল সত্যিই আছে (street, general, taka, vehicle, note, step); না থাকলে অ্যাপ সেই সুবিধা দেখায় না
+const ours=["street","general","taka","vehicle","note","step"].filter(m=>fs.existsSync(`models/${m}/model.json`));
 fs.writeFileSync("js/clips.js",`// tools/gen-phrases.js বানায়, হাতে বদলাবেন না\nconst CLIPS = {\n  ai: ${lst(have)},\n};\nconst OUR_MODELS = ${JSON.stringify(ours)};\n`);
 console.log(`মোট ${all.length} বাক্য | ক্লিপ আছে ${all.length-missing.length-joined.length} | জোড়া ${joined.length} | রেকর্ড বাকি ${missing.filter(([,p])=>p.instead||p.soon).length} | ক্লিপ নেই (ভুল!) ${missing.filter(([,p])=>!p.instead&&!p.soon).length}`);

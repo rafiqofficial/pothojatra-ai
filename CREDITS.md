@@ -8,6 +8,7 @@
 | vosk-model-small-streaming-bn | বাংলা কথা চেনা, অফলাইন (আমরা int8-এ ছোট করেছি) | Apache-2.0 | huggingface.co/alphacep/vosk-model-small-streaming-bn |
 | Google AI Studio, Gemini 3.8 Flash TTS, কণ্ঠ "Enzo" | AI কণ্ঠের ক্লিপ (টিম নিজে বানিয়েছে, অ্যাপে শুধু তৈরি অডিও) | Google-এর শর্ত অনুযায়ী তৈরি অডিও | aistudio.google.com |
 | DeepLab v3 ADE20K | শুধু পরীক্ষার পেজে (seg-test.html) | Apache-2.0 | github.com/tensorflow/models |
+| MobileNetV3-Small (ImageNet-এ শেখানো শুরুর ওজন, timm থেকে) | কাছ থেকে দ্বিতীয়বার দেখা: গাড়ির নাম আর টাকার নোট; আর ফুটপাতের ধাপ (`models/vehicle`, `models/note`, `models/step`), নিচের ছবি দিয়ে আমরা শেখিয়েছি | Apache-2.0 | github.com/huggingface/pytorch-image-models |
 | Galada | নামের ফন্ট | OFL-1.1 | fonts.google.com/specimen/Galada |
 | Hind Siliguri | শিরোনাম ও বোতামের ফন্ট | OFL-1.1 | github.com/itfoundry/hind-siliguri |
 | Noto Sans Bengali | লেখার ফন্ট | OFL-1.1 | github.com/notofonts/bengali |
@@ -37,7 +38,7 @@
 | FPVCrosswalk2025 | Krešimir Romić, Hrvoje Leventić, Marija Habijan, Irena Galić | জেব্রা ক্রসিং | 10.17632/mcr2jwk5bp.1 |
 | Staircase Dataset | Ashwini Gaikwad, Vinaya Gohokar, Rupali Kute | সিঁড়ি | 10.17632/7m97gp4yz9.2 |
 | Gutter and Bollard Datasets | Muhammed Azeez, Ibrahim Adeyanju | নর্দমা, রাস্তার ছোট খুঁটি | 10.17632/3psr2g4s7r.2 |
-| SANPO (Google Research; মাপা দূরত্বসহ হাঁটার ভিডিওর ছবি, CC BY 4.0) | Sagar M. Waghmare, Kimberly Wilber, Dave Hawkey ও অন্যরা | রাস্তার মডেলের "পথ খোলা?" অংশ | arxiv.org/abs/2309.12172 |
+| SANPO (Google Research; মাপা দূরত্বসহ হাঁটার ভিডিওর ছবি, CC BY 4.0) | Sagar M. Waghmare, Kimberly Wilber, Dave Hawkey ও অন্যরা | রাস্তার মডেলের "পথ খোলা?" অংশ, ফুটপাতের কিনারা আর ধাপ | arxiv.org/abs/2309.12172 |
 | COCO 2017 (ঘরের আর সাধারণ ছবি, যাতে ঘরে রাস্তার জিনিসের নাম না বলে) | চিহ্ন: COCO Consortium (CC BY 4.0); ছবি: Flickr-এর আলোকচিত্রীরা | রাস্তার মডেল | cocodataset.org |
 | BD-BANKNOTES: A Multi-Series Annotated Dataset of Bangladeshi Banknotes | S M Mahbub Uddin Ahmed Mahbub, Mehrin Ahmed Chowdhury, Tazul Islam Riyan | টাকার মডেল | 10.17632/33vjwcrpjj.1 |
 | A Diverse Image Dataset for Bangladeshi Currency Recognition | Md Naimul Islam Nuhash, Sadia Akter, Mayen Uddin Mojumdar | টাকার মডেল | 10.17632/3cv2sypkkh.1 |
